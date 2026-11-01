@@ -1,0 +1,799 @@
+/* ==========================================
+   CHECKOUT POPUP & SLEEK INSET SCROLLBAR
+   ========================================== */
+
+/* Custom Sleek Thin Scrollbar - Strictly INSIDE the container */
+.checkout-modal-body::-webkit-scrollbar,
+.pdp-items-scroll-box::-webkit-scrollbar {
+    width: 5px;
+}
+
+.checkout-modal-body::-webkit-scrollbar-track,
+.pdp-items-scroll-box::-webkit-scrollbar-track {
+    background: rgba(16, 23, 40, 0.4);
+    border-radius: 10px;
+    margin: 8px 0; /* Keeps track/thumb away from top and bottom edges */
+}
+
+.checkout-modal-body::-webkit-scrollbar-thumb,
+.pdp-items-scroll-box::-webkit-scrollbar-thumb {
+    background: #FFEABD;
+    border-radius: 10px;
+    box-shadow: 0 0 6px rgba(255, 234, 189, 0.4);
+}
+
+.checkout-modal-body,
+.pdp-items-scroll-box {
+    scrollbar-width: thin;
+    scrollbar-color: #FFEABD rgba(16, 23, 40, 0.4);
+}
+
+/* Modal Overlay Backdrop - Shifted slightly up from vertical center */
+.checkout-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 15, 0.75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    z-index: 2500;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 16px;
+    padding-top: clamp(14px, 3vh, 28px);
+    padding-bottom: 16px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+    overflow: hidden; /* No outer/backdrop scrollbars */
+    box-sizing: border-box;
+}
+
+.checkout-modal-backdrop.active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+/* Main Popup Box */
+.checkout-modal-card {
+    width: 100%;
+    max-width: 440px; /* Mobile width */
+    max-height: 88vh;
+    background: linear-gradient(180deg, rgba(20, 30, 58, 0.96) 0%, rgba(10, 14, 25, 0.98) 100%);
+    border: 1px solid rgba(92, 98, 131, 0.39);
+    box-shadow: 0px 15px 50px rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    border-radius: 24px;
+    padding: 0; /* Padding managed cleanly by header and body */
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important; /* CRITICAL: Strictly clips everything inside 24px rounded corners */
+    transform: scale(0.95);
+    transition: transform 0.3s ease, max-width 0.3s ease;
+    box-sizing: border-box;
+    position: relative;
+}
+
+.checkout-modal-backdrop.active .checkout-modal-card {
+    transform: scale(1);
+}
+
+/* Top Card Header (Title & Stepper - Never scrolls) */
+.checkout-card-header {
+    flex-shrink: 0;
+    padding: 20px 20px 8px 20px;
+    position: relative;
+    z-index: 10;
+}
+
+/* Header & Close Button */
+.checkout-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.checkout-title {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.checkout-close-btn {
+    width: 38px;
+    height: 38px;
+    background: rgba(35, 44, 69, 0.8);
+    border: 1px solid rgba(92, 98, 131, 0.3);
+    border-radius: 50%;
+    color: #FFFFFF;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.checkout-close-btn:hover {
+    background: #232C45;
+}
+
+/* Stepper Progress Bar */
+.checkout-stepper-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+    padding: 0 10px;
+    margin: 6px 0 12px;
+}
+
+.stepper-line {
+    position: absolute;
+    top: 14px;
+    left: 40px;
+    right: 40px;
+    height: 2px;
+    background: rgba(92, 98, 131, 0.3);
+    z-index: 1;
+}
+
+.step-item {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+
+.step-circle {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #141D31;
+    border: 1px solid rgba(92, 98, 131, 0.5);
+    color: #A0A5B5;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+}
+
+.step-item.active .step-circle {
+    background: #FFEABD;
+    color: #0A0E19;
+    border-color: #FFEABD;
+    box-shadow: 0 0 10px rgba(255, 234, 189, 0.4);
+}
+
+.step-label {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 10px;
+    font-weight: 500;
+    color: #A0A5B5;
+    text-align: center;
+}
+
+.step-item.active .step-label {
+    color: #FFFFFF;
+    font-weight: 600;
+}
+
+/* Scrollable Body Container (Starts BELOW header, so scrollbar never hits top curve) */
+.checkout-modal-body {
+    flex: 1 1 auto;
+    min-height: 0; /* CRITICAL: Enables proper flex shrinking and scrolling */
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 4px 16px 16px 20px;
+    margin-right: 4px; /* Keeps scrollbar 4px inside the card's right wall */
+}
+
+/* Section Headings inside Popup */
+.checkout-section-head {
+    margin-bottom: 10px;
+}
+
+.checkout-section-head h3 {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.checkout-section-head p {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 12px;
+    color: #A0A5B5;
+}
+
+/* Product Item Cards List */
+.checkout-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.checkout-product-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(27, 38, 64, 0.6);
+    border: 1px solid rgba(92, 98, 131, 0.25);
+    border-radius: 16px;
+    padding: 10px 12px;
+}
+
+.checkout-prod-img {
+    width: 58px;
+    height: 58px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #141E3A;
+    flex-shrink: 0;
+}
+
+.checkout-prod-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.checkout-prod-title {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    color: #FFFFFF;
+    margin-bottom: 4px;
+}
+
+.checkout-prod-specs {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 11px;
+    color: #A0A5B5;
+}
+
+.checkout-prod-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.checkout-prod-price {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+/* Quantity Control pill */
+.quantity-pill-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(16, 23, 40, 0.8);
+    border: 1px solid rgba(92, 98, 131, 0.3);
+    border-radius: 12px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: #FFFFFF;
+}
+
+.quantity-pill-btn button {
+    background: transparent;
+    border: none;
+    color: #A0A5B5;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 0 2px;
+}
+
+.quantity-pill-btn button:hover {
+    color: #FFEABD;
+}
+
+/* Add More Products Button Under Product Items List */
+.checkout-add-more-btn {
+    width: 100%;
+    height: 42px;
+    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(27, 38, 64, 0.45);
+    border: 1px dashed rgba(255, 234, 189, 0.45);
+    border-radius: 14px;
+    color: #FFEABD;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-sizing: border-box;
+}
+
+.checkout-add-more-btn:hover {
+    background: rgba(255, 234, 189, 0.12);
+    border-color: #FFEABD;
+    color: #FFFFFF;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.checkout-add-more-btn:active {
+    transform: translateY(0);
+}
+
+.checkout-add-more-btn svg {
+    stroke: currentColor;
+    transition: transform 0.25s ease;
+}
+
+.checkout-add-more-btn:hover svg {
+    transform: rotate(90deg);
+}
+
+/* Price Details Box */
+.price-summary-box {
+    background: rgba(20, 29, 49, 0.5);
+    border: 1px solid rgba(92, 98, 131, 0.2);
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.price-row-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    color: #A0A5B5;
+}
+
+.price-row-item.discount-green {
+    color: #2ED573;
+}
+
+.price-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 4px 0;
+}
+
+.price-total-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+/* Promo Code Box */
+.promo-code-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 12px 14px;
+    background: rgba(27, 38, 64, 0.5);
+    border: 1px solid rgba(92, 98, 131, 0.25);
+    border-radius: 14px;
+    color: #FFFFFF;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.promo-code-btn:hover {
+    background: rgba(35, 48, 80, 0.6);
+}
+
+/* Trust Badges Row */
+.trust-badges-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px 0;
+    text-align: center;
+}
+
+.trust-badge-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.trust-badge-item img,
+.trust-badge-item svg {
+    width: 18px;
+    height: 18px;
+}
+
+.trust-badge-title {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+.trust-badge-desc {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 9px;
+    color: #A0A5B5;
+}
+
+/* Column spacing for price details on mobile */
+.checkout-price-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+/* Floating Action Footer (Fixed Floating at Bottom with Frosted Glass Blur, No Shadow, Generous Bottom Margin) */
+.checkout-floating-footer {
+    position: sticky;
+    bottom: 0;
+    margin: 12px -16px 0 -20px;
+    padding: 12px 20px 22px 20px; /* 22px bottom space lifted up from the edge */
+    background: linear-gradient(180deg, rgba(14, 21, 38, 0.05) 0%, rgba(12, 18, 33, 0.85) 30%, rgba(10, 14, 25, 0.98) 100%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom-left-radius: 24px;
+    border-bottom-right-radius: 24px;
+    z-index: 20;
+    box-sizing: border-box;
+}
+
+/* Continue Primary CTA Button - No Shadow, Pure Theme Colors */
+.checkout-continue-btn {
+    width: 100%;
+    height: 48px;
+    background: linear-gradient(180deg, #F1D9B8 0%, #A88452 100%);
+    border: none;
+    border-radius: 14px;
+    color: #0A0E19;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: none !important; /* Zero shadow */
+    transition: transform 0.2s, opacity 0.2s;
+}
+
+.checkout-continue-btn:hover {
+    opacity: 0.95;
+    transform: translateY(-1px);
+}
+
+/* ==========================================
+   CHECKOUT STEP 2 - SHIPPING DETAILS STYLES
+   ========================================== */
+
+/* Step View Transitions */
+.checkout-step-view {
+    width: 100%;
+}
+
+/* Back Step Button */
+.checkout-back-step-btn {
+    background: rgba(35, 44, 69, 0.6);
+    border: 1px solid rgba(92, 98, 131, 0.3);
+    border-radius: 10px;
+    padding: 4px 12px;
+    color: #FFEABD;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.checkout-back-step-btn:hover {
+    background: #232C45;
+    color: #FFFFFF;
+    border-color: #FFEABD;
+}
+
+/* Form Input Styling */
+.shipping-form-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.input-group-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 480px) {
+    .input-group-row {
+        grid-template-columns: 1fr;
+    }
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.form-label {
+    font-family: 'Urbanist', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #A0A5B5;
+}
+
+.form-label span.req {
+    color: #FF5A5A;
+}
+
+.form-input {
+    width: 100%;
+    height: 42px;
+    background: rgba(16, 23, 40, 0.7);
+    border: 1px solid rgba(92, 98, 131, 0.35);
+    border-radius: 12px;
+    padding: 0 14px;
+    color: #FFFFFF;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+    box-sizing: border-box;
+}
+
+.form-input:focus {
+    border-color: #FFEABD;
+}
+
+/* Phone Field with Flag Picker */
+.phone-input-wrapper {
+    display: flex;
+    align-items: center;
+    background: rgba(16, 23, 40, 0.7);
+    border: 1px solid rgba(92, 98, 131, 0.35);
+    border-radius: 12px;
+    height: 42px;
+    padding: 0 10px;
+    gap: 8px;
+    box-sizing: border-box;
+}
+
+.flag-selector {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: #FFFFFF;
+    cursor: pointer;
+    padding-right: 6px;
+    border-right: 1px solid rgba(92, 98, 131, 0.3);
+    white-space: nowrap;
+}
+
+.flag-icon {
+    width: 18px;
+    height: 12px;
+    object-fit: cover;
+    border-radius: 2px;
+}
+
+.phone-input-wrapper input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #FFFFFF;
+    font-family: 'Urbanist', sans-serif;
+    font-size: 13px;
+    width: 100%;
+}
+
+/* Custom Select Dropdown */
+.select-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.select-wrapper select {
+    appearance: none;
+    -webkit-appearance: none;
+    cursor: pointer;
+}
+
+.select-arrow {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #A0A5B5;
+    font-size: 12px;
+}
+
+/* Stepper Checkmark Circle for Completed Step 1 */
+.step-circle.completed,
+.step-item.completed .step-circle {
+    background: #FFEABD;
+    color: #0A0E19;
+    border-color: #FFEABD;
+    font-weight: 700;
+    box-shadow: 0 0 10px rgba(255, 234, 189, 0.4);
+}
+
+.step-item.completed .step-label {
+    color: #FFEABD;
+    font-weight: 600;
+}
+
+/* Summary Card Compact Mode inside Step 2 */
+.summary-compact-card {
+    background: rgba(20, 29, 49, 0.5);
+    border: 1px solid rgba(92, 98, 131, 0.25);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.compact-items-scroll-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 175px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.compact-items-scroll-box::-webkit-scrollbar {
+    width: 4px;
+}
+
+.compact-items-scroll-box::-webkit-scrollbar-track {
+    background: rgba(16, 23, 40, 0.3);
+    border-radius: 10px;
+}
+
+.compact-items-scroll-box::-webkit-scrollbar-thumb {
+    background: #FFEABD;
+    border-radius: 10px;
+}
+
+.compact-items-scroll-box {
+    scrollbar-width: thin;
+    scrollbar-color: #FFEABD rgba(16, 23, 40, 0.3);
+}
+
+.summary-compact-item,
+.compact-item-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.compact-item-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.compact-item-img {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+    background: #141E3A;
+    flex-shrink: 0;
+}
+
+.compact-item-details {
+    display: flex;
+    flex-direction: column;
+}
+
+.compact-item-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+.compact-item-sub {
+    font-size: 10px;
+    color: #A0A5B5;
+}
+
+.compact-item-price {
+    font-size: 12px;
+    font-weight: 700;
+    color: #FFFFFF;
+    text-align: right;
+}
+
+.compact-item-qty {
+    font-size: 10px;
+    color: #A0A5B5;
+    text-align: right;
+}
+
+/* ==========================================
+   DESKTOP BADA POPUP GRID LAYOUT (>= 1024px)
+   ========================================== */
+@media (min-width: 1024px) {
+    .checkout-modal-backdrop {
+        padding-top: clamp(24px, 4.5vh, 48px);
+    }
+
+    .checkout-modal-card {
+        max-width: 860px; /* Bada desktop modal width */
+        max-height: 88vh;
+        padding: 0;
+    }
+
+    .checkout-card-header {
+        padding: 26px 28px 10px 28px;
+    }
+
+    .checkout-modal-body {
+        padding: 4px 20px 26px 28px;
+        margin-right: 6px;
+    }
+
+    .checkout-price-col {
+        margin-top: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        height: 100%;
+    }
+
+    .desktop-checkout-grid {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: 24px;
+        align-items: stretch;
+    }
+
+    .pdp-items-scroll-box {
+        max-height: 380px;
+        overflow-y: auto;
+        padding-right: 8px;
+    }
+
+    .checkout-floating-footer {
+        position: static;
+        margin: auto 0 0 0; /* Aligns CTA buttons to exact same bottom position on desktop */
+        padding: 6px 0 0 0;
+        background: transparent;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border-radius: 0;
+    }
+}
