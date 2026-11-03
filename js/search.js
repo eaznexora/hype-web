@@ -3,6 +3,155 @@
 let previousActiveRailItem = null;
 
 // ==========================================
+// CENTRAL OVERLAY & BROWSER HISTORY CONTROLLER
+// ==========================================
+let overlayHistoryActive = false;
+let isPoppingForClose = false;
+let overlayCloseTimer = null;
+
+function isShippingModalOpen() {
+    const el = document.getElementById('shippingModalBackdrop');
+    return el ? el.classList.contains('active') : false;
+}
+
+function isCheckoutModalOpen() {
+    const el = document.getElementById('checkoutModalBackdrop');
+    return el ? el.classList.contains('active') : false;
+}
+
+function isDesktopSearchOpen() {
+    const el = document.getElementById('desktopSearchModal');
+    return el ? el.classList.contains('active') : false;
+}
+
+function isDesktopProfileOpen() {
+    const el = document.getElementById('desktopProfileOverlay');
+    return el ? el.classList.contains('active') : false;
+}
+
+function isDesktopCartOpen() {
+    const el = document.getElementById('desktopCartOverlay');
+    return el ? el.classList.contains('active') : false;
+}
+
+function isMobileRailingOpen() {
+    const railing = document.querySelector('.mobile-railing');
+    if (railing && !railing.classList.contains('drawer-closing')) {
+        return railing.classList.contains('search-expanded') ||
+               railing.classList.contains('profile-expanded') ||
+               railing.classList.contains('cart-expanded');
+    }
+    return false;
+}
+
+function isAnyOverlayOpen() {
+    return isShippingModalOpen() ||
+           isCheckoutModalOpen() ||
+           isDesktopSearchOpen() ||
+           isDesktopProfileOpen() ||
+           isDesktopCartOpen() ||
+           isMobileRailingOpen();
+}
+
+function notifyOverlayOpened(modalId) {
+    if (overlayCloseTimer) {
+        clearTimeout(overlayCloseTimer);
+        overlayCloseTimer = null;
+    }
+
+    if (!overlayHistoryActive) {
+        try {
+            history.pushState({ modalOpen: true, modalId: modalId || 'overlay' }, '');
+            overlayHistoryActive = true;
+        } catch (e) {
+            console.warn('history.pushState failed:', e);
+        }
+    } else {
+        try {
+            history.replaceState({ modalOpen: true, modalId: modalId || 'overlay' }, '');
+        } catch (e) {
+            console.warn('history.replaceState failed:', e);
+        }
+    }
+}
+
+function notifyOverlayClosed() {
+    // Only schedule programmatic history cleanup if an overlay history entry exists
+    if (!overlayHistoryActive) return;
+
+    if (overlayCloseTimer) {
+        clearTimeout(overlayCloseTimer);
+    }
+
+    // 50ms buffer allows synchronous transitions (e.g., Cart -> Checkout or step 1 -> step 2)
+    // without prematurely popping history when one overlay closes and another opens.
+    overlayCloseTimer = setTimeout(() => {
+        overlayCloseTimer = null;
+        if (!isAnyOverlayOpen() && overlayHistoryActive) {
+            isPoppingForClose = true;
+            overlayHistoryActive = false;
+            try {
+                history.back();
+            } catch (e) {
+                isPoppingForClose = false;
+            }
+        }
+    }, 50);
+}
+
+function closeAllOverlays(immediate) {
+    toggleShippingModal(false);
+    toggleCheckoutModal(false);
+    toggleDesktopSearch(false);
+    toggleDesktopProfile(false);
+    toggleDesktopCart(false);
+    if (typeof closeAllMobileDrawers === 'function') {
+        closeAllMobileDrawers(immediate);
+    }
+}
+
+// Intercept browser back button / swipe back gesture
+window.addEventListener('popstate', () => {
+    // 1. If popstate was triggered by our own programmatic history.back() cleanup, ignore
+    if (isPoppingForClose) {
+        isPoppingForClose = false;
+        return;
+    }
+
+    if (overlayCloseTimer) {
+        clearTimeout(overlayCloseTimer);
+        overlayCloseTimer = null;
+    }
+
+    // 2. Stepper navigation: If Shipping Details (Step 2) is active, step back to Order Summary (Step 1)
+    if (isShippingModalOpen()) {
+        toggleShippingModal(false);
+        toggleCheckoutModal(true);
+        // Re-push state for Step 1 so subsequent Back action closes the modal
+        try {
+            history.pushState({ modalOpen: true, modalId: 'checkoutModal' }, '');
+            overlayHistoryActive = true;
+        } catch (_) {}
+        return;
+    }
+
+    // 3. If any modal or drawer is open, dismiss it and stay on page
+    if (isAnyOverlayOpen() || overlayHistoryActive) {
+        overlayHistoryActive = false;
+        closeAllOverlays();
+    }
+});
+
+// Clean up any stale history state left over from page refresh
+if (typeof window !== 'undefined' && window.history && window.history.state) {
+    if (window.history.state.modalOpen) {
+        try {
+            window.history.replaceState(null, '');
+        } catch (_) {}
+    }
+}
+
+// ==========================================
 // 1. DESKTOP SEARCH MODAL (>= 1024px)
 // ==========================================
 function toggleDesktopSearch(open) {
@@ -14,14 +163,16 @@ function toggleDesktopSearch(open) {
     if (shouldOpen) {
         toggleDesktopProfile(false);
         toggleDesktopCart(false);
-            toggleCheckoutModal(false);
+        toggleCheckoutModal(false);
         modal.classList.add('active');
         const input = document.getElementById('desktopSearchInput');
-        if (input) setTimeout(() => input.focus(), 150);
+        if (input && typeof input.focus === 'function') setTimeout(() => input.focus(), 150);
         document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('desktopSearch');
     } else {
         modal.classList.remove('active');
         document.body.style.overflow = '';
+        notifyOverlayClosed();
     }
 }
 
@@ -44,6 +195,7 @@ function toggleDesktopProfile(open) {
             profileBtn.setAttribute('title', 'Close Profile');
         }
         document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('desktopProfile');
     } else {
         overlay.classList.remove('active');
         if (profileBtn) {
@@ -51,6 +203,7 @@ function toggleDesktopProfile(open) {
             profileBtn.setAttribute('title', 'Profile');
         }
         document.body.style.overflow = '';
+        notifyOverlayClosed();
     }
 }
 
@@ -87,14 +240,16 @@ function toggleMobileSearchRailing(open, immediate) {
         if (backdrop) backdrop.classList.add('active');
 
         const input = document.getElementById('mobileSearchInput');
-        if (input) setTimeout(() => input.focus(), 150);
+        if (input && typeof input.focus === 'function') setTimeout(() => input.focus(), 150);
         document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('mobileSearch');
     } else {
         if (!railing.classList.contains('search-expanded')) return;
 
         if (immediate) {
             railing.classList.remove('search-expanded', 'drawer-closing');
             if (searchBtn) searchBtn.classList.remove('active');
+            notifyOverlayClosed();
             return;
         }
 
@@ -112,6 +267,7 @@ function toggleMobileSearchRailing(open, immediate) {
                 previousActiveRailItem.classList.add('active');
             }
             document.body.style.overflow = '';
+            notifyOverlayClosed();
         }, 200);
     }
 }
@@ -146,6 +302,7 @@ function toggleMobileProfileRailing(open, immediate) {
             profileBtn.setAttribute('title', 'Close Profile');
         }
         document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('mobileProfile');
     } else {
         if (!railing.classList.contains('profile-expanded')) return;
 
@@ -155,6 +312,7 @@ function toggleMobileProfileRailing(open, immediate) {
                 profileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
                 profileBtn.setAttribute('title', 'Profile');
             }
+            notifyOverlayClosed();
             return;
         }
 
@@ -175,6 +333,7 @@ function toggleMobileProfileRailing(open, immediate) {
                 previousActiveRailItem.classList.add('active');
             }
             document.body.style.overflow = '';
+            notifyOverlayClosed();
         }, 200);
     }
 }
@@ -198,6 +357,7 @@ function toggleDesktopCart(open) {
             cartBtn.setAttribute('title', 'Close Cart');
         }
         document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('desktopCart');
     } else {
         overlay.classList.remove('active');
         if (cartBtn) {
@@ -205,6 +365,7 @@ function toggleDesktopCart(open) {
             cartBtn.setAttribute('title', 'Cart');
         }
         document.body.style.overflow = '';
+        notifyOverlayClosed();
     }
 }
 
@@ -235,12 +396,14 @@ function toggleMobileCartRailing(open, immediate) {
         railing.classList.add('cart-expanded');
         if (backdrop) backdrop.classList.add('active');
         document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('mobileCart');
     } else {
         if (!railing.classList.contains('cart-expanded')) return;
 
         if (immediate) {
             railing.classList.remove('cart-expanded', 'drawer-closing');
             if (cartBtn) cartBtn.classList.remove('active');
+            notifyOverlayClosed();
             return;
         }
 
@@ -258,11 +421,66 @@ function toggleMobileCartRailing(open, immediate) {
                 previousActiveRailItem.classList.add('active');
             }
             document.body.style.overflow = '';
+            notifyOverlayClosed();
         }, 200);
     }
 }
 
-// Close all mobile railing drawers smoothly
+// ==========================================
+// 7. CLOSE ALL MOBILE DRAWERS
+// ==========================================
+function closeAllMobileDrawers(immediate) {
+    const railing = document.querySelector('.mobile-railing');
+    const backdrop = document.getElementById('mobileRailingBackdrop');
+    if (!railing) return;
+
+    const hasOpenDrawer = railing.classList.contains('search-expanded') ||
+                          railing.classList.contains('profile-expanded') ||
+                          railing.classList.contains('cart-expanded');
+
+    if (!hasOpenDrawer && !railing.classList.contains('drawer-closing')) return;
+
+    if (immediate) {
+        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'drawer-closing');
+        if (backdrop) backdrop.classList.remove('active');
+        const railProfileBtn = document.getElementById('railProfileBtn');
+        if (railProfileBtn) {
+            railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
+            railProfileBtn.setAttribute('title', 'Profile');
+        }
+        const searchBtn = document.getElementById('railSearchBtn');
+        if (searchBtn) searchBtn.classList.remove('active');
+        const cartBtn = document.getElementById('railCartBtn');
+        if (cartBtn) cartBtn.classList.remove('active');
+        if (previousActiveRailItem) {
+            previousActiveRailItem.classList.add('active');
+        }
+        document.body.style.overflow = '';
+        notifyOverlayClosed();
+        return;
+    }
+
+    railing.classList.add('drawer-closing');
+    if (backdrop) backdrop.classList.remove('active');
+
+    setTimeout(() => {
+        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'drawer-closing');
+        const railProfileBtn = document.getElementById('railProfileBtn');
+        if (railProfileBtn) {
+            railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
+            railProfileBtn.setAttribute('title', 'Profile');
+        }
+        const searchBtn = document.getElementById('railSearchBtn');
+        if (searchBtn) searchBtn.classList.remove('active');
+        const cartBtn = document.getElementById('railCartBtn');
+        if (cartBtn) cartBtn.classList.remove('active');
+        if (previousActiveRailItem) {
+            previousActiveRailItem.classList.add('active');
+        }
+        document.body.style.overflow = '';
+        notifyOverlayClosed();
+    }, 200);
+}
 
 // ==========================================
 // 8. CHECKOUT & SHIPPING MODAL CONTROLLERS
@@ -279,20 +497,20 @@ function toggleCheckoutModal(open) {
         toggleDesktopProfile(false);
         toggleDesktopSearch(false);
         toggleShippingModal(false);
-        if (typeof closeAllMobileDrawers === 'function') {
-            closeAllMobileDrawers();
-        }
+        closeAllMobileDrawers(true);
 
         modal.classList.add('active');
         document.body.style.overflow = 'hidden';
         const scrollBody = modal.querySelector('.checkout-modal-body');
         if (scrollBody) scrollBody.scrollTop = 0;
+        notifyOverlayOpened('checkoutModal');
     } else {
         modal.classList.remove('active');
         const shippingModal = document.getElementById('shippingModalBackdrop');
         if (!shippingModal || !shippingModal.classList.contains('active')) {
             document.body.style.overflow = '';
         }
+        notifyOverlayClosed();
     }
 }
 
@@ -307,20 +525,20 @@ function toggleShippingModal(open) {
         toggleDesktopProfile(false);
         toggleDesktopSearch(false);
         toggleCheckoutModal(false); // Close Order Summary popup
-        if (typeof closeAllMobileDrawers === 'function') {
-            closeAllMobileDrawers();
-        }
+        closeAllMobileDrawers(true);
 
         modal.classList.add('active');
         document.body.style.overflow = 'hidden';
         const scrollBody = modal.querySelector('.checkout-modal-body');
         if (scrollBody) scrollBody.scrollTop = 0;
+        notifyOverlayOpened('shippingModal');
     } else {
         modal.classList.remove('active');
         const checkoutModal = document.getElementById('checkoutModalBackdrop');
         if (!checkoutModal || !checkoutModal.classList.contains('active')) {
             document.body.style.overflow = '';
         }
+        notifyOverlayClosed();
     }
 }
 
@@ -361,16 +579,22 @@ function addMoreProducts() {
     toggleCheckoutModal(false);
     toggleShippingModal(false);
     toggleDesktopCart(false);
-    if (typeof closeAllMobileDrawers === 'function') {
-        closeAllMobileDrawers();
-    }
+    closeAllMobileDrawers(true);
     const currentPath = window.location.pathname;
     if (!currentPath.endsWith('products.html')) {
         window.location.href = 'products.html';
     }
 }
 
-// Expose on window for direct inline onclick support
+// Expose on window for direct inline onclick and global support
+window.toggleDesktopSearch = toggleDesktopSearch;
+window.toggleDesktopProfile = toggleDesktopProfile;
+window.toggleMobileSearchRailing = toggleMobileSearchRailing;
+window.toggleMobileProfileRailing = toggleMobileProfileRailing;
+window.toggleDesktopCart = toggleDesktopCart;
+window.toggleMobileCartRailing = toggleMobileCartRailing;
+window.closeAllMobileDrawers = closeAllMobileDrawers;
+window.closeAllOverlays = closeAllOverlays;
 window.toggleCheckoutModal = toggleCheckoutModal;
 window.toggleShippingModal = toggleShippingModal;
 window.openShippingDetails = openShippingDetails;
@@ -380,38 +604,7 @@ window.setCheckoutStep = setCheckoutStep;
 window.nextCheckoutStep = nextCheckoutStep;
 window.prevCheckoutStep = prevCheckoutStep;
 window.addMoreProducts = addMoreProducts;
-
-function closeAllMobileDrawers() {
-    const railing = document.querySelector('.mobile-railing');
-    const backdrop = document.getElementById('mobileRailingBackdrop');
-    if (!railing) return;
-
-    const hasOpenDrawer = railing.classList.contains('search-expanded') ||
-                          railing.classList.contains('profile-expanded') ||
-                          railing.classList.contains('cart-expanded');
-
-    if (!hasOpenDrawer) return;
-
-    railing.classList.add('drawer-closing');
-    if (backdrop) backdrop.classList.remove('active');
-
-    setTimeout(() => {
-        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'drawer-closing');
-        const railProfileBtn = document.getElementById('railProfileBtn');
-        if (railProfileBtn) {
-            railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
-            railProfileBtn.setAttribute('title', 'Profile');
-        }
-        const searchBtn = document.getElementById('railSearchBtn');
-        if (searchBtn) searchBtn.classList.remove('active');
-        const cartBtn = document.getElementById('railCartBtn');
-        if (cartBtn) cartBtn.classList.remove('active');
-        if (previousActiveRailItem) {
-            previousActiveRailItem.classList.add('active');
-        }
-        document.body.style.overflow = '';
-    }, 200);
-}
+window.isAnyOverlayOpen = isAnyOverlayOpen;
 
 // ==========================================
 // 7. EVENT LISTENERS INITIALIZATION
@@ -496,12 +689,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 8. ESC Key Closes All Modals & Drawers
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-            toggleDesktopSearch(false);
-            toggleDesktopProfile(false);
-            toggleDesktopCart(false);
-            toggleCheckoutModal(false);
-            toggleShippingModal(false);
-            closeAllMobileDrawers();
+            closeAllOverlays();
         }
     });
 
