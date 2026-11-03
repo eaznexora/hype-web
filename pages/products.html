@@ -1581,9 +1581,87 @@
                 <!-- Mobile Checkout Button -->
                 <button class="cart-mobile-checkout">Proceed to Checkout</button>
             </div>
+
+            <!-- Mobile Categories / Menu Drawer (Left inside Railing) -->
+            <div class="railing-menu-content">
+                <div class="menu-drawer-header">
+                    <div class="menu-drawer-title-row">
+                        <span class="menu-drawer-badge">Explore Catalog</span>
+                        <h2 class="menu-drawer-title">Categories</h2>
+                    </div>
+                    <button class="modal-close-btn" onclick="toggleMobileMenuRailing(false)" style="width: 40px; height: 40px;" title="Close Menu">✕</button>
+                </div>
+
+                <div class="mobile-menu-list">
+                    <a href="products.html?cat=new" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>WHAT'S NEW</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=apparel" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>APPAREL</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=sneakers" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>SNEAKERS</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=fitness-wearables" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>FITNESS WEARABLES</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=hype" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>HYPE</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=perfumes" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>PERFUMES</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=accessories" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>ACCESSORIES</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                    <a href="products.html?cat=brands" class="mobile-menu-item">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>BRANDS</span>
+                        </div>
+                        <span class="mobile-menu-arrow">›</span>
+                    </a>
+                </div>
+
+                <div class="mobile-menu-footer">
+                    <a href="categories.html" class="mobile-menu-all-link">
+                        <span>View Full Directory</span>
+                        <span class="mobile-menu-arrow">→</span>
+                    </a>
+                </div>
+            </div>
+
             <div class="railing-buttons-col">
                 <div class="rail-top">
-                    <button class="rail-item">
+                    <button class="rail-item" id="railMenuBtn" title="Menu">
                         <img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">
                     </button>
                     <div class="rail-item" id="railProfileBtn" style="cursor: pointer;" title="Profile">

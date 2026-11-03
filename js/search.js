@@ -39,7 +39,8 @@ function isMobileRailingOpen() {
     if (railing && !railing.classList.contains('drawer-closing')) {
         return railing.classList.contains('search-expanded') ||
                railing.classList.contains('profile-expanded') ||
-               railing.classList.contains('cart-expanded');
+               railing.classList.contains('cart-expanded') ||
+               railing.classList.contains('menu-expanded');
     }
     return false;
 }
@@ -219,12 +220,15 @@ function toggleMobileSearchRailing(open, immediate) {
     const shouldOpen = (open !== undefined) ? open : !railing.classList.contains('search-expanded');
 
     if (shouldOpen) {
-        // If mobile profile or cart is currently open, switch immediately without collapsing container
+        // If mobile profile, cart, or menu is currently open, switch immediately without collapsing container
         if (railing.classList.contains('profile-expanded')) {
             toggleMobileProfileRailing(false, true);
         }
         if (railing.classList.contains('cart-expanded')) {
             toggleMobileCartRailing(false, true);
+        }
+        if (railing.classList.contains('menu-expanded')) {
+            toggleMobileMenuRailing(false, true);
         }
 
         const currentActive = railing.querySelector('.rail-item.active');
@@ -255,7 +259,7 @@ function toggleMobileSearchRailing(open, immediate) {
 
         // Smooth Side Fade Out
         railing.classList.add('drawer-closing');
-        if (backdrop && !railing.classList.contains('profile-expanded') && !railing.classList.contains('cart-expanded')) {
+        if (backdrop && !railing.classList.contains('profile-expanded') && !railing.classList.contains('cart-expanded') && !railing.classList.contains('menu-expanded')) {
             backdrop.classList.remove('active');
         }
 
@@ -263,7 +267,7 @@ function toggleMobileSearchRailing(open, immediate) {
             railing.classList.remove('search-expanded', 'drawer-closing');
             if (searchBtn) searchBtn.classList.remove('active');
 
-            if (previousActiveRailItem && !railing.classList.contains('profile-expanded') && !railing.classList.contains('cart-expanded')) {
+            if (previousActiveRailItem && !railing.classList.contains('profile-expanded') && !railing.classList.contains('cart-expanded') && !railing.classList.contains('menu-expanded')) {
                 previousActiveRailItem.classList.add('active');
             }
             document.body.style.overflow = '';
@@ -286,6 +290,7 @@ function toggleMobileProfileRailing(open, immediate) {
     if (shouldOpen) {
         if (railing.classList.contains('search-expanded')) toggleMobileSearchRailing(false, true);
         if (railing.classList.contains('cart-expanded')) toggleMobileCartRailing(false, true);
+        if (railing.classList.contains('menu-expanded')) toggleMobileMenuRailing(false, true);
 
         const currentActive = railing.querySelector('.rail-item.active');
         if (currentActive && currentActive !== profileBtn) {
@@ -318,7 +323,7 @@ function toggleMobileProfileRailing(open, immediate) {
 
         // Smooth Side Fade Out
         railing.classList.add('drawer-closing');
-        if (backdrop && !railing.classList.contains('search-expanded') && !railing.classList.contains('cart-expanded')) {
+        if (backdrop && !railing.classList.contains('search-expanded') && !railing.classList.contains('cart-expanded') && !railing.classList.contains('menu-expanded')) {
             backdrop.classList.remove('active');
         }
 
@@ -329,7 +334,7 @@ function toggleMobileProfileRailing(open, immediate) {
                 profileBtn.setAttribute('title', 'Profile');
             }
 
-            if (previousActiveRailItem && !railing.classList.contains('search-expanded') && !railing.classList.contains('cart-expanded')) {
+            if (previousActiveRailItem && !railing.classList.contains('search-expanded') && !railing.classList.contains('cart-expanded') && !railing.classList.contains('menu-expanded')) {
                 previousActiveRailItem.classList.add('active');
             }
             document.body.style.overflow = '';
@@ -383,6 +388,7 @@ function toggleMobileCartRailing(open, immediate) {
     if (shouldOpen) {
         if (railing.classList.contains('search-expanded')) toggleMobileSearchRailing(false, true);
         if (railing.classList.contains('profile-expanded')) toggleMobileProfileRailing(false, true);
+        if (railing.classList.contains('menu-expanded')) toggleMobileMenuRailing(false, true);
 
         const currentActive = railing.querySelector('.rail-item.active');
         if (currentActive && currentActive !== cartBtn) {
@@ -409,7 +415,7 @@ function toggleMobileCartRailing(open, immediate) {
 
         // Smooth Side Fade Out
         railing.classList.add('drawer-closing');
-        if (backdrop && !railing.classList.contains('search-expanded') && !railing.classList.contains('profile-expanded')) {
+        if (backdrop && !railing.classList.contains('search-expanded') && !railing.classList.contains('profile-expanded') && !railing.classList.contains('menu-expanded')) {
             backdrop.classList.remove('active');
         }
 
@@ -417,7 +423,79 @@ function toggleMobileCartRailing(open, immediate) {
             railing.classList.remove('cart-expanded', 'drawer-closing');
             if (cartBtn) cartBtn.classList.remove('active');
 
-            if (previousActiveRailItem && !railing.classList.contains('search-expanded') && !railing.classList.contains('profile-expanded')) {
+            if (previousActiveRailItem && !railing.classList.contains('search-expanded') && !railing.classList.contains('profile-expanded') && !railing.classList.contains('menu-expanded')) {
+                previousActiveRailItem.classList.add('active');
+            }
+            document.body.style.overflow = '';
+            notifyOverlayClosed();
+        }, 200);
+    }
+}
+
+// ==========================================
+// 6.5 MOBILE RAILING MENU / CATEGORIES EXPANSION (< 1024px)
+// ==========================================
+function toggleMobileMenuRailing(open, immediate) {
+    const railing = document.querySelector('.mobile-railing');
+    const backdrop = document.getElementById('mobileRailingBackdrop');
+    const menuBtn = document.getElementById('railMenuBtn');
+    const allBtn = document.getElementById('railAllBtn');
+    if (!railing) return;
+
+    const shouldOpen = (open !== undefined) ? open : !railing.classList.contains('menu-expanded');
+
+    if (shouldOpen) {
+        if (railing.classList.contains('search-expanded')) toggleMobileSearchRailing(false, true);
+        if (railing.classList.contains('profile-expanded')) toggleMobileProfileRailing(false, true);
+        if (railing.classList.contains('cart-expanded')) toggleMobileCartRailing(false, true);
+
+        const currentActive = railing.querySelector('.rail-item.active');
+        if (currentActive && currentActive !== allBtn) {
+            previousActiveRailItem = currentActive;
+            currentActive.classList.remove('active');
+        }
+
+        if (allBtn) allBtn.classList.add('active');
+
+        if (menuBtn) {
+            menuBtn.innerHTML = '<span style="font-size: 20px; font-weight: bold; color: #FFFFFF; line-height: 1;">✕</span>';
+            menuBtn.setAttribute('title', 'Close Menu');
+        }
+
+        railing.classList.remove('drawer-closing');
+        railing.classList.add('menu-expanded');
+        if (backdrop) backdrop.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('mobileMenu');
+    } else {
+        if (!railing.classList.contains('menu-expanded')) return;
+
+        if (immediate) {
+            railing.classList.remove('menu-expanded', 'drawer-closing');
+            if (menuBtn) {
+                menuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+                menuBtn.setAttribute('title', 'Menu');
+            }
+            if (allBtn) allBtn.classList.remove('active');
+            notifyOverlayClosed();
+            return;
+        }
+
+        // Smooth Side Fade Out
+        railing.classList.add('drawer-closing');
+        if (backdrop && !railing.classList.contains('search-expanded') && !railing.classList.contains('profile-expanded') && !railing.classList.contains('cart-expanded')) {
+            backdrop.classList.remove('active');
+        }
+
+        setTimeout(() => {
+            railing.classList.remove('menu-expanded', 'drawer-closing');
+            if (menuBtn) {
+                menuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+                menuBtn.setAttribute('title', 'Menu');
+            }
+            if (allBtn) allBtn.classList.remove('active');
+
+            if (previousActiveRailItem && !railing.classList.contains('search-expanded') && !railing.classList.contains('profile-expanded') && !railing.classList.contains('cart-expanded')) {
                 previousActiveRailItem.classList.add('active');
             }
             document.body.style.overflow = '';
@@ -436,22 +514,30 @@ function closeAllMobileDrawers(immediate) {
 
     const hasOpenDrawer = railing.classList.contains('search-expanded') ||
                           railing.classList.contains('profile-expanded') ||
-                          railing.classList.contains('cart-expanded');
+                          railing.classList.contains('cart-expanded') ||
+                          railing.classList.contains('menu-expanded');
 
     if (!hasOpenDrawer && !railing.classList.contains('drawer-closing')) return;
 
     if (immediate) {
-        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'drawer-closing');
+        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'menu-expanded', 'drawer-closing');
         if (backdrop) backdrop.classList.remove('active');
         const railProfileBtn = document.getElementById('railProfileBtn');
         if (railProfileBtn) {
             railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
             railProfileBtn.setAttribute('title', 'Profile');
         }
+        const railMenuBtn = document.getElementById('railMenuBtn');
+        if (railMenuBtn) {
+            railMenuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+            railMenuBtn.setAttribute('title', 'Menu');
+        }
         const searchBtn = document.getElementById('railSearchBtn');
         if (searchBtn) searchBtn.classList.remove('active');
         const cartBtn = document.getElementById('railCartBtn');
         if (cartBtn) cartBtn.classList.remove('active');
+        const allBtn = document.getElementById('railAllBtn');
+        if (allBtn) allBtn.classList.remove('active');
         if (previousActiveRailItem) {
             previousActiveRailItem.classList.add('active');
         }
@@ -464,16 +550,23 @@ function closeAllMobileDrawers(immediate) {
     if (backdrop) backdrop.classList.remove('active');
 
     setTimeout(() => {
-        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'drawer-closing');
+        railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'menu-expanded', 'drawer-closing');
         const railProfileBtn = document.getElementById('railProfileBtn');
         if (railProfileBtn) {
             railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
             railProfileBtn.setAttribute('title', 'Profile');
         }
+        const railMenuBtn = document.getElementById('railMenuBtn');
+        if (railMenuBtn) {
+            railMenuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+            railMenuBtn.setAttribute('title', 'Menu');
+        }
         const searchBtn = document.getElementById('railSearchBtn');
         if (searchBtn) searchBtn.classList.remove('active');
         const cartBtn = document.getElementById('railCartBtn');
         if (cartBtn) cartBtn.classList.remove('active');
+        const allBtn = document.getElementById('railAllBtn');
+        if (allBtn) allBtn.classList.remove('active');
         if (previousActiveRailItem) {
             previousActiveRailItem.classList.add('active');
         }
@@ -593,6 +686,7 @@ window.toggleMobileSearchRailing = toggleMobileSearchRailing;
 window.toggleMobileProfileRailing = toggleMobileProfileRailing;
 window.toggleDesktopCart = toggleDesktopCart;
 window.toggleMobileCartRailing = toggleMobileCartRailing;
+window.toggleMobileMenuRailing = toggleMobileMenuRailing;
 window.closeAllMobileDrawers = closeAllMobileDrawers;
 window.closeAllOverlays = closeAllOverlays;
 window.toggleCheckoutModal = toggleCheckoutModal;
@@ -675,6 +769,28 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             e.stopPropagation();
             toggleMobileCartRailing();
+        });
+    }
+
+    // 6.5. Mobile Railing Menu Button Click
+    const railMenuBtn = document.getElementById('railMenuBtn');
+    if (railMenuBtn) {
+        railMenuBtn.removeAttribute('onclick');
+        railMenuBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleMobileMenuRailing();
+        });
+    }
+
+    // 6.6. Mobile Railing All Categories Button Click
+    const railAllBtn = document.getElementById('railAllBtn');
+    if (railAllBtn) {
+        railAllBtn.removeAttribute('onclick');
+        railAllBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleMobileMenuRailing();
         });
     }
 
@@ -782,6 +898,7 @@ document.addEventListener('DOMContentLoaded', () => {
             toggleMobileSearchRailing(false);
             toggleMobileProfileRailing(false);
             toggleMobileCartRailing(false);
+            toggleMobileMenuRailing(false);
         } else {
             toggleDesktopSearch(false);
             toggleDesktopProfile(false);

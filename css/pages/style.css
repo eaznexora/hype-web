@@ -1265,10 +1265,11 @@ body {
         transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
     }
 
-    /* Expand when search-expanded OR profile-expanded OR cart-expanded */
+    /* Expand when search-expanded OR profile-expanded OR cart-expanded OR menu-expanded */
     .mobile-railing.search-expanded,
     .mobile-railing.profile-expanded,
-    .mobile-railing.cart-expanded {
+    .mobile-railing.cart-expanded,
+    .mobile-railing.menu-expanded {
         width: calc(100vw - 10px);
         max-width: 430px;
         background: linear-gradient(270deg, rgba(14, 21, 38, 0.98) 0%, rgba(10, 14, 25, 0.98) 100%) !important;
@@ -1291,7 +1292,8 @@ body {
     /* Content inside railing - fixed width prevents squishing/cramping during side-fade */
     .railing-search-content,
     .railing-profile-content,
-    .railing-cart-content {
+    .railing-cart-content,
+    .railing-menu-content {
         display: none !important;
         width: calc(100vw - 78px);
         max-width: 352px;
@@ -1313,7 +1315,8 @@ body {
     @media (min-width: 430px) {
         .railing-search-content,
         .railing-profile-content,
-        .railing-cart-content {
+        .railing-cart-content,
+        .railing-menu-content {
             width: 352px !important;
             min-width: 352px !important;
         }
@@ -1346,6 +1349,15 @@ body {
         animation: railingSideFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    /* Only show menu when menu-expanded - Buttery Smooth Side Fade */
+    .mobile-railing.menu-expanded .railing-menu-content {
+        display: flex !important;
+        opacity: 1;
+        transform: translateX(0);
+        pointer-events: auto;
+        animation: railingSideFadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
     /* Smooth Side Fade Out when closing (strictly for the active drawer only!) */
     .mobile-railing.search-expanded.drawer-closing .railing-search-content {
         display: flex !important;
@@ -1360,6 +1372,12 @@ body {
     }
 
     .mobile-railing.cart-expanded.drawer-closing .railing-cart-content {
+        display: flex !important;
+        pointer-events: none;
+        animation: railingSideFadeOut 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+    }
+
+    .mobile-railing.menu-expanded.drawer-closing .railing-menu-content {
         display: flex !important;
         pointer-events: none;
         animation: railingSideFadeOut 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
@@ -1465,8 +1483,139 @@ body {
 
     .rail-item.active svg path,
     .rail-item.active svg circle,
-    .rail-item.active svg line {
+    .rail-item.active svg line,
+    .rail-item.active svg rect,
+    .rail-item.active svg polygon {
         stroke: #232C45 !important;
+    }
+
+    /* Mobile Categories / Menu Drawer Styling */
+    .menu-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 4px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .menu-drawer-title-row {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .menu-drawer-badge {
+        font-size: 11px;
+        letter-spacing: 0.15em;
+        text-transform: uppercase;
+        color: #BEA68B;
+        font-weight: 600;
+        font-family: 'Urbanist', sans-serif;
+    }
+
+    .menu-drawer-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: #FFFFFF;
+        font-family: 'Urbanist', sans-serif;
+        letter-spacing: 0.02em;
+        margin: 0;
+    }
+
+    .mobile-menu-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 4px 0;
+    }
+
+    .mobile-menu-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 13px 16px;
+        background: rgba(22, 31, 52, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 14px;
+        color: #FDEED9;
+        text-decoration: none;
+        font-family: 'Urbanist', sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        transition: all 0.2s ease;
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+    }
+
+    .mobile-menu-item:hover,
+    .mobile-menu-item:active {
+        background: rgba(43, 56, 88, 0.85);
+        border-color: rgba(255, 234, 189, 0.4);
+        color: #FFFFFF;
+        transform: translateX(2px);
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+    }
+
+    .mobile-menu-item-left {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .menu-item-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #BEA68B;
+        box-shadow: 0 0 8px rgba(190, 166, 139, 0.6);
+        flex-shrink: 0;
+    }
+
+    .mobile-menu-arrow {
+        font-size: 16px;
+        line-height: 1;
+        color: #A0A5B5;
+        transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .mobile-menu-item:hover .mobile-menu-arrow,
+    .mobile-menu-item:active .mobile-menu-arrow {
+        color: #FFEABD;
+        transform: translateX(2px);
+    }
+
+    .mobile-menu-footer {
+        margin-top: 4px;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .mobile-menu-all-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px;
+        background: linear-gradient(135deg, rgba(255, 234, 189, 0.15) 0%, rgba(190, 166, 139, 0.08) 100%);
+        border: 1px solid rgba(255, 234, 189, 0.3);
+        border-radius: 14px;
+        color: #FFEABD;
+        text-decoration: none;
+        font-family: 'Urbanist', sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        transition: all 0.2s ease;
+    }
+
+    .mobile-menu-all-link:hover,
+    .mobile-menu-all-link:active {
+        background: #FFEABD;
+        color: #121928;
+        border-color: #FFEABD;
+        box-shadow: 0 4px 20px rgba(255, 234, 189, 0.3);
     }
 
     /* Mobile Search Bar Inside Railing */
