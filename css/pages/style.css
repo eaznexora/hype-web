@@ -835,6 +835,136 @@ body {
     }
 }
 
+/* ==========================================
+   FRESH DROPS SHOWCASE SECTION (Mobile + Desktop)
+   ========================================== */
+.fresh-drops-section {
+    position: relative;
+    width: 100%;
+    margin: 18px 0;
+    padding: 18px 12px 20px;
+    border-radius: 24px;
+    background-color: #0A0F1D;
+    background-image: 
+        radial-gradient(circle at 50% 12%, rgba(56, 130, 246, 0.22) 0%, transparent 60%),
+        url('../../assets/images/freshdrop-background.png');
+    background-position: center top;
+    background-size: cover;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 
+        0 10px 30px rgba(0, 0, 0, 0.35),
+        inset 0 0 25px rgba(37, 99, 235, 0.15);
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.fresh-drops-header {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 14px;
+    width: 100%;
+}
+
+.fresh-drops-title-img {
+    display: block;
+    width: 100%;
+    max-width: 230px;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 14px rgba(255, 196, 0, 0.3));
+    transition: transform 0.3s ease;
+}
+
+.fresh-drops-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    width: 100%;
+}
+
+.fresh-drop-card {
+    display: block;
+    position: relative;
+    width: 100%;
+    border-radius: 18px;
+    overflow: hidden;
+    background: rgba(18, 25, 42, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.fresh-drop-card:active {
+    transform: scale(0.97);
+}
+
+.fresh-drop-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 18px;
+    transition: transform 0.35s ease;
+}
+
+@media (min-width: 600px) and (max-width: 1023px) {
+    .fresh-drops-section {
+        padding: 24px 20px 26px;
+    }
+    .fresh-drops-title-img {
+        max-width: 280px;
+    }
+    .fresh-drops-grid {
+        gap: 16px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .fresh-drops-section {
+        margin: 28px 0;
+        padding: 36px 32px 40px;
+        border-radius: 32px;
+        box-shadow: 
+            0 16px 45px rgba(0, 0, 0, 0.4),
+            inset 0 0 40px rgba(37, 99, 235, 0.2);
+    }
+
+    .fresh-drops-header {
+        margin-bottom: 28px;
+    }
+
+    .fresh-drops-title-img {
+        max-width: 380px;
+        filter: drop-shadow(0 6px 20px rgba(255, 196, 0, 0.35));
+    }
+
+    .fresh-drops-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+    }
+
+    .fresh-drop-card {
+        border-radius: 20px;
+    }
+
+    .fresh-drop-card:hover {
+        transform: translateY(-6px);
+        box-shadow: 
+            0 16px 32px rgba(0, 0, 0, 0.45),
+            0 0 25px rgba(56, 189, 248, 0.25);
+        border-color: rgba(255, 234, 189, 0.4);
+    }
+
+    .fresh-drop-card:hover .fresh-drop-img {
+        transform: scale(1.04);
+    }
+}
+
 
 /* ==========================================
    SEARCH OVERLAY & EXPANDED RAILING (Figma Specs)
