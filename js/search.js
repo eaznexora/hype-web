@@ -2,6 +2,11 @@
 
 let previousActiveRailItem = null;
 
+function getAssetPath(relPath) {
+    const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+    return (isPagesDir ? '../assets/' : 'assets/') + relPath;
+}
+
 // ==========================================
 // CENTRAL OVERLAY & BROWSER HISTORY CONTROLLER
 // ==========================================
@@ -200,7 +205,7 @@ function toggleDesktopProfile(open) {
     } else {
         overlay.classList.remove('active');
         if (profileBtn) {
-            profileBtn.innerHTML = '<img src="../assets/icons/profile.svg" alt="Profile">';
+            profileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" alt="Profile">';
             profileBtn.setAttribute('title', 'Profile');
         }
         document.body.style.overflow = '';
@@ -314,7 +319,7 @@ function toggleMobileProfileRailing(open, immediate) {
         if (immediate) {
             railing.classList.remove('profile-expanded', 'drawer-closing');
             if (profileBtn) {
-                profileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
+                profileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" style="width: 35px; height: 35px;" alt="Profile">';
                 profileBtn.setAttribute('title', 'Profile');
             }
             notifyOverlayClosed();
@@ -330,7 +335,7 @@ function toggleMobileProfileRailing(open, immediate) {
         setTimeout(() => {
             railing.classList.remove('profile-expanded', 'drawer-closing');
             if (profileBtn) {
-                profileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
+                profileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" style="width: 35px; height: 35px;" alt="Profile">';
                 profileBtn.setAttribute('title', 'Profile');
             }
 
@@ -366,7 +371,7 @@ function toggleDesktopCart(open) {
     } else {
         overlay.classList.remove('active');
         if (cartBtn) {
-            cartBtn.innerHTML = '<img src="../assets/icons/cart.svg" alt="Cart">';
+            cartBtn.innerHTML = '<img src="' + getAssetPath('icons/cart.svg') + '" alt="Cart">';
             cartBtn.setAttribute('title', 'Cart');
         }
         document.body.style.overflow = '';
@@ -473,7 +478,7 @@ function toggleMobileMenuRailing(open, immediate) {
         if (immediate) {
             railing.classList.remove('menu-expanded', 'drawer-closing');
             if (menuBtn) {
-                menuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+                menuBtn.innerHTML = '<img src="' + getAssetPath('icons/menu.svg') + '" style="width: 25px; height: 19px;" alt="Menu">';
                 menuBtn.setAttribute('title', 'Menu');
             }
             if (allBtn) allBtn.classList.remove('active');
@@ -490,7 +495,7 @@ function toggleMobileMenuRailing(open, immediate) {
         setTimeout(() => {
             railing.classList.remove('menu-expanded', 'drawer-closing');
             if (menuBtn) {
-                menuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+                menuBtn.innerHTML = '<img src="' + getAssetPath('icons/menu.svg') + '" style="width: 25px; height: 19px;" alt="Menu">';
                 menuBtn.setAttribute('title', 'Menu');
             }
             if (allBtn) allBtn.classList.remove('active');
@@ -524,12 +529,12 @@ function closeAllMobileDrawers(immediate) {
         if (backdrop) backdrop.classList.remove('active');
         const railProfileBtn = document.getElementById('railProfileBtn');
         if (railProfileBtn) {
-            railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
+            railProfileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" style="width: 35px; height: 35px;" alt="Profile">';
             railProfileBtn.setAttribute('title', 'Profile');
         }
         const railMenuBtn = document.getElementById('railMenuBtn');
         if (railMenuBtn) {
-            railMenuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+            railMenuBtn.innerHTML = '<img src="' + getAssetPath('icons/menu.svg') + '" style="width: 25px; height: 19px;" alt="Menu">';
             railMenuBtn.setAttribute('title', 'Menu');
         }
         const searchBtn = document.getElementById('railSearchBtn');
@@ -553,12 +558,12 @@ function closeAllMobileDrawers(immediate) {
         railing.classList.remove('search-expanded', 'profile-expanded', 'cart-expanded', 'menu-expanded', 'drawer-closing');
         const railProfileBtn = document.getElementById('railProfileBtn');
         if (railProfileBtn) {
-            railProfileBtn.innerHTML = '<img src="../assets/icons/profile.svg" style="width: 35px; height: 35px;" alt="Profile">';
+            railProfileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" style="width: 35px; height: 35px;" alt="Profile">';
             railProfileBtn.setAttribute('title', 'Profile');
         }
         const railMenuBtn = document.getElementById('railMenuBtn');
         if (railMenuBtn) {
-            railMenuBtn.innerHTML = '<img src="../assets/icons/menu.svg" style="width: 25px; height: 19px;" alt="Menu">';
+            railMenuBtn.innerHTML = '<img src="' + getAssetPath('icons/menu.svg') + '" style="width: 25px; height: 19px;" alt="Menu">';
             railMenuBtn.setAttribute('title', 'Menu');
         }
         const searchBtn = document.getElementById('railSearchBtn');
