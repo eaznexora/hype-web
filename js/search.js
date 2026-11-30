@@ -987,6 +987,22 @@ document.addEventListener('click', (e) => {
 // ==========================================
 // 7. EVENT LISTENERS INITIALIZATION
 // ==========================================
+// Sync --vvh CSS variable with window.visualViewport for mobile Chrome toolbar
+(function () {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    let rafId = null;
+    const syncVvh = () => {
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => {
+            rafId = null;
+            document.documentElement.style.setProperty('--vvh', `${window.visualViewport.height}px`);
+        });
+    };
+    syncVvh();
+    window.visualViewport.addEventListener('resize', syncVvh, { passive: true });
+    window.visualViewport.addEventListener('scroll', syncVvh, { passive: true });
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
     syncHandednessButtons();
     // 1. Desktop Search Input Click
@@ -1447,9 +1463,12 @@ async function initProductDetailPage() {
     let product = null;
 
     try {
+        const pdpApiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+            ? 'http://localhost:5000/api'
+            : (window.HYPE_API_BASE || '/api');
         const endpoint = slug
-            ? `http://localhost:5000/api/products/${encodeURIComponent(slug)}`
-            : `http://localhost:5000/api/products`;
+            ? `${pdpApiBase}/products/${encodeURIComponent(slug)}`
+            : `${pdpApiBase}/products`;
 
         const res = await fetch(endpoint);
         if (res.ok) {

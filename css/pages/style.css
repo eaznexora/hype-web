@@ -184,10 +184,10 @@ body::before {
         justify-content: space-between;
         position: fixed;
         right: 5px;
-        top: calc(12px + env(safe-area-inset-top, 0px));
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-        transform: translateZ(0);
-        will-change: transform;
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        height: calc(var(--vvh, 100dvh) - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 20px);
+        bottom: auto;
         width: 73px;
         padding: 5px;
         background: linear-gradient(270deg, rgba(18, 25, 40, 0.01) 0%, rgba(13, 24, 48, 0.01) 100%);
@@ -1705,10 +1705,10 @@ body::before {
     .mobile-railing {
         position: fixed;
         right: 5px;
-        top: calc(12px + env(safe-area-inset-top, 0px));
-        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-        transform: translateZ(0);
-        will-change: transform;
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        height: calc(var(--vvh, 100dvh) - 20px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        max-height: calc(100dvh - 20px);
+        bottom: auto;
         width: 73px;
         box-sizing: border-box;
         padding: 5px;
