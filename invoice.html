@@ -114,17 +114,19 @@
     /* A4 Document Page Styling */
     .invoice-page {
       width: 210mm;
-      min-height: 297mm;
-      height: 297mm;
+      min-height: 296mm;
+      height: 296mm;
+      max-height: 296mm;
       margin: 24px auto 30px;
       background: #FFFFFF;
-      padding: 16mm 18mm 14mm;
+      padding: 14mm 18mm 12mm;
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
       border-radius: 2px;
       position: relative;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      box-sizing: border-box;
       overflow: hidden;
       color: #000000;
     }
@@ -746,7 +748,7 @@
       }
     }
 
-    // Direct Programmatic PDF Download (Single "Save Invoice" button click)
+    // Direct Programmatic Strict 2-Page PDF Download (Single "Save Invoice" button click)
     function setupPdfDownload() {
       const saveBtn = document.getElementById('saveInvoicePdfBtn');
       const btnText = document.getElementById('saveBtnText');
@@ -756,28 +758,70 @@
         saveBtn.disabled = true;
         btnText.innerHTML = '<span class="btn-spinner"></span> Generating PDF...';
 
-        const element = document.getElementById('invoiceRenderArea');
-        const opt = {
-          margin: 0,
-          filename: currentInvoiceFilename,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: {
+        const page1 = document.getElementById('invoicePage1');
+        const page2 = document.getElementById('invoicePage2');
+
+        if (!page1 || !page2) {
+          alert('Invoice pages not found.');
+          saveBtn.disabled = false;
+          btnText.textContent = 'Save Invoice';
+          return;
+        }
+
+        try {
+          // Resolve jsPDF constructor from window
+          const JsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+          if (!JsPDFClass) {
+            throw new Error('PDF generator library not loaded.');
+          }
+
+          const pdf = new JsPDFClass({
+            orientation: 'portrait',
+            unit: 'mm',
+            format: 'a4',
+            compress: true
+          });
+
+          const canvasOptions = {
             scale: 2,
             useCORS: true,
             logging: false,
             letterRendering: true,
-            scrollY: 0
-          },
-          jsPDF: {
-            unit: 'mm',
-            format: 'a4',
-            orientation: 'portrait'
-          },
-          pagebreak: { mode: ['css', 'legacy'] }
-        };
+            scrollY: 0,
+            windowWidth: document.documentElement.offsetWidth
+          };
 
-        try {
-          await html2pdf().set(opt).from(element).save();
+          // Temporarily style sheets to ensure zero margins & exact 296mm bounds during canvas render
+          const origP1Margin = page1.style.margin;
+          const origP2Margin = page2.style.margin;
+          const origP1BoxShadow = page1.style.boxShadow;
+          const origP2BoxShadow = page2.style.boxShadow;
+
+          page1.style.margin = '0';
+          page2.style.margin = '0';
+          page1.style.boxShadow = 'none';
+          page2.style.boxShadow = 'none';
+
+          // 1. Render Page 1
+          const canvas1 = await html2canvas(page1, canvasOptions);
+          const imgData1 = canvas1.toDataURL('image/jpeg', 0.98);
+          pdf.addImage(imgData1, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+
+          // 2. Add Page 2
+          pdf.addPage('a4', 'portrait');
+          const canvas2 = await html2canvas(page2, canvasOptions);
+          const imgData2 = canvas2.toDataURL('image/jpeg', 0.98);
+          pdf.addImage(imgData2, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+
+          // Restore styles
+          page1.style.margin = origP1Margin;
+          page2.style.margin = origP2Margin;
+          page1.style.boxShadow = origP1BoxShadow;
+          page2.style.boxShadow = origP2BoxShadow;
+
+          // Save strictly 2-page PDF
+          pdf.save(currentInvoiceFilename);
+
         } catch (pdfErr) {
           console.error('[PDF GENERATION ERROR]:', pdfErr);
           alert('Could not generate PDF directly. Please ensure all assets are loaded.');
