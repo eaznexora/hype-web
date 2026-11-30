@@ -59,9 +59,10 @@ const orderSchema = new mongoose.Schema(
     },
     invoiceNumber: {
       type: String,
-      default: null,
       unique: true,
       sparse: true,
+      default: undefined,
+      set: (v) => (v === null || v === '' ? undefined : v),
       trim: true,
     },
     userId: {
@@ -223,11 +224,19 @@ orderSchema.pre('validate', function (next) {
   if (!this.orderNumber) {
     this.orderNumber = 'HYPE-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(100 + Math.random() * 900);
   }
+  // Ensure invoiceNumber is never stored as null (which collides on unique sparse index)
+  if (this.invoiceNumber === null || this.invoiceNumber === '') {
+    this.invoiceNumber = undefined;
+  }
   next();
 });
 
 // Pre-save normalization: keep status & orderStatus in sync, normalize titles and addresses
 orderSchema.pre('save', function (next) {
+  // Ensure invoiceNumber is undefined rather than null
+  if (this.invoiceNumber === null || this.invoiceNumber === '') {
+    this.invoiceNumber = undefined;
+  }
   // Sync status & orderStatus
   const rawStatus = this.status || this.orderStatus || 'Pending';
   const normalized =

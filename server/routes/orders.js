@@ -127,6 +127,7 @@ router.post('/razorpay/create', optionalAuth, async (req, res) => {
       paymentStatus: 'pending',
       status: 'pending',
       razorpayOrderId: rzpOrder.id,
+      invoiceNumber: undefined,
     });
 
     return res.json({
@@ -139,7 +140,15 @@ router.post('/razorpay/create', optionalAuth, async (req, res) => {
     });
   } catch (err) {
     console.error('[RAZORPAY CREATE ERROR]:', err);
-    return res.status(500).json({ success: false, error: err.message || 'Failed to create Razorpay order.' });
+    const errorMsg =
+      err.error?.description ||
+      err.message ||
+      'Failed to initialize Razorpay payment';
+    return res.status(500).json({
+      success: false,
+      error: errorMsg,
+      message: errorMsg,
+    });
   }
 });
 

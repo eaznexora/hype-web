@@ -1057,9 +1057,11 @@
           body: JSON.stringify(orderPayload),
         });
 
-        const createData = await res.json();
+        const createData = await res.json().catch(() => ({}));
         if (!res.ok || !createData.success) {
-          showCheckoutNotice(createData.error || createData.message || 'Failed to initiate Razorpay payment', false);
+          const errMsg = createData.message || createData.error || 'Failed to initiate Razorpay payment';
+          showCheckoutNotice(errMsg, false);
+          alert(errMsg);
           placeBtn.disabled = false;
           placeBtn.innerHTML = '<span>Place Order</span>';
           return;
