@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@600;700;800;900&display=swap" rel="stylesheet">
   <!-- Base Admin Stylesheet -->
-  <link rel="stylesheet" href="../css/admin.css?v=66">
+  <link rel="stylesheet" href="../css/admin.css?v=75">
   <style>
     body {
       display: flex;
@@ -19,6 +19,7 @@
       min-height: 100vh;
       padding: 24px;
       position: relative;
+      background-color: #09090b;
     }
 
     .login-container {
@@ -29,15 +30,11 @@
     }
 
     .login-card {
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(28px);
-      -webkit-backdrop-filter: blur(28px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #16181d;
+      border: 1px solid #262932;
       border-radius: var(--radius-xl);
       padding: 38px 32px 34px;
-      box-shadow: 
-        0 25px 60px rgba(0, 0, 0, 0.7),
-        0 0 35px rgba(37, 99, 235, 0.18);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
       display: flex;
       flex-direction: column;
       gap: 24px;
@@ -72,10 +69,10 @@
     .login-badge {
       display: inline-block;
       padding: 3px 10px;
-      background: rgba(37, 99, 235, 0.2);
-      border: 1px solid rgba(59, 130, 246, 0.4);
+      background: #1e2028;
+      border: 1px solid #2e323d;
       border-radius: 6px;
-      color: #60A5FA;
+      color: var(--text-secondary);
       font-size: 10.5px;
       font-weight: 800;
       letter-spacing: 0.12em;
@@ -122,8 +119,8 @@
       width: 100%;
       height: 48px;
       padding: 0 44px 0 42px;
-      background: rgba(18, 27, 48, 0.85);
-      border: 1px solid var(--admin-border);
+      background: #1e2028;
+      border: 1px solid #262932;
       border-radius: var(--radius-md);
       color: #FFFFFF;
       font-family: inherit;
@@ -132,9 +129,9 @@
     }
 
     .input-field:focus {
-      border-color: var(--color-primary);
-      background: rgba(24, 37, 66, 0.95);
-      box-shadow: 0 0 16px var(--color-primary-glow);
+      border-color: #363a47;
+      background: #242731;
+      box-shadow: none;
       outline: none;
     }
 
@@ -153,7 +150,7 @@
 
     .toggle-password-btn:hover {
       color: #FFFFFF;
-      background: rgba(255, 255, 255, 0.08);
+      background: #262932;
     }
 
     .error-alert {
@@ -177,13 +174,14 @@
     .btn-submit {
       width: 100%;
       height: 48px;
-      background: var(--color-primary);
-      color: #FFFFFF;
+      background: #f4f4f5;
+      color: #09090b;
       font-family: var(--font-heading);
       font-weight: 700;
       font-size: 14.5px;
       border-radius: var(--radius-md);
-      box-shadow: 0 4px 18px var(--color-primary-glow);
+      box-shadow: none;
+      border: 1px solid #f4f4f5;
       transition: var(--transition);
       display: flex;
       align-items: center;
@@ -193,8 +191,10 @@
     }
 
     .btn-submit:hover:not(:disabled) {
-      background: var(--color-primary-hover);
-      box-shadow: 0 6px 24px rgba(37, 99, 235, 0.5);
+      background: #ffffff;
+      color: #09090b;
+      border-color: #ffffff;
+      box-shadow: none;
       transform: translateY(-1px);
     }
 
@@ -207,8 +207,8 @@
       display: none;
       width: 18px;
       height: 18px;
-      border: 2.5px solid rgba(255, 255, 255, 0.3);
-      border-top-color: #FFFFFF;
+      border: 2.5px solid rgba(0, 0, 0, 0.25);
+      border-top-color: #09090b;
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
     }
