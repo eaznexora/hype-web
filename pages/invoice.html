@@ -9,8 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
-  <!-- html2pdf bundle for direct programmatic PDF download (No window.print() dialog) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- Local Standalone Bundles for html2canvas & jspdf (Zero External CDN Failure Risk) -->
+  <script src="../js/vendor/html2canvas.min.js"></script>
+  <script src="../js/vendor/jspdf.umd.min.js"></script>
   <style>
     /* CSS Reset */
     *, *::before, *::after {
@@ -748,6 +749,28 @@
       }
     }
 
+    // Helper to dynamically load a script if missing and wait for onload
+    function loadScriptAsync(src) {
+      return new Promise((resolve, reject) => {
+        const existing = document.querySelector(`script[src="${src}"]`);
+        if (existing) {
+          if (existing.getAttribute('data-loaded') === 'true') return resolve();
+          existing.addEventListener('load', () => resolve());
+          existing.addEventListener('error', reject);
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = false;
+        s.onload = () => {
+          s.setAttribute('data-loaded', 'true');
+          resolve();
+        };
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
     // Direct Programmatic Strict 2-Page PDF Download (Single "Save Invoice" button click)
     function setupPdfDownload() {
       const saveBtn = document.getElementById('saveInvoicePdfBtn');
@@ -769,9 +792,31 @@
         }
 
         try {
-          // Resolve jsPDF constructor from window
-          const JsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+          // Dynamic fallback to load local or CDN libraries if not yet defined
+          const isPages = window.location.pathname.includes('/pages/');
+          const h2cLocal = isPages ? '../../js/vendor/html2canvas.min.js' : '../js/vendor/html2canvas.min.js';
+          const jspdfLocal = isPages ? '../../js/vendor/jspdf.umd.min.js' : '../js/vendor/jspdf.umd.min.js';
+
+          if (typeof window.html2canvas !== 'function') {
+            try {
+              await loadScriptAsync(h2cLocal);
+            } catch (_) {
+              await loadScriptAsync('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+            }
+          }
+
+          let JsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
           if (!JsPDFClass) {
+            try {
+              await loadScriptAsync(jspdfLocal);
+            } catch (_) {
+              await loadScriptAsync('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+            }
+            JsPDFClass = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+          }
+
+          const html2canvasFn = window.html2canvas;
+          if (typeof html2canvasFn !== 'function' || !JsPDFClass) {
             throw new Error('PDF generator library not loaded.');
           }
 
@@ -803,13 +848,13 @@
           page2.style.boxShadow = 'none';
 
           // 1. Render Page 1
-          const canvas1 = await html2canvas(page1, canvasOptions);
+          const canvas1 = await html2canvasFn(page1, canvasOptions);
           const imgData1 = canvas1.toDataURL('image/jpeg', 0.98);
           pdf.addImage(imgData1, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
 
           // 2. Add Page 2
           pdf.addPage('a4', 'portrait');
-          const canvas2 = await html2canvas(page2, canvasOptions);
+          const canvas2 = await html2canvasFn(page2, canvasOptions);
           const imgData2 = canvas2.toDataURL('image/jpeg', 0.98);
           pdf.addImage(imgData2, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
 
