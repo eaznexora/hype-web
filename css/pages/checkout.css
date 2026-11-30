@@ -21,19 +21,32 @@
 }
 
 body.checkout-body {
+  background-color: transparent;
+  color: var(--text-primary);
+  font-family: 'Urbanist', -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.checkout-body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100lvh;
+  z-index: -1;
   background-color: #0A0E19;
   background-image: url('../../assets/images/bg.png');
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  background-attachment: fixed;
-  color: var(--text-primary);
-  font-family: 'Urbanist', -apple-system, BlinkMacSystemFont, sans-serif;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
+  transform: translateZ(0);
+  will-change: transform;
+  pointer-events: none;
 }
 
 @media (min-width: 1024px) {

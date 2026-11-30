@@ -6,23 +6,40 @@
     padding: 0;
 }
 
+html {
+    background-color: #0A0E19;
+}
+
 body {
+    background-color: transparent;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    font-family: 'Urbanist', sans-serif;
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100lvh;
+    z-index: -1;
     background-color: #0A0E19;
     background-image: url('../../assets/images/bg.png');
     background-position: center;
     background-size: cover;
     background-repeat: no-repeat;
-    background-attachment: fixed;
-    min-height: 100vh;
-    overflow-x: hidden;
-    font-family: 'Urbanist', sans-serif;
+    transform: translateZ(0);
+    will-change: transform;
+    pointer-events: none;
 }
 
 /* ==========================================
    DESKTOP FLOATING NAVBAR (>= 1024px)
    ========================================== */
 @media (min-width: 1024px) {
-    body {
+    body::before {
         background-image: url('../../assets/images/bg-desktop.png');
     }
 
@@ -167,8 +184,10 @@ body {
         justify-content: space-between;
         position: fixed;
         right: 5px;
-        top: 12px;
-        bottom: 12px;
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        transform: translateZ(0);
+        will-change: transform;
         width: 73px;
         padding: 5px;
         background: linear-gradient(270deg, rgba(18, 25, 40, 0.01) 0%, rgba(13, 24, 48, 0.01) 100%);
@@ -1686,8 +1705,10 @@ body {
     .mobile-railing {
         position: fixed;
         right: 5px;
-        top: 12px;
-        bottom: 12px;
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        transform: translateZ(0);
+        will-change: transform;
         width: 73px;
         box-sizing: border-box;
         padding: 5px;
