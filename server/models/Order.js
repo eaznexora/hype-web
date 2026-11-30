@@ -52,6 +52,7 @@ const orderSchema = new mongoose.Schema(
     orderNumber: {
       type: String,
       required: [true, 'Order number is required'],
+      default: () => 'HYPE-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(100 + Math.random() * 900),
       unique: true,
       uppercase: true,
       trim: true,
@@ -216,6 +217,14 @@ const orderSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Pre-validate normalization: ensure orderNumber and basic requirements exist before Mongoose validation
+orderSchema.pre('validate', function (next) {
+  if (!this.orderNumber) {
+    this.orderNumber = 'HYPE-' + Date.now().toString(36).toUpperCase() + '-' + Math.floor(100 + Math.random() * 900);
+  }
+  next();
+});
 
 // Pre-save normalization: keep status & orderStatus in sync, normalize titles and addresses
 orderSchema.pre('save', function (next) {

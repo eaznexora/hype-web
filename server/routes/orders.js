@@ -7,6 +7,7 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const Product = require('../models/Product');
 const CartActivity = require('../models/CartActivity');
+const SiteSettings = require('../models/SiteSettings');
 const { protectAuth, optionalAuth } = require('../middleware/auth');
 
 const router = express.Router();
@@ -639,16 +640,45 @@ router.get('/:id/invoice', async (req, res) => {
 
     // Assign invoiceNumber if not already assigned and order is paid/confirmed
     if (!order.invoiceNumber && (order.paymentStatus === 'paid' || order.orderStatus !== 'cancelled')) {
-      order.invoiceNumber = await generateInvoiceNumber();
+      order.invoiceNumber = (await generateInvoiceNumber()) || ('HYPE-INV-' + (order.orderNumber ? order.orderNumber.replace(/[^0-9]/g, '') : Date.now()));
       await order.save();
     }
 
-    const settings = await SiteSettings.getSingleton();
+    let settings = {};
+    try {
+      if (typeof SiteSettings.getSingleton === 'function') {
+        settings = await SiteSettings.getSingleton();
+      } else {
+        settings = (await SiteSettings.findOne()) || {};
+      }
+    } catch (_) {
+      settings = (await SiteSettings.findOne()) || {};
+    }
+
+    // Clean fallback for older orders without billingAddress or invoiceNumber
+    const orderObj = order.toObject ? order.toObject() : order;
+    if (!orderObj.invoiceNumber) {
+      orderObj.invoiceNumber = 'HYPE-INV-' + (orderObj.orderNumber ? orderObj.orderNumber.replace(/[^0-9]/g, '') : Date.now());
+    }
+    if (!orderObj.billingAddress && orderObj.shippingAddress) {
+      orderObj.billingAddress = {
+        fullName: orderObj.customer?.name || orderObj.shippingAddress?.fullName || '',
+        companyName: '',
+        gstin: '',
+        addressLine1: orderObj.shippingAddress.line1 || orderObj.shippingAddress.addressLine1 || '',
+        addressLine2: orderObj.shippingAddress.line2 || orderObj.shippingAddress.addressLine2 || '',
+        city: orderObj.shippingAddress.city || '',
+        state: orderObj.shippingAddress.state || '',
+        pincode: orderObj.shippingAddress.pincode || '',
+        country: orderObj.shippingAddress.country || 'India',
+        phone: orderObj.customer?.phone || orderObj.shippingAddress?.phone || '',
+      };
+    }
 
     return res.status(200).json({
       success: true,
-      order,
-      invoiceConfig: settings.invoiceConfig || {},
+      order: orderObj,
+      invoiceConfig: (settings && settings.invoiceConfig) || {},
     });
   } catch (error) {
     console.error('[GET INVOICE ERROR]:', error);

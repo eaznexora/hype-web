@@ -854,7 +854,7 @@
           if (selectedPaymentMethod === 'UPI') {
             subnote.innerHTML = '⚡ <strong>Instant UPI Checkout:</strong> Safe, seamless payment without sharing card details.';
           } else if (selectedPaymentMethod === 'Card') {
-            subnote.innerHTML = '🔒 <strong>Credit/Debit Card:</strong> 256-Bit SSL encrypted secure payment gateway.';
+            subnote.innerHTML = '🔒 <strong>Credit/Debit Card:</strong> 100% secure payment gateway.';
           } else if (selectedPaymentMethod === 'COD') {
             subnote.innerHTML = '💵 <strong>Cash on Delivery:</strong> Please keep exact cash ready upon delivery at your doorstep.';
           }
