@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@600;700;800;900&display=swap" rel="stylesheet">
   <!-- Base Storefront Stylesheet -->
-  <link rel="stylesheet" href="css/pages/style.css?v=66">
+  <link rel="stylesheet" href="css/pages/style.css?v=70">
   <style>
     body {
       background-color: #0A0E19;
@@ -31,9 +31,10 @@
       background-attachment: fixed;
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 24px 16px;
+      justify-content: flex-start;
+      padding: 32px 16px 0;
       font-family: 'Urbanist', sans-serif;
       color: #FFFFFF;
     }
@@ -46,10 +47,26 @@
 
     .auth-container {
       width: 100%;
-      max-width: 460px;
+      max-width: 440px;
       margin: 0 auto;
       position: relative;
       z-index: 10;
+    }
+
+    #hypeFooterMount {
+      width: 100%;
+      margin-top: auto;
+    }
+
+    @media (max-width: 768px) {
+      #hypeFooterMount {
+        display: none !important;
+      }
+    }
+
+    .google-btn,
+    .auth-tab {
+      white-space: nowrap;
     }
 
     .auth-top-bar {
@@ -555,10 +572,10 @@
   </div>
 
   <!-- Scripts -->
-  <script src="js/custom-ui.js?v=66"></script>
-  <script src="js/customer-auth.js?v=66"></script>
-  <script src="js/search.js?v=66"></script>
-  <script src="js/footer.js?v=66" defer></script>
+  <script src="js/custom-ui.js?v=70"></script>
+  <script src="js/customer-auth.js?v=70"></script>
+  <script src="js/search.js?v=70"></script>
+  <script src="js/footer.js?v=70" defer></script>
 </body>
 </html>
 
