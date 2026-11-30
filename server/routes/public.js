@@ -288,6 +288,7 @@ router.get('/public/settings', async (req, res) => {
       success: true,
       socialLinks: settings.socialLinks || { instagram: '', facebook: '', tiktok: '', youtube: '' },
       homepageSeo: settings.homepageSeo || { title: '', metaDescription: '' },
+      invoiceConfig: settings.invoiceConfig || {},
     });
   } catch (error) {
     console.error('[Public Settings] Fetch error:', error);

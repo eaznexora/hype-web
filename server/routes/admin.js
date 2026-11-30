@@ -4155,6 +4155,7 @@ router.get('/settings', async (req, res) => {
       success: true,
       socialLinks: settings.socialLinks || { instagram: '', facebook: '', tiktok: '', youtube: '' },
       homepageSeo: settings.homepageSeo || { title: '', metaDescription: '' },
+      invoiceConfig: settings.invoiceConfig || {},
     });
   } catch (err) {
     console.error('[Admin Settings GET Error]:', err);
@@ -4164,7 +4165,7 @@ router.get('/settings', async (req, res) => {
 
 router.put('/settings', async (req, res) => {
   try {
-    const { socialLinks, homepageSeo } = req.body;
+    const { socialLinks, homepageSeo, invoiceConfig } = req.body;
     const settings = await SiteSettings.getSingleton();
 
     if (socialLinks && typeof socialLinks === 'object') {
@@ -4183,11 +4184,28 @@ router.put('/settings', async (req, res) => {
       };
     }
 
+    if (invoiceConfig && typeof invoiceConfig === 'object') {
+      settings.invoiceConfig = {
+        brandSubtitle: String(invoiceConfig.brandSubtitle || 'STREETWEAR & LUXURY APPAREL').trim(),
+        supplierAddress: String(invoiceConfig.supplierAddress || '').trim(),
+        supplierPhone: String(invoiceConfig.supplierPhone || '').trim(),
+        supplierGstin: String(invoiceConfig.supplierGstin || '').trim().toUpperCase(),
+        defaultHsn: String(invoiceConfig.defaultHsn || '61091000').trim(),
+        bankName: String(invoiceConfig.bankName || '').trim(),
+        bankAccountName: String(invoiceConfig.bankAccountName || '').trim(),
+        bankAccountNo: String(invoiceConfig.bankAccountNo || '').trim(),
+        bankIfsc: String(invoiceConfig.bankIfsc || '').trim().toUpperCase(),
+        bankBranch: String(invoiceConfig.bankBranch || '').trim(),
+        signatoryName: String(invoiceConfig.signatoryName || 'Authorized Signatory').trim(),
+      };
+    }
+
     await settings.save();
     return res.json({
       success: true,
       socialLinks: settings.socialLinks,
       homepageSeo: settings.homepageSeo,
+      invoiceConfig: settings.invoiceConfig,
     });
   } catch (err) {
     console.error('[Admin Settings PUT Error]:', err);

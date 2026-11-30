@@ -245,6 +245,7 @@
       <div class="admin-content">
         <div class="settings-tabs" id="settingsTabs">
           <button class="settings-tab-btn active" data-tab="subadmins" id="tabBtnSubadmins">Sub-Admins &amp; Access</button>
+          <button class="settings-tab-btn" data-tab="invoice" id="tabBtnInvoice">Tax Invoice &amp; Bank</button>
           <button class="settings-tab-btn" data-tab="social" id="tabBtnSocial">Footer Social Links</button>
           <button class="settings-tab-btn" data-tab="seo" id="tabBtnSeo">Homepage SEO</button>
         </div>
@@ -281,6 +282,81 @@
             <div class="subadmin-list" id="subadminList">
               <p style="color:#94a3b8;font-size:0.88rem;">Loading...</p>
             </div>
+          </div>
+        </section>
+
+        <!-- TAB 1B: Tax Invoice & Bank Configuration -->
+        <section class="settings-panel" id="panelInvoice">
+          <div class="glass-card">
+            <h2>Tax Invoice &amp; Bank Coordinates</h2>
+            <p style="color: #94A3B8; font-size: 0.88rem; margin-bottom: 20px;">
+              Configure official supplier credentials, GSTIN, default HSN classification, and bank coordinates rendered on the printable 2-page A4 tax invoice.
+            </p>
+            <form id="invoiceSettingsForm">
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="invBrandSubtitle">Brand Subtitle / Tagline</label>
+                  <input type="text" id="invBrandSubtitle" class="form-input" placeholder="Premium Streetwear &amp; Contemporary Culture">
+                </div>
+                <div class="form-field">
+                  <label for="invSupplierPhone">Supplier Official Phone</label>
+                  <input type="text" id="invSupplierPhone" class="form-input" placeholder="+91 9876543210">
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="invSupplierAddress">Supplier Registered Address</label>
+                <textarea id="invSupplierAddress" class="form-textarea" rows="2" placeholder="Unit 402, Signature Tower, Link Road, Andheri West, Mumbai, Maharashtra - 400053"></textarea>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="invSupplierGstin">Supplier GSTIN (15 Digits)</label>
+                  <input type="text" id="invSupplierGstin" class="form-input" placeholder="27AAAAA0000A1Z5" maxlength="15" style="text-transform: uppercase;">
+                </div>
+                <div class="form-field">
+                  <label for="invDefaultHsn">Default HSN / SAC Code</label>
+                  <input type="text" id="invDefaultHsn" class="form-input" placeholder="61091000">
+                </div>
+              </div>
+
+              <h3 style="font-size: 1rem; color: #E8C58E; margin: 24px 0 12px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">Remittance Bank Coordinates (Page 2)</h3>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="invBankName">Bank Name</label>
+                  <input type="text" id="invBankName" class="form-input" placeholder="HDFC Bank Ltd">
+                </div>
+                <div class="form-field">
+                  <label for="invBankAccountName">Account Beneficiary Name</label>
+                  <input type="text" id="invBankAccountName" class="form-input" placeholder="HYPE CLOTHING PRIVATE LIMITED">
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="invBankAccountNo">Bank Account Number</label>
+                  <input type="text" id="invBankAccountNo" class="form-input" placeholder="50200012345678">
+                </div>
+                <div class="form-field">
+                  <label for="invBankIfsc">IFSC Code</label>
+                  <input type="text" id="invBankIfsc" class="form-input" placeholder="HDFC0000123" style="text-transform: uppercase;">
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="invBankBranch">Bank Branch Location</label>
+                  <input type="text" id="invBankBranch" class="form-input" placeholder="Bandra West Branch, Mumbai">
+                </div>
+                <div class="form-field">
+                  <label for="invSignatoryName">Authorized Signatory Name</label>
+                  <input type="text" id="invSignatoryName" class="form-input" placeholder="Authorized Signatory">
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary-gold" style="margin-top: 14px;">Save Tax Invoice &amp; Bank Settings</button>
+            </form>
           </div>
         </section>
 

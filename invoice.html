@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tax Invoice - HYPE</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* CSS Reset & Invoice Specific Styles */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #525659;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #111827;
+      font-size: 11px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Floating Action Bar (Hidden in Print) */
+    .invoice-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: #1E293B;
+      color: #F8FAFC;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    .invoice-toolbar-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .invoice-toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .invoice-btn {
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      transition: all 0.2s;
+    }
+    .invoice-btn-primary {
+      background: #FFEABD;
+      color: #0A0A0C;
+      border: 1px solid #FFEABD;
+    }
+    .invoice-btn-primary:hover {
+      background: #FFFFFF;
+    }
+    .invoice-btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .invoice-btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* A4 Document Pages */
+    .invoice-page {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 20mm auto;
+      background: #FFFFFF;
+      padding: 16mm 18mm;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Header */
+    .invoice-header {
+      text-align: center;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #0F172A;
+      padding-bottom: 8px;
+    }
+    .invoice-brand-logo {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-transform: uppercase;
+    }
+    .invoice-brand-sub {
+      font-size: 10px;
+      color: #475569;
+      font-weight: 600;
+      margin-top: 2px;
+      letter-spacing: 0.04em;
+    }
+    .invoice-title-pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 14px;
+      background: #0F172A;
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border-radius: 4px;
+    }
+
+    /* Meta Info Bar */
+    .invoice-meta-bar {
+      display: flex;
+      justify-content: space-between;
+      border: 1px solid #CBD5E1;
+      padding: 8px 12px;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      background: #F8FAFC;
+    }
+    .meta-group {
+      font-size: 11px;
+    }
+    .meta-label {
+      color: #64748B;
+      font-weight: 600;
+    }
+    .meta-val {
+      font-weight: 700;
+      color: #0F172A;
+    }
+
+    /* Address Grid */
+    .address-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .address-card {
+      border: 1px solid #CBD5E1;
+      border-radius: 4px;
+      padding: 10px;
+      background: #FFFFFF;
+      font-size: 10.5px;
+      line-height: 1.45;
+    }
+    .address-card-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #0F172A;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid #E2E8F0;
+      padding-bottom: 4px;
+      margin-bottom: 6px;
+    }
+
+    /* Particulars Table */
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+    }
+    .items-table th, .items-table td {
+      border: 1px solid #94A3B8;
+      padding: 6px 8px;
+      text-align: left;
+      font-size: 10.5px;
+    }
+    .items-table th {
+      background: #F1F5F9;
+      font-weight: 700;
+      color: #0F172A;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.03em;
+    }
+    .items-table td.col-right, .items-table th.col-right {
+      text-align: right;
+    }
+    .items-table td.col-center, .items-table th.col-center {
+      text-align: center;
+    }
+
+    /* Summary & Total Block */
+    .summary-section {
+      margin-top: 6px;
+    }
+    .summary-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .summary-table td {
+      border: 1px solid #94A3B8;
+      padding: 6px 8px;
+      font-size: 11px;
+    }
+    .words-box {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      border-radius: 4px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    /* Footer & Pagination */
+    .invoice-footer {
+      margin-top: auto;
+      border-top: 1px solid #E2E8F0;
+      padding-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: #64748B;
+    }
+
+    /* Page 2 Specifics */
+    .bank-details-card {
+      border: 1px solid #94A3B8;
+      border-radius: 6px;
+      padding: 14px 18px;
+      margin-top: 18px;
+      background: #F8FAFC;
+    }
+    .bank-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 10px;
+      border-bottom: 1.5px solid #CBD5E1;
+      padding-bottom: 6px;
+    }
+    .bank-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .bank-grid dt {
+      color: #64748B;
+      font-weight: 600;
+    }
+    .bank-grid dd {
+      color: #0F172A;
+      font-weight: 700;
+    }
+
+    .signatory-block {
+      margin-top: 60px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      text-align: right;
+    }
+    .signatory-company {
+      font-weight: 800;
+      font-size: 13px;
+      color: #0F172A;
+      margin-bottom: 50px;
+    }
+    .signatory-line {
+      width: 200px;
+      border-top: 1.5px solid #0F172A;
+      margin-bottom: 6px;
+    }
+    .signatory-name {
+      font-weight: 700;
+      font-size: 11px;
+      color: #0F172A;
+    }
+    .signatory-label {
+      font-size: 10px;
+      color: #64748B;
+    }
+
+    /* Loading Overlay */
+    #loadingOverlay {
+      position: fixed;
+      inset: 0;
+      background: #0F172A;
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      gap: 12px;
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* Print Formatting */
+    @media print {
+      body {
+        background: transparent !important;
+      }
+      .invoice-toolbar, #loadingOverlay {
+        display: none !important;
+      }
+      .invoice-page {
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        width: 100% !important;
+        min-height: 100vh !important;
+        padding: 12mm 15mm !important;
+      }
+      .invoice-page:last-child {
+        page-break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading State -->
+  <div id="loadingOverlay">
+    <div style="font-size: 28px; font-weight: 800; letter-spacing: 0.1em;">HYPE</div>
+    <div style="font-size: 14px; color: #94A3B8;">Generating Official Tax Invoice...</div>
+  </div>
+
+  <!-- Floating Action Bar -->
+  <div class="invoice-toolbar">
+    <div class="invoice-toolbar-title">
+      <span style="color: #FFEABD;">⚡</span>
+      <span id="toolbarInvoiceTitle">HYPE TAX INVOICE</span>
+    </div>
+    <div class="invoice-toolbar-actions">
+      <button type="button" class="invoice-btn invoice-btn-secondary" onclick="window.history.back()">
+        &larr; Back
+      </button>
+      <button type="button" class="invoice-btn invoice-btn-primary" onclick="window.print()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        <span>Print / Save as PDF</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- PAGE 1 OF 2 -->
+  <div class="invoice-page" id="invoicePage1">
+    <div>
+      <!-- Header -->
+      <header class="invoice-header">
+        <div class="invoice-brand-logo">
+          <span>⚡</span>
+          <span>HYPE</span>
+        </div>
+        <div class="invoice-brand-sub" id="brandSubtitle">Premium Streetwear & Contemporary Culture</div>
+        <div class="invoice-title-pill">TAX INVOICE</div>
+      </header>
+
+      <!-- Meta Bar -->
+      <div class="invoice-meta-bar">
+        <div class="meta-group">
+          <span class="meta-label">Invoice No: </span>
+          <span class="meta-val" id="invoiceNumber">HYPE-INV-0000</span>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Invoice Date: </span>
+          <span class="meta-val" id="invoiceDate">--/--/----</span>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Order Ref: </span>
+          <span class="meta-val" id="orderRef">#ORD-000000</span>
+        </div>
+      </div>
+
+      <!-- Address Coordinates -->
+      <div class="address-grid">
+        <!-- Supplier Details -->
+        <div class="address-card">
+          <div class="address-card-title">Supplier / From</div>
+          <div style="font-weight: 700; color: #0F172A;" id="supplierName">HYPE CLOTHING CO.</div>
+          <div id="supplierAddress">Mumbai, Maharashtra, India</div>
+          <div><strong>Phone:</strong> <span id="supplierPhone">+91 9876543210</span></div>
+          <div><strong>GSTIN:</strong> <span id="supplierGstin">27AAAAA0000A1Z5</span></div>
+          <div><strong>State Code:</strong> 27 (Maharashtra)</div>
+        </div>
+
+        <!-- Invoice To (Billing) -->
+        <div class="address-card">
+          <div class="address-card-title">Invoice To (Billing)</div>
+          <div style="font-weight: 700; color: #0F172A;" id="billingName">Customer Name</div>
+          <div id="billingCompanyDisplay" style="font-weight: 600; display: none;"></div>
+          <div id="billingAddress">Address Line, City, State - PIN</div>
+          <div><strong>Phone:</strong> <span id="billingPhone">+91 ----------</span></div>
+          <div id="billingGstinRow" style="display: none;"><strong>GSTIN:</strong> <span id="billingGstin"></span></div>
+        </div>
+
+        <!-- Ship To (Shipping) -->
+        <div class="address-card">
+          <div class="address-card-title">Ship To (Delivery)</div>
+          <div style="font-weight: 700; color: #0F172A;" id="shippingName">Customer Name</div>
+          <div id="shippingAddress">Address Line, City, State - PIN</div>
+          <div><strong>Phone:</strong> <span id="shippingPhone">+91 ----------</span></div>
+          <div><strong>Country:</strong> India</div>
+        </div>
+      </div>
+
+      <!-- Particulars Table -->
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th class="col-center" style="width: 32px;">S.No.</th>
+            <th>Particulars / Description</th>
+            <th class="col-center" style="width: 65px;">HSN / SAC</th>
+            <th class="col-center" style="width: 45px;">Qty</th>
+            <th class="col-center" style="width: 50px;">Unit</th>
+            <th class="col-right" style="width: 80px;">Rate per unit</th>
+            <th class="col-right" style="width: 85px;">Amount</th>
+          </tr>
+        </thead>
+        <tbody id="itemsTableBody">
+          <!-- Dynamically Injected -->
+        </tbody>
+      </table>
+
+      <!-- Summary Section -->
+      <div class="summary-section">
+        <table class="summary-table">
+          <tr>
+            <td style="font-weight: 700; width: 68%;">Sub Total</td>
+            <td class="col-right" style="font-weight: 700; width: 32%;" id="subtotalVal">0.00</td>
+          </tr>
+          <tr>
+            <td style="color: #475569;">TCS (Tax Collected at Source) @ 0%</td>
+            <td class="col-right" style="color: #475569;">0.00</td>
+          </tr>
+          <tr id="discountRow" style="display: none;">
+            <td style="color: #15803D;">Trade Discount / Coupon Offer</td>
+            <td class="col-right" style="color: #15803D;" id="discountVal">- 0.00</td>
+          </tr>
+          <tr style="background: #F1F5F9;">
+            <td style="font-weight: 800; font-size: 12px; color: #0F172A;">Total (in figures)</td>
+            <td class="col-right" style="font-weight: 800; font-size: 12px; color: #0F172A;" id="grandTotalFigures">₹0.00/-</td>
+          </tr>
+        </table>
+
+        <!-- Amount In Words -->
+        <div class="words-box">
+          <div style="font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 2px;">Total (in words):</div>
+          <div style="font-weight: 700; color: #0F172A; text-transform: uppercase;" id="grandTotalWords">INR Zero Rupees Only</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer Page 1 -->
+    <div class="invoice-footer">
+      <span>This is a computer-generated invoice.</span>
+      <span style="font-weight: 700; letter-spacing: 0.05em;">...PTO... (Page 1 of 2)</span>
+    </div>
+  </div>
+
+
+  <!-- PAGE 2 OF 2 -->
+  <div class="invoice-page" id="invoicePage2">
+    <div>
+      <!-- Header Repeated -->
+      <header class="invoice-header">
+        <div class="invoice-brand-logo">
+          <span>⚡</span>
+          <span>HYPE</span>
+        </div>
+        <div class="invoice-brand-sub" id="brandSubtitle2">Premium Streetwear & Contemporary Culture</div>
+        <div class="invoice-title-pill">TAX INVOICE - BANK COORDINATES & DECLARATION</div>
+      </header>
+
+      <!-- Meta Bar Page 2 -->
+      <div class="invoice-meta-bar" style="margin-bottom: 24px;">
+        <div class="meta-group">
+          <span class="meta-label">Invoice Ref: </span>
+          <span class="meta-val" id="invoiceNumberPage2">HYPE-INV-0000</span>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Payment Mode: </span>
+          <span class="meta-val" id="paymentModePage2">ONLINE</span>
+        </div>
+        <div class="meta-group">
+          <span class="meta-label">Payment Status: </span>
+          <span class="meta-val" style="color: #15803D;" id="paymentStatusPage2">PAID / CONFIRMED</span>
+        </div>
+      </div>
+
+      <!-- Bank Details Box -->
+      <div class="bank-details-card">
+        <div class="bank-title">Bank Details for Direct Remittance / Records</div>
+        <dl class="bank-grid">
+          <dt>Bank Name:</dt>
+          <dd id="bankName">HDFC Bank Ltd</dd>
+
+          <dt>Account Name:</dt>
+          <dd id="bankAccountName">HYPE CLOTHING PRIVATE LIMITED</dd>
+
+          <dt>Account Number:</dt>
+          <dd id="bankAccountNo">50200012345678</dd>
+
+          <dt>IFSC Code:</dt>
+          <dd id="bankIfsc">HDFC0000123</dd>
+
+          <dt>Branch:</dt>
+          <dd id="bankBranch">Bandra West Branch, Mumbai</dd>
+        </dl>
+      </div>
+
+      <!-- Terms & Declarations -->
+      <div style="margin-top: 24px; padding: 14px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 10.5px; line-height: 1.5; color: #475569;">
+        <strong style="color: #0F172A; display: block; margin-bottom: 4px; text-transform: uppercase;">Declaration & Terms:</strong>
+        1. We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.<br>
+        2. All goods sold are subject to standard return & exchange policies of HYPE within 7 days of delivery.<br>
+        3. Disputes, if any, shall be subject to Mumbai Jurisdiction only.
+      </div>
+
+      <!-- Signatory Block -->
+      <div class="signatory-block">
+        <div class="signatory-company">Thanking you,<br>For HYPE CLOTHING CO.</div>
+        <div style="font-size: 10px; color: #64748B; margin-bottom: 30px;" id="orderTimestamp">Timestamp: --</div>
+        <div class="signatory-line"></div>
+        <div class="signatory-name" id="signatoryName">Authorized Signatory</div>
+        <div class="signatory-label">Official Representative</div>
+      </div>
+    </div>
+
+    <!-- Footer Page 2 -->
+    <div class="invoice-footer">
+      <span>Official HYPE Streetwear Tax Documentation</span>
+      <span style="font-weight: 700; letter-spacing: 0.05em;">Page 2 of 2</span>
+    </div>
+  </div>
+
+  <!-- Invoice Logic Script -->
+  <script>
+    // Indian Numbering System Converter
+    function numberToIndianWords(num) {
+      if (!num || isNaN(num)) return 'Zero Rupees Only';
+      num = Math.round(Number(num));
+      if (num === 0) return 'Zero Rupees Only';
+
+      const units = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+        'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+      const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+      function convertBelowThousand(n) {
+        let str = '';
+        if (n >= 100) {
+          str += units[Math.floor(n / 100)] + ' Hundred ';
+          n %= 100;
+        }
+        if (n >= 20) {
+          str += tens[Math.floor(n / 10)] + ' ';
+          n %= 10;
+        }
+        if (n > 0) {
+          str += units[n] + ' ';
+        }
+        return str.trim();
+      }
+
+      let crore = Math.floor(num / 10000000);
+      num %= 10000000;
+      let lakh = Math.floor(num / 100000);
+      num %= 100000;
+      let thousand = Math.floor(num / 1000);
+      num %= 1000;
+      let remainder = num;
+
+      let result = '';
+      if (crore > 0) result += convertBelowThousand(crore) + ' Crore ';
+      if (lakh > 0) result += convertBelowThousand(lakh) + ' Lakh ';
+      if (thousand > 0) result += convertBelowThousand(thousand) + ' Thousand ';
+      if (remainder > 0) result += convertBelowThousand(remainder);
+
+      return (result.trim() + ' Rupees Only').replace(/\s+/g, ' ');
+    }
+
+    function formatIndianCur(num) {
+      return Number(num || 0).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    async function initInvoice() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const orderId = urlParams.get('orderId');
+      const token = localStorage.getItem('hype_admin_token') || localStorage.getItem('hype_user_token');
+
+      if (!orderId) {
+        alert('Invalid access. Order ID is missing.');
+        document.getElementById('loadingOverlay').innerHTML = '<div style="color: #F87171;">Order ID is missing.</div>';
+        return;
+      }
+
+      const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? 'http://localhost:5000/api'
+        : '/api';
+
+      try {
+        const headers = {};
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        const res = await fetch(`${API_BASE}/orders/${orderId}/invoice`, { headers });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          document.getElementById('loadingOverlay').innerHTML = `<div style="color: #F87171; padding: 20px; text-align: center;">${data.error || 'Unable to retrieve tax invoice.'}</div>`;
+          return;
+        }
+
+        const { order, invoiceConfig } = data;
+
+        // Populate Brand & Supplier
+        if (invoiceConfig) {
+          if (invoiceConfig.brandSubtitle) {
+            document.getElementById('brandSubtitle').textContent = invoiceConfig.brandSubtitle;
+            document.getElementById('brandSubtitle2').textContent = invoiceConfig.brandSubtitle;
+          }
+          if (invoiceConfig.supplierAddress) document.getElementById('supplierAddress').textContent = invoiceConfig.supplierAddress;
+          if (invoiceConfig.supplierPhone) document.getElementById('supplierPhone').textContent = invoiceConfig.supplierPhone;
+          if (invoiceConfig.supplierGstin) document.getElementById('supplierGstin').textContent = invoiceConfig.supplierGstin;
+          if (invoiceConfig.bankName) document.getElementById('bankName').textContent = invoiceConfig.bankName;
+          if (invoiceConfig.bankAccountName) document.getElementById('bankAccountName').textContent = invoiceConfig.bankAccountName;
+          if (invoiceConfig.bankAccountNo) document.getElementById('bankAccountNo').textContent = invoiceConfig.bankAccountNo;
+          if (invoiceConfig.bankIfsc) document.getElementById('bankIfsc').textContent = invoiceConfig.bankIfsc;
+          if (invoiceConfig.bankBranch) document.getElementById('bankBranch').textContent = invoiceConfig.bankBranch;
+          if (invoiceConfig.signatoryName) document.getElementById('signatoryName').textContent = invoiceConfig.signatoryName;
+        }
+
+        // Invoice Meta
+        const invNum = order.invoiceNumber || ('HYPE-INV-' + (order.orderNumber ? order.orderNumber.replace(/[^0-9]/g, '') : '1001'));
+        document.getElementById('invoiceNumber').textContent = invNum;
+        document.getElementById('invoiceNumberPage2').textContent = invNum;
+        document.getElementById('toolbarInvoiceTitle').textContent = `HYPE TAX INVOICE - ${invNum}`;
+        document.title = `Tax Invoice - ${invNum} - HYPE`;
+
+        const invDate = new Date(order.createdAt || Date.now());
+        const dStr = String(invDate.getDate()).padStart(2, '0') + '-' + String(invDate.getMonth() + 1).padStart(2, '0') + '-' + invDate.getFullYear();
+        document.getElementById('invoiceDate').textContent = dStr;
+        document.getElementById('orderRef').textContent = order.orderNumber || order._id;
+        document.getElementById('orderTimestamp').textContent = `Order placed: ${dStr} ${invDate.toLocaleTimeString('en-IN')}`;
+
+        // Customer Details
+        const custName = (order.customer && order.customer.name) || 'Valued Customer';
+        const custPhone = (order.customer && order.customer.phone) || '';
+
+        // Billing Details
+        const bill = order.billingAddress || {};
+        const ship = order.shippingAddress || {};
+
+        document.getElementById('billingName').textContent = bill.fullName || custName;
+        if (bill.companyName) {
+          const compEl = document.getElementById('billingCompanyDisplay');
+          compEl.textContent = bill.companyName;
+          compEl.style.display = 'block';
+        }
+        if (bill.gstin) {
+          document.getElementById('billingGstin').textContent = bill.gstin;
+          document.getElementById('billingGstinRow').style.display = 'block';
+        }
+        const billAddrStr = [
+          bill.addressLine1 || bill.line1 || ship.line1,
+          bill.addressLine2 || bill.line2 || ship.line2,
+          bill.city || ship.city,
+          (bill.state || ship.state) ? `${bill.state || ship.state} - ${bill.pincode || ship.pincode}` : bill.pincode || ship.pincode
+        ].filter(Boolean).join(', ');
+        document.getElementById('billingAddress').textContent = billAddrStr || 'Same as Delivery Address';
+        document.getElementById('billingPhone').textContent = bill.phone || custPhone;
+
+        // Shipping Details
+        document.getElementById('shippingName').textContent = custName;
+        const shipAddrStr = [
+          ship.line1,
+          ship.line2,
+          ship.city,
+          ship.state ? `${ship.state} - ${ship.pincode}` : ship.pincode
+        ].filter(Boolean).join(', ');
+        document.getElementById('shippingAddress').textContent = shipAddrStr || 'N/A';
+        document.getElementById('shippingPhone').textContent = custPhone;
+
+        // Payment status page 2
+        document.getElementById('paymentModePage2').textContent = (order.paymentMethod || 'ONLINE').toUpperCase();
+        document.getElementById('paymentStatusPage2').textContent = (order.paymentStatus || 'confirmed').toUpperCase();
+
+        // Items Table
+        const tbody = document.getElementById('itemsTableBody');
+        tbody.innerHTML = '';
+        const defaultHsn = (invoiceConfig && invoiceConfig.defaultHsn) || '61091000';
+        let subtotal = 0;
+
+        (order.items || []).forEach((item, idx) => {
+          const qty = Number(item.quantity) || 1;
+          const rate = Number(item.price) || 0;
+          const amount = qty * rate;
+          subtotal += amount;
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="col-center">${idx + 1}</td>
+            <td>
+              <strong>${item.title || 'Streetwear Apparel'}</strong>
+              <div style="font-size: 9.5px; color: #64748B;">Size: ${item.size || 'M'} | Colour: ${item.color || 'Standard'}</div>
+            </td>
+            <td class="col-center">${item.hsn || defaultHsn}</td>
+            <td class="col-center">${qty}</td>
+            <td class="col-center">Piece</td>
+            <td class="col-right">${formatIndianCur(rate)}</td>
+            <td class="col-right">${formatIndianCur(amount)}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+
+        const totalAmount = Number(order.totalAmount || order.grandTotal || subtotal);
+        const discount = Math.max(0, subtotal - totalAmount);
+
+        document.getElementById('subtotalVal').textContent = formatIndianCur(subtotal);
+        if (discount > 0) {
+          document.getElementById('discountRow').style.display = 'table-row';
+          document.getElementById('discountVal').textContent = `- ${formatIndianCur(discount)}`;
+        }
+        document.getElementById('grandTotalFigures').textContent = `₹ ${formatIndianCur(totalAmount)}/-`;
+        document.getElementById('grandTotalWords').textContent = `INR ${numberToIndianWords(totalAmount)}`;
+
+        // Hide loader
+        document.getElementById('loadingOverlay').style.display = 'none';
+
+      } catch (err) {
+        console.error('Invoice load error:', err);
+        document.getElementById('loadingOverlay').innerHTML = `<div style="color: #F87171; padding: 20px;">Failed to load invoice: ${err.message}</div>`;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initInvoice);
+  </script>
+</body>
+</html>

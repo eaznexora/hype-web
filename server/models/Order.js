@@ -56,6 +56,13 @@ const orderSchema = new mongoose.Schema(
       uppercase: true,
       trim: true,
     },
+    invoiceNumber: {
+      type: String,
+      default: null,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -72,6 +79,22 @@ const orderSchema = new mongoose.Schema(
       phone: { type: String, default: '' },
       line1: { type: String, default: '' },
       line2: { type: String, default: '' },
+      addressLine1: { type: String, default: '' },
+      addressLine2: { type: String, default: '' },
+      city: { type: String, default: '' },
+      state: { type: String, default: '' },
+      pincode: { type: String, default: '' },
+      country: { type: String, default: 'India' },
+    },
+    billingAddress: {
+      fullName: { type: String, default: '' },
+      companyName: { type: String, default: '' },
+      gstin: { type: String, default: '' },
+      phone: { type: String, default: '' },
+      line1: { type: String, default: '' },
+      line2: { type: String, default: '' },
+      addressLine1: { type: String, default: '' },
+      addressLine2: { type: String, default: '' },
       city: { type: String, default: '' },
       state: { type: String, default: '' },
       pincode: { type: String, default: '' },
@@ -218,6 +241,59 @@ orderSchema.pre('save', function (next) {
     }
     if (!this.shippingAddress.phone && this.customer.phone) {
       this.shippingAddress.phone = this.customer.phone;
+    }
+  }
+
+  // Normalize shippingAddress line1 / addressLine1
+  if (this.shippingAddress) {
+    if (!this.shippingAddress.line1 && this.shippingAddress.addressLine1) {
+      this.shippingAddress.line1 = this.shippingAddress.addressLine1;
+    }
+    if (!this.shippingAddress.addressLine1 && this.shippingAddress.line1) {
+      this.shippingAddress.addressLine1 = this.shippingAddress.line1;
+    }
+    if (!this.shippingAddress.line2 && this.shippingAddress.addressLine2) {
+      this.shippingAddress.line2 = this.shippingAddress.addressLine2;
+    }
+    if (!this.shippingAddress.addressLine2 && this.shippingAddress.line2) {
+      this.shippingAddress.addressLine2 = this.shippingAddress.line2;
+    }
+  }
+
+  // Fallback billingAddress to shippingAddress if empty
+  if (!this.billingAddress || !this.billingAddress.line1 && !this.billingAddress.addressLine1) {
+    this.billingAddress = {
+      fullName: this.billingAddress?.fullName || this.shippingAddress?.fullName || this.customer?.name || '',
+      companyName: this.billingAddress?.companyName || '',
+      gstin: this.billingAddress?.gstin || '',
+      phone: this.billingAddress?.phone || this.shippingAddress?.phone || this.customer?.phone || '',
+      line1: this.shippingAddress?.line1 || this.shippingAddress?.addressLine1 || '',
+      line2: this.shippingAddress?.line2 || this.shippingAddress?.addressLine2 || '',
+      addressLine1: this.shippingAddress?.addressLine1 || this.shippingAddress?.line1 || '',
+      addressLine2: this.shippingAddress?.addressLine2 || this.shippingAddress?.line2 || '',
+      city: this.shippingAddress?.city || '',
+      state: this.shippingAddress?.state || '',
+      pincode: this.shippingAddress?.pincode || '',
+      country: this.shippingAddress?.country || 'India',
+    };
+  } else {
+    if (!this.billingAddress.line1 && this.billingAddress.addressLine1) {
+      this.billingAddress.line1 = this.billingAddress.addressLine1;
+    }
+    if (!this.billingAddress.addressLine1 && this.billingAddress.line1) {
+      this.billingAddress.addressLine1 = this.billingAddress.line1;
+    }
+    if (!this.billingAddress.line2 && this.billingAddress.addressLine2) {
+      this.billingAddress.line2 = this.billingAddress.addressLine2;
+    }
+    if (!this.billingAddress.addressLine2 && this.billingAddress.line2) {
+      this.billingAddress.addressLine2 = this.billingAddress.line2;
+    }
+    if (!this.billingAddress.fullName) {
+      this.billingAddress.fullName = this.shippingAddress?.fullName || this.customer?.name || '';
+    }
+    if (!this.billingAddress.phone) {
+      this.billingAddress.phone = this.shippingAddress?.phone || this.customer?.phone || '';
     }
   }
 

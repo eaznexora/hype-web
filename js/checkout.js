@@ -88,6 +88,7 @@
     hydrateCustomerAuth();
     hydrateCartSummary();
     bindPaymentOptions();
+    bindBillingOptions();
     bindCouponHandlers();
     bindPlaceOrder();
     bindCheckoutTelemetryInputs();
@@ -862,6 +863,30 @@
     });
   }
 
+  // 6b. Billing Address & GST Controls
+  function bindBillingOptions() {
+    const sameCheckbox = document.getElementById('billingSameAsShipping');
+    const billingForm = document.getElementById('billingAddressForm');
+    const toggleGstBtn = document.getElementById('toggleCompanyGstBtn');
+    const gstFields = document.getElementById('companyGstFields');
+
+    if (sameCheckbox && billingForm) {
+      sameCheckbox.addEventListener('change', () => {
+        billingForm.style.display = sameCheckbox.checked ? 'none' : 'block';
+      });
+    }
+
+    if (toggleGstBtn && gstFields) {
+      toggleGstBtn.addEventListener('click', () => {
+        const isHidden = gstFields.style.display === 'none' || !gstFields.style.display;
+        gstFields.style.display = isHidden ? 'block' : 'none';
+        toggleGstBtn.innerHTML = isHidden
+          ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg><span>Hide Company & GSTIN Details</span>`
+          : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Add Company Name & GSTIN for Tax Invoice (Optional)</span>`;
+      });
+    }
+  }
+
   // 7. Place Order Submission
   function bindPlaceOrder() {
     const placeBtn = document.getElementById('placeOrderBtn');
@@ -921,6 +946,69 @@
         return;
       }
 
+      // Billing Address & GST Validations & Formatting
+      const sameAsShipping = document.getElementById('billingSameAsShipping')?.checked !== false;
+      const billingCompany = document.getElementById('billingCompanyName')?.value.trim() || '';
+      const billingGstin = document.getElementById('billingGstin')?.value.trim().toUpperCase() || '';
+
+      let billingAddress = null;
+      if (sameAsShipping) {
+        billingAddress = {
+          fullName: custName,
+          companyName: billingCompany,
+          gstin: billingGstin,
+          addressLine1: line1,
+          addressLine2: line2 || '',
+          city,
+          state,
+          pincode,
+          country: 'India',
+          phone: cleanPhone,
+        };
+      } else {
+        const bName = document.getElementById('billingFullName')?.value.trim();
+        const bPhone = document.getElementById('billingPhone')?.value.trim();
+        const bLine1 = document.getElementById('billingAddrLine1')?.value.trim();
+        const bLine2 = document.getElementById('billingAddrLine2')?.value.trim();
+        const bCity = document.getElementById('billingCity')?.value.trim();
+        const bState = document.getElementById('billingState')?.value.trim();
+        const bPincode = document.getElementById('billingPincode')?.value.trim();
+
+        if (!bName) {
+          highlightError('billingFullName', 'Please enter billing contact name');
+          return;
+        }
+        if (!bLine1) {
+          highlightError('billingAddrLine1', 'Please enter billing address line 1');
+          return;
+        }
+        if (!bCity) {
+          highlightError('billingCity', 'Please enter billing city');
+          return;
+        }
+        if (!bState) {
+          highlightError('billingState', 'Please enter billing state');
+          return;
+        }
+        if (!bPincode || !/^[1-9][0-9]{5}$/.test(bPincode)) {
+          highlightError('billingPincode', 'Please enter a valid 6-digit billing PIN code');
+          return;
+        }
+
+        billingAddress = {
+          fullName: bName,
+          companyName: billingCompany,
+          gstin: billingGstin,
+          addressLine1: bLine1,
+          addressLine2: bLine2 || '',
+          city: bCity,
+          state: bState,
+          pincode: bPincode,
+          country: 'India',
+          phone: bPhone ? (normalizeIndianPhone(bPhone) || bPhone) : cleanPhone,
+        };
+      }
+
       // Format payload
       const orderPayload = {
         sessionId: (window.HypeCart?.getSessionId && window.HypeCart.getSessionId()) || localStorage.getItem('hype_cart_session_id') || ('cs_' + Date.now()),
@@ -937,6 +1025,7 @@
           pincode,
           country: 'India',
         },
+        billingAddress,
         items: cart.map((item) => ({
           productId: item.productId || item.slug || `prod_${Date.now()}`,
           title: item.title,
@@ -1021,7 +1110,7 @@
                 } else {
                   localStorage.setItem('hype_cart_session_id', 'cs_' + Date.now() + '_' + Math.random().toString(36).substring(2, 9));
                 }
-                renderOrderConfirmed(data.order);
+                renderOrderConfirmed(data.order, orderPayload);
               } else {
                 showCheckoutNotice(data.error || data.message || 'Payment verification failed', false);
                 placeBtn.disabled = false;
@@ -1126,6 +1215,12 @@
     if (orderNumEl) orderNumEl.textContent = order.orderNumber || `#ORD-${order._id.slice(-6).toUpperCase()}`;
     if (paymentEl) paymentEl.textContent = order.paymentMethod || selectedPaymentMethod;
     if (totalEl) totalEl.textContent = formatINR(order.totalAmount || order.grandTotal || 0);
+
+    const downloadInvoiceBtn = document.getElementById('downloadInvoiceBtn');
+    if (downloadInvoiceBtn) {
+      const orderId = order._id || order.id || order.orderNumber;
+      downloadInvoiceBtn.href = `${isPages ? '../' : ''}invoice.html?orderId=${encodeURIComponent(orderId)}`;
+    }
 
     if (subtitleEl) {
       subtitleEl.textContent = `A confirmation has been sent to ${payload.customer.email}. Dispatching to ${payload.customer.name} soon!`;

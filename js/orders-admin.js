@@ -343,6 +343,11 @@
             <!-- 7. Row Actions -->
             <td style="text-align: right;">
               <div style="display: inline-flex; align-items: center; gap: 8px;">
+                <a href="../invoice.html?orderId=${encodeURIComponent(orderId)}&role=admin" target="_blank" class="btn-icon" title="View Tax Invoice" aria-label="Tax Invoice" style="padding: 6px; border-radius: 8px; background: rgba(255, 234, 189, 0.08); border: 1px solid rgba(255, 234, 189, 0.25); color: #FFEABD; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
+                  </svg>
+                </a>
                 <button class="btn-icon" title="View Order Details" onclick="window.OrdersAdmin.openDetails('${orderId}')" aria-label="View Details" style="padding: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #94A3B8; cursor: pointer;">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
@@ -449,6 +454,11 @@
 
     const waBtn = document.getElementById('modalWhatsAppBtn');
     const callBtn = document.getElementById('modalCallBtn');
+    const invoiceBtn = document.getElementById('modalInvoiceBtn');
+
+    if (invoiceBtn) {
+      invoiceBtn.href = `../invoice.html?orderId=${encodeURIComponent(orderId)}&role=admin`;
+    }
 
     if (waBtn) {
       if (cleanPhone) {

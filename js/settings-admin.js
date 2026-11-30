@@ -65,6 +65,7 @@
     const tabBtns = document.querySelectorAll('.settings-tab-btn');
     const panels = {
       subadmins: document.getElementById('panelSubadmins'),
+      invoice: document.getElementById('panelInvoice'),
       social: document.getElementById('panelSocial'),
       seo: document.getElementById('panelSeo'),
     };
@@ -206,6 +207,20 @@
       const data = await apiFetch('/admin/settings');
       const social = data.socialLinks || {};
       const seo = data.homepageSeo || {};
+      const inv = data.invoiceConfig || {};
+
+      // Invoice & Bank Coordinates
+      if (document.getElementById('invBrandSubtitle')) document.getElementById('invBrandSubtitle').value = inv.brandSubtitle || '';
+      if (document.getElementById('invSupplierPhone')) document.getElementById('invSupplierPhone').value = inv.supplierPhone || '';
+      if (document.getElementById('invSupplierAddress')) document.getElementById('invSupplierAddress').value = inv.supplierAddress || '';
+      if (document.getElementById('invSupplierGstin')) document.getElementById('invSupplierGstin').value = inv.supplierGstin || '';
+      if (document.getElementById('invDefaultHsn')) document.getElementById('invDefaultHsn').value = inv.defaultHsn || '61091000';
+      if (document.getElementById('invBankName')) document.getElementById('invBankName').value = inv.bankName || '';
+      if (document.getElementById('invBankAccountName')) document.getElementById('invBankAccountName').value = inv.bankAccountName || '';
+      if (document.getElementById('invBankAccountNo')) document.getElementById('invBankAccountNo').value = inv.bankAccountNo || '';
+      if (document.getElementById('invBankIfsc')) document.getElementById('invBankIfsc').value = inv.bankIfsc || '';
+      if (document.getElementById('invBankBranch')) document.getElementById('invBankBranch').value = inv.bankBranch || '';
+      if (document.getElementById('invSignatoryName')) document.getElementById('invSignatoryName').value = inv.signatoryName || '';
 
       document.getElementById('socialInstagram').value = social.instagram || '';
       document.getElementById('socialFacebook').value = social.facebook || '';
@@ -274,6 +289,36 @@
     const cancelBtn = document.getElementById('cancelEditSubadminBtn');
     if (cancelBtn) {
       cancelBtn.addEventListener('click', resetSubadminForm);
+    }
+
+    const invoiceForm = document.getElementById('invoiceSettingsForm');
+    if (invoiceForm) {
+      invoiceForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await apiFetch('/admin/settings', {
+            method: 'PUT',
+            body: JSON.stringify({
+              invoiceConfig: {
+                brandSubtitle: document.getElementById('invBrandSubtitle').value.trim(),
+                supplierPhone: document.getElementById('invSupplierPhone').value.trim(),
+                supplierAddress: document.getElementById('invSupplierAddress').value.trim(),
+                supplierGstin: document.getElementById('invSupplierGstin').value.trim().toUpperCase(),
+                defaultHsn: document.getElementById('invDefaultHsn').value.trim(),
+                bankName: document.getElementById('invBankName').value.trim(),
+                bankAccountName: document.getElementById('invBankAccountName').value.trim(),
+                bankAccountNo: document.getElementById('invBankAccountNo').value.trim(),
+                bankIfsc: document.getElementById('invBankIfsc').value.trim().toUpperCase(),
+                bankBranch: document.getElementById('invBankBranch').value.trim(),
+                signatoryName: document.getElementById('invSignatoryName').value.trim(),
+              },
+            }),
+          });
+          showToast('Tax invoice & bank coordinates saved successfully');
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
     }
 
     const socialForm = document.getElementById('socialLinksForm');

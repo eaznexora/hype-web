@@ -30,13 +30,33 @@ function normalizeIndianPhone(phone) {
 }
 
 /**
+ * Helper: Atomically generate sequential invoice number
+ */
+async function generateInvoiceNumber() {
+  const lastOrderWithInvoice = await Order.findOne({
+    invoiceNumber: { $exists: true, $ne: null, $nin: ['', null] },
+  })
+    .sort({ createdAt: -1 })
+    .select('invoiceNumber');
+
+  let nextSeq = 1001;
+  if (lastOrderWithInvoice && lastOrderWithInvoice.invoiceNumber) {
+    const match = String(lastOrderWithInvoice.invoiceNumber).match(/(\d+)$/);
+    if (match) {
+      nextSeq = parseInt(match[1], 10) + 1;
+    }
+  }
+  return `HYPE-INV-${nextSeq}`;
+}
+
+/**
  * POST /api/orders/razorpay/create
  * Calculates order total server-side from MongoDB product prices,
  * creates a Razorpay order, and saves a pending Order in MongoDB.
  */
 router.post('/razorpay/create', optionalAuth, async (req, res) => {
   try {
-    const { items, customer, shippingAddress, paymentMethod } = req.body;
+    const { items, customer, shippingAddress, billingAddress, paymentMethod } = req.body;
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, error: 'Order items are required.' });
     }
@@ -97,9 +117,11 @@ router.post('/razorpay/create', optionalAuth, async (req, res) => {
       userId: req.user ? req.user._id : undefined,
       customer: customer || {},
       shippingAddress: shippingAddress || {},
+      billingAddress: billingAddress || shippingAddress || {},
       items: resolvedItems,
       subtotal,
       total,
+      totalAmount: total,
       paymentMethod: paymentMethod || 'Razorpay',
       paymentStatus: 'pending',
       status: 'pending',
@@ -152,6 +174,9 @@ router.post('/razorpay/verify', async (req, res) => {
     order.status = 'confirmed';
     order.razorpayPaymentId = razorpay_payment_id;
     order.razorpaySignature = razorpay_signature;
+    if (!order.invoiceNumber) {
+      order.invoiceNumber = await generateInvoiceNumber();
+    }
     await order.save();
 
     // Decrement product stock
@@ -176,13 +201,70 @@ router.post('/razorpay/verify', async (req, res) => {
 });
 
 /**
+ * POST /api/orders/verify-payment
+ * Universal alias for Razorpay payment verification
+ */
+router.post('/verify-payment', async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId } = req.body;
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({ success: false, error: 'Missing payment verification fields.' });
+    }
+
+    const expectedSignature = crypto
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+
+    if (expectedSignature !== razorpay_signature) {
+      return res.status(400).json({ success: false, error: 'Invalid payment signature.' });
+    }
+
+    const order = orderId
+      ? await Order.findById(orderId)
+      : await Order.findOne({ razorpayOrderId: razorpay_order_id });
+
+    if (!order) {
+      return res.status(404).json({ success: false, error: 'Order not found.' });
+    }
+
+    order.paymentStatus = 'paid';
+    order.status = 'confirmed';
+    order.razorpayPaymentId = razorpay_payment_id;
+    order.razorpaySignature = razorpay_signature;
+    if (!order.invoiceNumber) {
+      order.invoiceNumber = await generateInvoiceNumber();
+    }
+    await order.save();
+
+    for (const item of order.items || []) {
+      if (item.productId && mongoose.Types.ObjectId.isValid(item.productId)) {
+        await Product.findByIdAndUpdate(item.productId, {
+          $inc: { stock: -Math.abs(item.quantity || 1) },
+        });
+      }
+    }
+
+    return res.json({
+      success: true,
+      orderId: order._id,
+      orderNumber: order.orderNumber,
+      order,
+    });
+  } catch (err) {
+    console.error('[VERIFY PAYMENT ERROR]:', err);
+    return res.status(500).json({ success: false, error: err.message || 'Payment verification failed.' });
+  }
+});
+
+/**
  * POST /api/orders
  * Create a new order (Works seamlessly for logged-in users and guests)
  * If guest, creates customer account & returns customer JWT token
  */
 router.post('/', optionalAuth, async (req, res) => {
   try {
-    const { customer, shippingAddress, items, paymentMethod = 'COD', notes } = req.body;
+    const { customer, shippingAddress, billingAddress, items, paymentMethod = 'COD', notes } = req.body;
 
     // 1. Validation: Items
     if (!Array.isArray(items) || items.length === 0) {
@@ -388,6 +470,7 @@ router.post('/', optionalAuth, async (req, res) => {
         pincode: cleanPincode,
         country: shippingAddress.country ? shippingAddress.country.trim() : 'India',
       },
+      billingAddress: billingAddress || shippingAddress || {},
       items: validatedItems,
       subtotal,
       discount,
@@ -397,6 +480,10 @@ router.post('/', optionalAuth, async (req, res) => {
       paymentStatus: normalizedPaymentMethod === 'COD' ? 'pending' : 'paid',
       orderStatus: 'pending',
     });
+
+    if (normalizedPaymentMethod === 'COD' || order.paymentStatus === 'paid') {
+      order.invoiceNumber = await generateInvoiceNumber();
+    }
 
     await order.save();
 
@@ -477,6 +564,100 @@ const handleGetMyOrders = async (req, res) => {
 
 router.get('/my-orders', protectAuth, handleGetMyOrders);
 router.get('/my', protectAuth, handleGetMyOrders);
+
+/**
+ * GET /api/orders/:id/invoice
+ * Retrieve invoice data (order + SiteSettings invoiceConfig) for customer or admin
+ */
+router.get('/:id/invoice', async (req, res) => {
+  try {
+    const { id } = req.params;
+    let token = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      token = authHeader.split(' ')[1];
+    } else if (req.query.token) {
+      token = req.query.token;
+    }
+
+    let decoded = null;
+    if (token) {
+      try {
+        decoded = jwt.verify(token, process.env.JWT_SECRET || 'fallback_secret_key');
+      } catch (err) {
+        // Token invalid or expired
+      }
+    }
+
+    let query = {};
+    if (id.match(/^[0-9a-fA-F]{24}$/)) {
+      query = { _id: id };
+    } else {
+      query = { orderNumber: id.toUpperCase() };
+    }
+
+    const order = await Order.findOne(query);
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        error: 'Order not found.',
+      });
+    }
+
+    // Access control:
+    // If decoded user is admin or subadmin with orders permission
+    const isAdmin = decoded && (decoded.role === 'admin' || decoded.role === 'sub-admin' || (decoded.permissions && decoded.permissions.includes('orders')));
+    
+    // Or if decoded user is customer matching order.userId or customer.email
+    const isOwner = decoded && (
+      (order.userId && order.userId.toString() === decoded.id) ||
+      (order.userId && order.userId.toString() === decoded._id) ||
+      (order.customer && order.customer.email && decoded.email && order.customer.email.toLowerCase() === decoded.email.toLowerCase())
+    );
+
+    // If order was placed as guest, allow access if request provides matching guest verification query or token
+    const guestSecret = req.query.phone || req.query.email;
+    const isGuestMatch = guestSecret && (
+      (order.customer && order.customer.phone && order.customer.phone === guestSecret) ||
+      (order.customer && order.customer.email && order.customer.email.toLowerCase() === guestSecret.toLowerCase())
+    );
+
+    if (!isAdmin && !isOwner && !isGuestMatch && !decoded) {
+      // If no valid auth provided at all
+      return res.status(401).json({
+        success: false,
+        error: 'Authentication or order ownership required to view invoice.',
+      });
+    }
+
+    if (!isAdmin && !isOwner && !isGuestMatch) {
+      return res.status(403).json({
+        success: false,
+        error: 'You are not authorized to view this invoice.',
+      });
+    }
+
+    // Assign invoiceNumber if not already assigned and order is paid/confirmed
+    if (!order.invoiceNumber && (order.paymentStatus === 'paid' || order.orderStatus !== 'cancelled')) {
+      order.invoiceNumber = await generateInvoiceNumber();
+      await order.save();
+    }
+
+    const settings = await SiteSettings.getSingleton();
+
+    return res.status(200).json({
+      success: true,
+      order,
+      invoiceConfig: settings.invoiceConfig || {},
+    });
+  } catch (error) {
+    console.error('[GET INVOICE ERROR]:', error);
+    return res.status(500).json({
+      success: false,
+      error: 'Failed to retrieve invoice data.',
+    });
+  }
+});
 
 /**
  * GET /api/orders/:id

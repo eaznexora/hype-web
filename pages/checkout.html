@@ -202,6 +202,82 @@
           </div>
         </section>
 
+        <!-- 2B. Billing Address & Tax Invoice Details -->
+        <section class="checkout-card" id="billingCard">
+          <div class="checkout-card-header" style="margin-bottom: 12px;">
+            <h2 class="checkout-card-title">
+              <span class="checkout-step-num" style="background: rgba(255, 234, 189, 0.15); color: #FFEABD;">B</span>
+              <span>Billing Address</span>
+            </h2>
+          </div>
+
+          <!-- Same as Shipping Checkbox -->
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; cursor: pointer; margin-bottom: 14px;" id="billingSameAsShippingWrapper">
+            <input type="checkbox" id="billingSameAsShipping" checked style="width: 17px; height: 17px; accent-color: #FFEABD; cursor: pointer;">
+            <label for="billingSameAsShipping" style="color: #FFFFFF; font-size: 13.5px; font-weight: 600; cursor: pointer; user-select: none;">Billing address is the same as delivery address</label>
+          </div>
+
+          <!-- Business / GST Option -->
+          <div id="companyGstToggleWrap" style="margin-bottom: 14px;">
+            <button type="button" id="toggleCompanyGstBtn" style="background: transparent; border: 1px dashed rgba(255, 234, 189, 0.35); border-radius: 8px; color: #FFEABD; font-size: 12px; font-weight: 600; padding: 8px 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Add Company Name & GSTIN for Tax Invoice (Optional)</span>
+            </button>
+          </div>
+
+          <!-- Collapsible Company & GST Fields -->
+          <div id="companyGstFields" style="display: none; padding: 14px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; margin-bottom: 14px;">
+            <div class="checkout-form-grid">
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingCompanyName">Company / Business Name</label>
+                <input type="text" id="billingCompanyName" class="checkout-input" placeholder="e.g. Acme Corp India Pvt Ltd">
+              </div>
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingGstin">GSTIN Number (15 digits)</label>
+                <input type="text" id="billingGstin" class="checkout-input" placeholder="e.g. 27AAAAA0000A1Z5" maxlength="15" style="text-transform: uppercase;">
+              </div>
+            </div>
+          </div>
+
+          <!-- Distinct Billing Address Form (Hidden by default) -->
+          <div id="billingAddressForm" style="display: none; padding-top: 6px;">
+            <div class="checkout-form-grid">
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingFullName">Billing Contact Name <span class="req">*</span></label>
+                <input type="text" id="billingFullName" class="checkout-input" placeholder="e.g. Rahul Sharma">
+              </div>
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingPhone">Billing Phone Number</label>
+                <input type="tel" id="billingPhone" class="checkout-input" placeholder="10-digit mobile number" maxlength="10">
+              </div>
+              <div class="checkout-form-group form-full-width">
+                <label class="checkout-label" for="billingAddrLine1">Billing Address Line 1 <span class="req">*</span></label>
+                <input type="text" id="billingAddrLine1" class="checkout-input" placeholder="Flat, Building, Suite">
+              </div>
+              <div class="checkout-form-group form-full-width">
+                <label class="checkout-label" for="billingAddrLine2">Billing Address Line 2</label>
+                <input type="text" id="billingAddrLine2" class="checkout-input" placeholder="Area, Landmark">
+              </div>
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingCity">City / Town <span class="req">*</span></label>
+                <input type="text" id="billingCity" class="checkout-input" placeholder="e.g. Mumbai">
+              </div>
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingState">State / UT <span class="req">*</span></label>
+                <input type="text" id="billingState" class="checkout-input" placeholder="e.g. Maharashtra">
+              </div>
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingPincode">PIN Code <span class="req">*</span></label>
+                <input type="text" id="billingPincode" class="checkout-input" placeholder="6-digit PIN" maxlength="6">
+              </div>
+              <div class="checkout-form-group">
+                <label class="checkout-label" for="billingCountry">Country</label>
+                <input type="text" id="billingCountry" class="checkout-input" value="India" readonly style="opacity: 0.8; cursor: not-allowed;">
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- 3. Payment Method -->
         <section class="checkout-card" id="paymentCard">
           <div class="checkout-card-header">
@@ -367,6 +443,10 @@
       </div>
 
       <div class="success-actions-row">
+        <a href="#" id="downloadInvoiceBtn" class="success-btn-secondary" style="border-color: #FFEABD; color: #FFEABD; display: inline-flex; align-items: center; justify-content: center; gap: 8px;" target="_blank">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          <span>Download Tax Invoice (PDF)</span>
+        </a>
         <a href="profile.html#orders" class="success-btn-primary">
           <span>View Orders in Profile &rarr;</span>
         </a>
@@ -382,12 +462,12 @@
     </main>
 
   <!-- Scripts -->
-  <script src="../js/custom-ui.js?v=66"></script>
-  <script src="../js/customer-auth.js?v=72"></script>
-  <script src="../js/cart.js?v=66"></script>
-  <script src="../js/checkout.js?v=68"></script>
-  <script src="../js/search.js?v=73"></script>
-  <script src="../js/footer.js?v=66" defer></script>
+  <script src="../js/custom-ui.js?v=74"></script>
+  <script src="../js/customer-auth.js?v=74"></script>
+  <script src="../js/cart.js?v=74"></script>
+  <script src="../js/checkout.js?v=74"></script>
+  <script src="../js/search.js?v=74"></script>
+  <script src="../js/footer.js?v=74" defer></script>
   <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 </body>
 </html>

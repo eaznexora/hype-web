@@ -233,16 +233,22 @@
                 ${itemsHtml}
               </div>
 
-              <div class="order-card-footer">
+              <div class="order-card-footer" style="flex-wrap: wrap; gap: 12px; align-items: center;">
                 <div>
                   <span style="font-size: 11.5px; color: #94A3B8;">Delivery Address</span>
                   <div style="font-size: 12px; color: #CBD5E1; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                     ${ord.shippingAddress ? `${ord.shippingAddress.line1}, ${ord.shippingAddress.city}` : 'Standard Shipping'}
                   </div>
                 </div>
-                <div style="text-align: right;">
-                  <span style="font-size: 11.5px; color: #94A3B8;">Total Amount</span>
-                  <div class="order-total-amount">${formatINR(ord.totalAmount)}</div>
+                <div style="display: flex; align-items: center; gap: 14px; margin-left: auto;">
+                  <a href="${isPages ? '../' : ''}invoice.html?orderId=${encodeURIComponent(ord._id || ord.orderNumber)}" target="_blank" class="invoice-download-pill" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(255, 234, 189, 0.08); border: 1px solid rgba(255, 234, 189, 0.3); border-radius: 8px; color: #FFEABD; font-size: 11.5px; font-weight: 700; text-decoration: none; transition: all 0.2s;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                    <span>Tax Invoice</span>
+                  </a>
+                  <div style="text-align: right;">
+                    <span style="font-size: 11.5px; color: #94A3B8;">Total Amount</span>
+                    <div class="order-total-amount">${formatINR(ord.totalAmount)}</div>
+                  </div>
                 </div>
               </div>
             </div>
