@@ -5138,3 +5138,111 @@ form.hype-footer-newsletter {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ==========================================================================
+   PDP SKELETON SHIMMER LOADING STATE
+   ========================================================================== */
+.product-page-wrapper.pdp-loading {
+  position: relative;
+  pointer-events: none;
+}
+
+.product-page-wrapper.pdp-loading .pdp-main-image-box,
+.product-page-wrapper.pdp-loading .thumb-img,
+.product-page-wrapper.pdp-loading .pdp-title,
+.product-page-wrapper.pdp-loading .price-main,
+.product-page-wrapper.pdp-loading .pdp-description-box {
+  background: linear-gradient(90deg, #121726 25%, #1a2138 50%, #121726 75%) !important;
+  background-size: 200% 100% !important;
+  animation: hypeShimmer 1.4s infinite linear !important;
+  border-radius: 8px;
+  color: transparent !important;
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+
+.product-page-wrapper.pdp-loading .pdp-main-image-box {
+  aspect-ratio: 1 / 1;
+  min-height: 340px;
+}
+
+.product-page-wrapper.pdp-loading .pdp-main-image-box img,
+.product-page-wrapper.pdp-loading .thumb-img,
+.product-page-wrapper.pdp-loading .zoom-btn {
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+
+.product-page-wrapper.pdp-loading .pdp-title {
+  height: 38px;
+  width: 75%;
+  max-width: 380px;
+  margin-bottom: 12px;
+}
+
+.product-page-wrapper.pdp-loading .price-main {
+  display: inline-block;
+  height: 32px;
+  width: 140px;
+}
+
+.product-page-wrapper.pdp-loading .pdp-description-box {
+  height: 60px;
+  width: 100%;
+}
+
+.product-page-wrapper.pdp-loading .price-strike,
+.product-page-wrapper.pdp-loading .price-save-tag,
+.product-page-wrapper.pdp-loading .pdp-desktop-badge,
+.product-page-wrapper.pdp-loading .pdp-mobile-bar .trending-pill,
+.product-page-wrapper.pdp-loading .pdp-meta-row {
+  visibility: hidden !important;
+}
+
+/* ==========================================================================
+   PDP MOBILE RAILING CLEAN ANCHOR ABOVE BOTTOM STICKY ACTION BAR
+   ========================================================================== */
+@media (max-width: 1023px) {
+  body.pdp-page .mobile-railing {
+    height: calc(var(--vvh, 100dvh) - 94px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 94px);
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body.pdp-page .mobile-railing .rail-top,
+  body.pdp-page .mobile-railing .rail-main {
+    gap: 6px;
+  }
+
+  body.pdp-page .mobile-railing .rail-item {
+    gap: 2px;
+  }
+
+  body.pdp-page .mobile-railing .rail-item span {
+    font-size: 10px;
+  }
+
+  @media (max-height: 740px) {
+    body.pdp-page .mobile-railing {
+      height: calc(var(--vvh, 100dvh) - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+      max-height: calc(100dvh - 86px);
+      bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    }
+    body.pdp-page .mobile-railing .rail-top,
+    body.pdp-page .mobile-railing .rail-main {
+      gap: 4px;
+    }
+    body.pdp-page .mobile-railing .rail-item img,
+    body.pdp-page .mobile-railing .rail-item svg {
+      transform: scale(0.88);
+    }
+    body.pdp-page .mobile-railing .rail-item span {
+      font-size: 9px;
+    }
+  }
+
+  .mobile-sticky-buy-bar,
+  .pdp-sticky-bar,
+  .mobile-buy-bar {
+    z-index: 1002;
+  }
+}

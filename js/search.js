@@ -1456,6 +1456,7 @@ function injectProductSeo(product) {
 async function initProductDetailPage() {
     const pdpWrapper = document.querySelector('.product-page-wrapper');
     if (!pdpWrapper) return;
+    pdpWrapper.classList.add('pdp-loading');
 
     const urlParams = new URLSearchParams(window.location.search);
     const slug = urlParams.get('slug') || urlParams.get('product') || urlParams.get('id');
@@ -1490,6 +1491,7 @@ async function initProductDetailPage() {
     }
 
     if (!product) {
+        pdpWrapper.classList.remove('pdp-loading');
         // Show "Product Not Found" UI when slug is invalid
         if (slug) {
             pdpWrapper.innerHTML = `
@@ -1673,6 +1675,7 @@ async function initProductDetailPage() {
     }
 
     wirePdpInteractions();
+    pdpWrapper.classList.remove('pdp-loading');
 }
 
 function wirePdpInteractions() {
