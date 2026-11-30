@@ -1,0 +1,32 @@
+{
+  "name": "hype-server",
+  "version": "1.0.0",
+  "description": "Express backend API for HYPE Streetwear & E-Commerce Store",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node seed.js",
+    "seed:admin": "node seedAdmin.js"
+  },
+  "keywords": [
+    "hype",
+    "ecommerce",
+    "express",
+    "mongodb"
+  ],
+  "author": "HYPE Team",
+  "license": "ISC",
+  "dependencies": {
+    "adm-zip": "^0.6.1",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.8.1",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "razorpay": "^2.9.8"
+  }
+}

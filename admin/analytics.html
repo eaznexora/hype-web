@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HYPE Admin - Store Analytics &amp; Performance</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Admin Stylesheet -->
+  <link rel="stylesheet" href="../css/admin.css?v=66">
+  <style>
+    /* Scoped Analytics Dashboard Enhancements */
+    .kpi-cards-grid.four-cols {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    @media (max-width: 1100px) {
+      .kpi-cards-grid.four-cols {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    @media (max-width: 640px) {
+      .kpi-cards-grid.four-cols {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .analytics-chart-card {
+      background: var(--admin-surface);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--admin-border);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      margin-bottom: 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .chart-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .analytics-metric-tabs {
+      display: inline-flex;
+      background: rgba(15, 23, 42, 0.7);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      gap: 2px;
+    }
+
+    .metric-toggle-btn {
+      background: transparent;
+      border: none;
+      color: #94A3B8;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .metric-toggle-btn:hover {
+      color: #F8FAFC;
+    }
+
+    .metric-toggle-btn.active {
+      background: rgba(37, 99, 235, 0.3);
+      color: #FFFFFF;
+      box-shadow: 0 0 10px rgba(37, 99, 235, 0.35);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+    }
+
+    .period-summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      margin-bottom: 18px;
+    }
+
+    .period-summary-strip .label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      font-weight: 700;
+      color: #94A3B8;
+    }
+
+    .period-summary-strip .value {
+      font-family: 'Urbanist', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      color: #F8FAFC;
+    }
+
+    .analytics-chart-canvas {
+      width: 100%;
+      height: 280px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      padding: 14px 6px 4px;
+      overflow-x: auto;
+    }
+
+    .chart-bar-col {
+      flex: 1;
+      min-width: 28px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+      position: relative;
+    }
+
+    .chart-bar-track {
+      width: 100%;
+      max-width: 32px;
+      border-radius: 6px 6px 2px 2px;
+      transition: height 0.3s ease, transform 0.15s ease;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .chart-bar-track:hover {
+      transform: scaleY(1.03);
+      filter: brightness(1.2);
+    }
+
+    .chart-bar-label {
+      font-size: 10.5px;
+      color: #64748B;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .chart-bar-val {
+      font-size: 10px;
+      color: #94A3B8;
+      font-weight: 600;
+    }
+
+    .analytics-grid-two {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 22px;
+      margin-bottom: 22px;
+    }
+
+    .analytics-grid-half {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+
+    @media (max-width: 1024px) {
+      .analytics-grid-two, .analytics-grid-half {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .top-prod-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #0F172A;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+
+    .category-stat-row {
+      margin-bottom: 14px;
+    }
+    .category-stat-row:last-child {
+      margin-bottom: 0;
+    }
+    .category-stat-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      margin-bottom: 6px;
+    }
+    .category-stat-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .category-stat-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.4s ease;
+    }
+
+    .payment-mix-card {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .payment-mix-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      transition: background 0.15s ease;
+    }
+    .payment-mix-row:hover {
+      background: rgba(20, 30, 55, 0.8);
+    }
+    .payment-method-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .funnel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .funnel-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .funnel-label-col {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .funnel-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .funnel-title {
+      font-size: 13px;
+      color: #E2E8F0;
+      font-weight: 600;
+    }
+    .funnel-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(59, 130, 246, 0.5);
+      color: #FFFFFF;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      z-index: 10;
+    }
+    .chart-bar-col:hover .chart-tooltip {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- LEFT SIDEBAR (Managed dynamically by js/admin-sidebar.js) -->
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <!-- Mobile Overlay Backdrop -->
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="admin-main">
+      <!-- Top Header Bar -->
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Navigation">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-title-box">
+            <h1 class="topbar-title">Analytics</h1>
+            <span class="topbar-breadcrumb">Admin / Analytics &amp; Insights</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions" style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;">
+          <!-- Timeframe Range Selector Pills -->
+          <div class="timeframe-pills" id="analyticsRangePills">
+            <button class="timeframe-pill" data-range="7d">7D</button>
+            <button class="timeframe-pill active" data-range="30d">30D</button>
+            <button class="timeframe-pill" data-range="90d">90D</button>
+            <button class="timeframe-pill" data-range="all">All Time</button>
+          </div>
+
+          <!-- Refresh Button -->
+          <button class="btn-glass" id="analyticsRefreshBtn" title="Refresh Live Store Analytics">
+            <svg class="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refresh</span>
+          </button>
+
+          <!-- Admin Avatar Pill -->
+          <div class="admin-avatar-pill">
+            <div class="admin-avatar-img">HA</div>
+            <div class="admin-avatar-info">
+              <span class="admin-avatar-name" id="adminUserDisplayName">HYPE Master</span>
+              <span class="admin-avatar-role">Super Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Area -->
+      <div class="admin-workspace">
+
+        <!-- 1. 4 COMPACT TOP KPI CARDS -->
+        <div class="kpi-cards-grid four-cols" style="margin-bottom: 22px;">
+          <!-- 1. Net Revenue -->
+          <div class="kpi-card highlight-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Net Store Revenue</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiNetRevenue">₹0.00</div>
+            <div class="kpi-footer-row">
+              <span class="kpi-trend positive">Excludes Cancelled</span>
+              <span>GMV: <strong id="kpiGmvValue" style="color: #94A3B8;">₹0.00</strong></span>
+            </div>
+          </div>
+
+          <!-- 2. Total Orders -->
+          <div class="kpi-card" style="cursor: pointer;" onclick="window.location.href='orders.html'" title="Open Orders Fulfillment">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Total Orders</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line></svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiTotalOrders">0</div>
+            <div class="kpi-footer-row">
+              <span class="kpi-trend positive" id="kpiOrdersDeliveredSub">0 Delivered</span>
+              <span id="kpiOrdersPendingSub">0 Pending</span>
+            </div>
+          </div>
+
+          <!-- 3. Average Order Value -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Average Order Value</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiAOV">₹0.00</div>
+            <div class="kpi-footer-row">
+              <span class="kpi-trend positive">Per Non-Cancelled</span>
+              <span>Basket Size</span>
+            </div>
+          </div>
+
+          <!-- 4. Conversion Rate -->
+          <div class="kpi-card" style="cursor: pointer;" onclick="window.location.href='cart-activity.html'" title="View Abandoned Cart Recovery">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Checkout Conversion</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiConversion" style="color: #38BDF8;">0.0%</div>
+            <div class="kpi-footer-row">
+              <span class="kpi-trend neutral" id="kpiCartContextSub">Orders vs Carts</span>
+              <span>Funnel Velocity</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. REVENUE & ORDER TREND CHART CARD -->
+        <div class="analytics-chart-card">
+          <div class="chart-header-row">
+            <div class="card-title-box">
+              <h3 class="card-title">Sales &amp; Revenue Velocity</h3>
+              <span class="card-subtitle">Daily transaction cadence and revenue aggregation over time</span>
+            </div>
+
+            <!-- Metric Selector Tabs -->
+            <div class="analytics-metric-tabs" id="analyticsMetricTabs">
+              <button class="metric-toggle-btn active" data-metric="revenue">Revenue (₹)</button>
+              <button class="metric-toggle-btn" data-metric="orders">Order Volume</button>
+            </div>
+          </div>
+
+          <!-- Active Period Summary Strip -->
+          <div class="period-summary-strip">
+            <span class="label" id="chartPeriodLabel">NET PERIOD REVENUE (LAST 30 DAYS)</span>
+            <span class="value" id="chartPeriodValue">₹0.00</span>
+          </div>
+
+          <!-- Dynamic Bar Chart Box -->
+          <div class="analytics-chart-canvas" id="analyticsChartBox">
+            <!-- Dynamically populated by js/analytics-admin.js -->
+          </div>
+        </div>
+
+        <!-- 3. DETAILED BREAKDOWN ROW 1: TOP PRODUCTS & CATEGORY SALES -->
+        <div class="analytics-grid-two">
+          <!-- Left: Top-Selling Products Table -->
+          <div class="admin-card">
+            <div class="admin-card-header">
+              <div class="card-title-box">
+                <h3 class="card-title">Top-Selling Products</h3>
+                <span class="card-subtitle">Ranked by volume &amp; fulfilled revenue</span>
+              </div>
+              <a href="inventory.html" class="btn-glass" style="padding: 4px 10px; font-size: 11.5px; text-decoration: none;">Manage Stock</a>
+            </div>
+
+            <div class="table-responsive">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Units Sold</th>
+                    <th>Revenue</th>
+                    <th style="text-align: right;">Inventory</th>
+                  </tr>
+                </thead>
+                <tbody id="topProductsTbody">
+                  <!-- Dynamically populated by js/analytics-admin.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right: Revenue by Category Progress Bars -->
+          <div class="admin-card">
+            <div class="admin-card-header">
+              <div class="card-title-box">
+                <h3 class="card-title">Sales by Category</h3>
+                <span class="card-subtitle">Revenue volume distribution across catalog</span>
+              </div>
+              <a href="categories.html" class="btn-glass" style="padding: 4px 10px; font-size: 11.5px; text-decoration: none;">Categories</a>
+            </div>
+
+            <div class="category-bars-list" id="categorySalesList" style="display: flex; flex-direction: column; gap: 14px;">
+              <!-- Dynamically populated by js/analytics-admin.js -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. DETAILED BREAKDOWN ROW 2: PAYMENT MIX & CUSTOMER FUNNEL -->
+        <div class="analytics-grid-half">
+          <!-- Left: Payment Method Breakdown -->
+          <div class="admin-card">
+            <div class="admin-card-header">
+              <div class="card-title-box">
+                <h3 class="card-title">Payment Method Mix</h3>
+                <span class="card-subtitle">Customer gateway preference and volume share</span>
+              </div>
+            </div>
+
+            <div class="payment-mix-card" id="paymentMixList">
+              <!-- Dynamically populated by js/analytics-admin.js -->
+            </div>
+          </div>
+
+          <!-- Right: Customer Acquisition & Cart Recovery Funnel -->
+          <div class="admin-card">
+            <div class="admin-card-header">
+              <div class="card-title-box">
+                <h3 class="card-title">Customer Acquisition &amp; Recovery</h3>
+                <span class="card-subtitle">Store telemetry, repeat buyer retention &amp; checkout recovery</span>
+              </div>
+              <a href="cart-activity.html" class="btn-glass" style="padding: 4px 10px; font-size: 11.5px; text-decoration: none;">Cart Recovery &rarr;</a>
+            </div>
+
+            <div class="funnel-metrics-list" id="customerFunnelList">
+              <div class="funnel-row">
+                <div class="funnel-label-col">
+                  <div class="funnel-dot" style="background: #38BDF8;"></div>
+                  <span class="funnel-title">Total Registered Customers</span>
+                </div>
+                <span class="funnel-val" id="funnelTotalCustomers">0</span>
+              </div>
+
+              <div class="funnel-row">
+                <div class="funnel-label-col">
+                  <div class="funnel-dot" style="background: #A78BFA;"></div>
+                  <span class="funnel-title">Repeat Buyers (&ge; 2 Orders)</span>
+                </div>
+                <span class="funnel-val" id="funnelRepeatBuyers">0</span>
+              </div>
+
+              <div class="funnel-row">
+                <div class="funnel-label-col">
+                  <div class="funnel-dot" style="background: #34D399;"></div>
+                  <span class="funnel-title">Active Shopping Carts (&lt; 2h)</span>
+                </div>
+                <span class="funnel-val" id="funnelActiveCarts">0</span>
+              </div>
+
+              <div class="funnel-row">
+                <div class="funnel-label-col">
+                  <div class="funnel-dot" style="background: #FBBF24;"></div>
+                  <span class="funnel-title">Abandoned Carts (&ge; 2h)</span>
+                </div>
+                <span class="funnel-val" id="funnelAbandonedCarts">0</span>
+              </div>
+
+              <div class="funnel-row">
+                <div class="funnel-label-col">
+                  <div class="funnel-dot" style="background: #F43F5E;"></div>
+                  <span class="funnel-title">Recoverable Cart Value</span>
+                </div>
+                <span class="funnel-val" id="funnelRecoverableValue" style="color: #F43F5E;">₹0.00</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Scripts -->
+  <script src="../js/custom-ui.js?v=66"></script>
+  <script src="../js/admin-sidebar.js?v=66"></script>
+  <script src="../js/analytics-admin.js?v=66"></script>
+</body>
+</html>

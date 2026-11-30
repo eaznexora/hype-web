@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <script>
+    (function() {
+      try {
+        if (localStorage.getItem('hype_handedness') === 'left') {
+          document.documentElement.classList.add('left-handed-mode');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Checkout | HYPE Streetwear</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Urbanist:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+  <!-- Core & Dedicated Checkout Stylesheets -->
+  <link rel="stylesheet" href="css/pages/style.css?v=66">
+  <link rel="stylesheet" href="css/pages/checkout.css?v=66">
+</head>
+
+<body class="checkout-body">
+
+  <!-- Top Sticky Header Bar -->
+  <header class="checkout-nav-bar">
+    <a href="index.html" class="checkout-brand" title="HYPE Homepage">
+      <img src="assets/images/logo.png" alt="HYPE" class="checkout-logo-img" onerror="this.style.display='none'">
+    </a>
+
+    <div style="display: flex; align-items: center; gap: 16px;">
+      <div class="checkout-badge-pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+        <span>256-BIT ENCRYPTED</span>
+      </div>
+
+      <a href="index.html" class="checkout-back-link">
+        <span>&larr; Back to Shopping</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="checkout-container">
+
+    <!-- Active Checkout Form State -->
+    <div class="checkout-grid" id="checkoutGrid">
+
+      <!-- LEFT COLUMN: Contact, Delivery Address, Payment -->
+      <div class="checkout-left-col">
+
+        <!-- 1. Customer Account & Contact Details -->
+        <section class="checkout-card" id="customerCard">
+          <div class="checkout-card-header">
+            <h2 class="checkout-card-title">
+              <span class="checkout-step-num">1</span>
+              <span>Account & Contact</span>
+            </h2>
+            <span id="accountStatusTag" style="font-size: 11.5px; font-weight: 700; color: #94A3B8;"></span>
+          </div>
+
+          <!-- Logged-in Customer View -->
+          <div id="authUserBar" class="auth-user-bar" style="display: none;">
+            <div class="auth-user-info">
+              <div class="auth-user-avatar" id="userAvatar">U</div>
+              <div>
+                <div class="auth-user-name" id="userNameDisplay">Customer Name</div>
+                <div class="auth-user-email" id="userEmailDisplay">customer@example.com</div>
+              </div>
+            </div>
+            <button type="button" class="auth-switch-btn" id="switchAccountBtn">Switch Account</button>
+          </div>
+
+          <!-- Guest Prompt / Quick Sign-In Option -->
+          <div id="guestPromptBar" class="guest-signin-prompt" style="display: none;">
+            <div>
+              <strong style="display: block; font-size: 13.5px; color: #FFFFFF;">Already have an account?</strong>
+              <span>Sign in for saved addresses & express checkout.</span>
+            </div>
+            <a href="login.html?redirect=checkout.html" class="guest-login-btn">Sign In &rarr;</a>
+          </div>
+
+          <!-- Google Sign-in Alternative (for Guests) -->
+          <div id="googleBtnContainer" style="margin-bottom: 16px; display: none;">
+            <button type="button" id="googleQuickBtn" style="width: 100%; height: 42px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 10px; color: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; transition: background 0.2s;">
+              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+              <span>Continue with Google</span>
+            </button>
+            <div style="display: flex; align-items: center; gap: 12px; margin: 16px 0 12px;">
+              <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.1);"></div>
+              <span style="font-size: 11px; font-weight: 700; color: #64748B; letter-spacing: 0.04em;">OR FILL DETAILS</span>
+              <div style="flex: 1; height: 1px; background: rgba(255, 255, 255, 0.1);"></div>
+            </div>
+          </div>
+
+          <!-- Contact Inputs -->
+          <div class="checkout-form-grid">
+            <div class="checkout-form-group">
+              <label class="checkout-label" for="custName">Full Name <span class="req">*</span></label>
+              <input type="text" id="custName" class="checkout-input" placeholder="e.g. Rahul Sharma" required autocomplete="name">
+            </div>
+
+            <div class="checkout-form-group">
+              <label class="checkout-label" for="custEmail">Email Address <span class="req">*</span></label>
+              <input type="email" id="custEmail" class="checkout-input" placeholder="e.g. rahul@example.com" required autocomplete="email">
+            </div>
+
+            <div class="checkout-form-group form-full-width">
+              <label class="checkout-label" for="custPhone">Mobile Number (India) <span class="req">*</span></label>
+              <div class="checkout-phone-wrapper">
+                <div class="phone-flag-pill">
+                  <svg width="18" height="13" viewBox="0 0 18 13" fill="none" style="border-radius: 2px; overflow: hidden; flex-shrink: 0;">
+                    <rect width="18" height="4.33" fill="#FF9933"/>
+                    <rect y="4.33" width="18" height="4.33" fill="#FFFFFF"/>
+                    <rect y="8.66" width="18" height="4.33" fill="#138808"/>
+                    <circle cx="9" cy="6.5" r="1.6" fill="#000080"/>
+                  </svg>
+                  <span>+91</span>
+                </div>
+                <input type="tel" id="custPhone" class="checkout-input" placeholder="10-digit mobile number" maxlength="10" required autocomplete="tel">
+              </div>
+              <span style="font-size: 11px; color: #94A3B8; margin-top: 3px;">Mandatory for tracking updates and delivery dispatch</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Delivery & Shipping Address -->
+        <section class="checkout-card" id="addressCard">
+          <div class="checkout-card-header">
+            <h2 class="checkout-card-title">
+              <span class="checkout-step-num">2</span>
+              <span>Delivery Address</span>
+            </h2>
+            <div id="checkoutChangeAddressSlot">
+              <button type="button" id="changeAddressBtn" class="change-address-btn" data-change-address>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events: none;">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+                <span style="pointer-events: none;">Change Address</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Address Form Fields -->
+          <div id="addressFieldsContainer" class="checkout-form-grid">
+            <div class="checkout-form-group form-full-width">
+              <label class="checkout-label" for="addrLine1">Flat, House No., Building, Apartment <span class="req">*</span></label>
+              <input type="text" id="addrLine1" class="checkout-input" placeholder="e.g. Flat 402, Royale Palms" required autocomplete="address-line1">
+            </div>
+
+            <div class="checkout-form-group form-full-width">
+              <label class="checkout-label" for="addrLine2">Area, Street, Sector, Landmark</label>
+              <input type="text" id="addrLine2" class="checkout-input" placeholder="e.g. Near City Center, Link Road" autocomplete="address-line2">
+            </div>
+
+            <div class="checkout-form-group">
+              <label class="checkout-label" for="addrCity">City / Town <span class="req">*</span></label>
+              <input type="text" id="addrCity" class="checkout-input" placeholder="e.g. Mumbai" required autocomplete="address-level2">
+            </div>
+
+            <div class="checkout-form-group" style="position: relative;">
+              <label class="checkout-label" for="addrState">State / UT <span class="req">*</span></label>
+              <div class="custom-state-dropdown-wrapper" id="checkoutStateDropdownWrapper">
+                <button type="button" class="custom-state-trigger" id="checkoutStateDropdownTrigger">
+                  <span class="state-selected-text" id="checkoutStateSelectedText">Select State / UT</span>
+                  <svg class="state-dropdown-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+                <input type="hidden" id="addrState" name="state" value="" required>
+                <div class="custom-state-menu" id="checkoutStateDropdownMenu">
+                  <div class="state-search-container">
+                    <div class="state-search-input-wrap">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                      </svg>
+                      <input type="text" class="state-search-input" id="checkoutStateSearchInput" placeholder="Search state or UT..." autocomplete="off">
+                    </div>
+                  </div>
+                  <div class="state-options-list" id="checkoutStateOptionsList"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="checkout-form-group">
+              <label class="checkout-label" for="addrPincode">PIN Code <span class="req">*</span></label>
+              <input type="text" id="addrPincode" class="checkout-input" placeholder="6-digit PIN" maxlength="6" required autocomplete="postal-code">
+            </div>
+
+            <div class="checkout-form-group">
+              <label class="checkout-label" for="addrCountry">Country</label>
+              <input type="text" id="addrCountry" class="checkout-input" value="India" readonly style="opacity: 0.8; cursor: not-allowed;">
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Payment Method -->
+        <section class="checkout-card" id="paymentCard">
+          <div class="checkout-card-header">
+            <h2 class="checkout-card-title">
+              <span class="checkout-step-num">3</span>
+              <span>Payment Method</span>
+            </h2>
+            <span style="font-size: 11.5px; color: #FFEABD; font-weight: 700;">100% Secure</span>
+          </div>
+
+          <div class="payment-methods-grid">
+            <!-- 1. UPI -->
+            <div class="payment-option-card active" data-method="UPI">
+              <div class="payment-option-left">
+                <div class="payment-radio-custom">
+                  <div class="payment-radio-inner"></div>
+                </div>
+                <div class="payment-option-info">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="payment-option-name">UPI (Instant & Free)</span>
+                    <span class="payment-badge-recom">RECOMMENDED</span>
+                  </div>
+                  <span class="payment-option-desc">Google Pay, PhonePe, Paytm, BHIM, Any UPI App</span>
+                </div>
+              </div>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"></path><path d="M2 17l10 5 10-5"></path><path d="M2 12l10 5 10-5"></path></svg>
+            </div>
+
+            <!-- 2. Card -->
+            <div class="payment-option-card" data-method="Card">
+              <div class="payment-option-left">
+                <div class="payment-radio-custom">
+                  <div class="payment-radio-inner"></div>
+                </div>
+                <div class="payment-option-info">
+                  <span class="payment-option-name">Credit / Debit Card</span>
+                  <span class="payment-option-desc">Visa, Mastercard, RuPay, Maestro</span>
+                </div>
+              </div>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+            </div>
+
+            <!-- 3. COD -->
+            <div class="payment-option-card" data-method="COD">
+              <div class="payment-option-left">
+                <div class="payment-radio-custom">
+                  <div class="payment-radio-inner"></div>
+                </div>
+                <div class="payment-option-info">
+                  <span class="payment-option-name">Cash on Delivery (COD)</span>
+                  <span class="payment-option-desc">Pay cash when package arrives at your doorstep</span>
+                </div>
+              </div>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2"></circle><path d="M6 12h.01M18 12h.01"></path></svg>
+            </div>
+          </div>
+
+          <!-- Dynamic Payment Helper Note -->
+          <div class="payment-subnote-box" id="paymentSubnote">
+            ? <strong>Instant UPI Checkout:</strong> Safe, seamless payment without sharing card details.
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN: Sticky Order Summary -->
+      <div class="checkout-right-col">
+        <aside class="checkout-card checkout-summary-card order-summary-sidebar">
+          <div class="checkout-card-header">
+            <h2 class="checkout-card-title" style="font-size: 16px;">
+              <span>Order Summary</span>
+              <span id="summaryItemCountBadge" style="font-size: 12px; font-weight: 700; color: #FFEABD; background: rgba(255, 234, 189, 0.12); padding: 2px 8px; border-radius: 12px;">0 Items</span>
+            </h2>
+            <a href="index.html" class="checkout-back-link" style="font-size: 11.5px; color: #FFEABD;">Edit Cart</a>
+          </div>
+
+          <!-- Items List -->
+          <div class="summary-items-list" id="checkoutItemsList">
+            <!-- Dynamically populated from hype_cart -->
+          </div>
+
+          <!-- Applied Coupon Tag (Hidden by default) -->
+          <div class="applied-coupon-tag" id="appliedCouponTag" style="display: none;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span id="appliedCouponText">HYPE10 applied (10% off)</span>
+            </div>
+            <button type="button" class="coupon-remove-btn" id="removeCouponBtn" title="Remove coupon">?</button>
+          </div>
+
+          <!-- Price Calculations -->
+          <div class="summary-pricing-table">
+            <div class="summary-price-line">
+              <span>Bag Total (MRP)</span>
+              <span id="summaryMrpVal">?0</span>
+            </div>
+            <div class="summary-price-line discount" id="summarySavingsRow" style="display: none;">
+              <span>Bag Discount</span>
+              <span id="summarySavingsVal">-?0</span>
+            </div>
+            <div class="summary-price-line discount" id="summaryCouponRow" style="display: none;">
+              <span id="summaryCouponLabel">Coupon Discount</span>
+              <span id="summaryCouponVal">-?0</span>
+            </div>
+            <div class="summary-price-line">
+              <span>Delivery Fee</span>
+              <span id="summaryDeliveryVal" style="color: #34D399; font-weight: 700;">FREE</span>
+            </div>
+          </div>
+
+          <div class="summary-grand-total">
+            <span>Total Amount</span>
+            <span id="summaryGrandTotalVal">?0</span>
+          </div>
+
+          <!-- Place Order Button -->
+          <button type="button" class="checkout-submit-btn" id="placeOrderBtn">
+            <span>Place Order</span>
+            <span id="btnArrow">&rarr;</span>
+          </button>
+        </aside>
+      </div>
+
+    </div>
+
+    <!-- ORDER CONFIRMED SUCCESS VIEW -->
+    <div class="order-success-container" id="orderSuccessContainer">
+      <div class="success-check-icon">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </div>
+      <h1 class="order-success-title">Order Confirmed!</h1>
+      <p class="order-success-subtitle" id="orderSuccessSubtitle">Thank you for your order. We are prepping your drop!</p>
+
+      <div class="order-receipt-card">
+        <div class="receipt-meta-grid">
+          <div class="receipt-meta-item">
+            <label>Order Number</label>
+            <span id="receiptOrderNumber">#ORD-000000</span>
+          </div>
+          <div class="receipt-meta-item">
+            <label>Estimated Delivery</label>
+            <span id="receiptEstDelivery">3 - 5 Business Days</span>
+          </div>
+          <div class="receipt-meta-item">
+            <label>Payment Method</label>
+            <span id="receiptPaymentMethod">UPI</span>
+          </div>
+          <div class="receipt-meta-item">
+            <label>Amount Paid / Payable</label>
+            <span id="receiptTotalAmount" style="color: #FFEABD;">?0</span>
+          </div>
+        </div>
+
+        <div style="margin-bottom: 16px;">
+          <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 4px;">Delivering To</div>
+          <div id="receiptShippingAddress" style="font-size: 13.5px; color: #E2E8F0; line-height: 1.5;"></div>
+        </div>
+
+        <div>
+          <div style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; margin-bottom: 8px;">Items Ordered</div>
+          <div id="receiptItemsList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+        </div>
+      </div>
+
+      <div class="success-actions-row">
+        <a href="profile.html#orders" class="success-btn-primary">
+          <span>View Orders in Profile &rarr;</span>
+        </a>
+        <a href="index.html" class="success-btn-secondary">
+          <span>Continue Shopping</span>
+        </a>
+      </div>
+    </div>
+
+  
+    <div id="hypeFooterMount"></div>
+  
+    </main>
+
+  <!-- Scripts -->
+  <script src="js/custom-ui.js?v=66"></script>
+  <script src="js/customer-auth.js?v=66"></script>
+  <script src="js/cart.js?v=66"></script>
+  <script src="js/checkout.js?v=68"></script>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script src="js/search.js?v=66"></script>
+  <script src="js/footer.js?v=66" defer></script>
+</body>
+</html>
+
+

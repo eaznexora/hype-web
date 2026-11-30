@@ -1,0 +1,475 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HYPE Admin - Categories & Storefront Navbar</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Admin Stylesheet -->
+  <link rel="stylesheet" href="../css/admin.css?v=66">
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- ====================================================================
+         LEFT SIDEBAR NAVIGATION (Mobile Collapsible Drawer)
+         ==================================================================== -->
+    <aside class="admin-sidebar" id="adminSidebar">
+      <div>
+        <!-- Brand Header -->
+        <div class="sidebar-header">
+          <div class="sidebar-brand">
+            <img src="../assets/images/logo.png" alt="HYPE" class="brand-logo-img">
+            <span class="brand-badge">ADMIN</span>
+          </div>
+          <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close Sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="sidebar-nav">
+          <div class="nav-section-title">MAIN</div>
+
+          <!-- 1. Dashboard -->
+          <a href="dashboard.html" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+              <span>Dashboard</span>
+            </div>
+          </a>
+
+          <!-- 2. Categories (Active) -->
+          <a href="categories.html" class="nav-item active">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+              <span>Categories</span>
+            </div>
+            <span class="nav-badge" id="sidebarCatCount">10</span>
+          </a>
+
+          <!-- 3. Products -->
+          <div class="nav-group">
+            <a href="products.html" class="nav-item nav-item-expandable">
+              <div class="nav-item-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                <span>Products</span>
+              </div>
+              <span class="submenu-arrow"><svg class="submenu-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+            </a>
+            <div class="nav-submenu">
+              <a href="products.html" class="nav-sub-item">All Products</a>
+              <a href="add-product.html" class="nav-sub-item">Add Product</a>
+              <a href="homepage-sections.html" class="nav-sub-item">Homepage Sections</a>
+            </div>
+          </div>
+
+          <!-- 4. Orders -->
+          <a href="dashboard.html#orders" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+              <span>Orders</span>
+            </div>
+            <span class="nav-badge active-badge">5</span>
+          </a>
+
+          <!-- 5. Cart Activity -->
+          <a href="cart-activity.html" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+              <span>Cart Activity</span>
+            </div>
+            <span class="nav-badge">2</span>
+          </a>
+
+          <div class="nav-section-title" style="margin-top: 14px;">MANAGEMENT</div>
+
+          <!-- 6. Analytics -->
+          <a href="dashboard.html#analytics" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+              <span>Analytics</span>
+            </div>
+          </a>
+
+          <!-- 7. Customers -->
+          <a href="dashboard.html#customers" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              <span>Customers</span>
+            </div>
+          </a>
+
+          <!-- 8. Inventory -->
+          <a href="dashboard.html#inventory" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+              <span>Inventory</span>
+            </div>
+            <span class="nav-badge warn-badge">2 Low</span>
+          </a>
+
+          <!-- 9. Billing -->
+          <a href="dashboard.html#billing" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+              <span>Billing</span>
+            </div>
+          </a>
+
+          <!-- 10. Users -->
+          <a href="dashboard.html#users" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
+              <span>Admin Users</span>
+            </div>
+          </a>
+
+          <!-- 11. Banners (Expandable Submenu) -->
+          <div class="nav-group">
+            <a href="#" class="nav-item nav-item-expandable">
+              <div class="nav-item-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                <span>Banners</span>
+              </div>
+              <span class="submenu-arrow"><svg class="submenu-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+            </a>
+            <div class="nav-submenu">
+              <a href="homepage-banners.html" class="nav-sub-item">Homepage Banner</a>
+              <a href="attention-banners.html" class="nav-sub-item">Attention Banners</a>
+            </div>
+          </div>
+
+          <!-- 12. Settings -->
+          <a href="dashboard.html#settings" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+              <span>Settings</span>
+            </div>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Pinned Bottom Sidebar Footer -->
+      <div class="sidebar-footer">
+        <a href="../index.html" target="_blank" class="sidebar-action-btn">
+          <span>Live Store</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        </a>
+        <button class="sidebar-action-btn logout-btn" id="adminLogoutBtn">
+          <span>Sign Out</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Drawer Backdrop -->
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+
+    <!-- ====================================================================
+         MAIN CONTENT AREA
+         ==================================================================== -->
+    <main class="admin-main">
+      <!-- Top Header Bar -->
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="topbar-title-box">
+            <h1 class="topbar-title">Categories Management</h1>
+            <span class="topbar-breadcrumb">Admin / Categories</span>
+          </div>
+        </div>
+
+        <!-- Right Quick Actions -->
+        <div class="topbar-actions">
+          <a href="dashboard.html" class="btn-glass" style="display:inline-flex; align-items:center; gap:8px; text-decoration:none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            <span>Back to Dashboard</span>
+          </a>
+
+          <!-- Admin Avatar Pill -->
+          <div class="admin-avatar-pill">
+            <div class="admin-avatar-img">HA</div>
+            <div class="admin-avatar-info">
+              <span class="admin-avatar-name" id="topbarAdminName">HYPE Master</span>
+              <span class="admin-avatar-role">Super Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Area: Dedicated Categories Workspace -->
+      <div class="admin-workspace">
+
+        <!-- 1. TOP CARD: 6-SLOT DESKTOP HEADER NAVBAR SELECTOR -->
+        <div class="admin-card navbar-manager-card" style="margin-bottom: 24px;">
+          <div class="admin-card-header" style="flex-wrap: wrap; gap: 14px;">
+            <div class="card-title-box">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+                <h2 class="card-title">Desktop Header Navbar (Select 6 Categories)</h2>
+              </div>
+              <span class="card-subtitle">Choose up to 6 categories to display in the desktop header navbar (after Home). All active categories automatically appear in the mobile hamburger menu drawer.</span>
+            </div>
+            <button class="btn-primary" id="btnSaveDesktopNav">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Save Navbar Layout</span>
+            </button>
+          </div>
+
+          <!-- 6 Numbered Slot Dropdowns -->
+          <div class="navbar-slots-grid" id="navbarSlotsGrid" style="margin-top: 18px;">
+            <!-- Slots 1 to 6 dynamically rendered by JS -->
+          </div>
+
+          <!-- Live Preview Bar -->
+          <div class="navbar-preview-bar" style="margin-top: 20px; padding: 14px 18px; background: rgba(8, 13, 26, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 10px; flex-wrap:wrap; gap:6px;">
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #3B82F6;">Desktop Storefront Live Header Preview</span>
+              <span style="font-size: 11px; color: #94A3B8;">Mirrors storefront header layout (after Home)</span>
+            </div>
+            <div class="desktop-nav-preview-pills" id="desktopNavPreviewPills">
+              <span class="nav-preview-pill active">Home</span>
+              <!-- 6 category pills rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. CARD A: ALL CATEGORIES TOP HERO BANNER -->
+        <div class="admin-card banner-card" id="allCatHeroCard" style="margin-bottom: 24px;">
+          <div class="banner-card-header" style="flex-wrap: wrap; gap: 14px;">
+            <div class="banner-card-title-box">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#60A5FA" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                <h2 class="card-title" style="margin:0;">All Categories Top Hero Banner</h2>
+              </div>
+              <span class="card-subtitle">Default top hero banner displayed when shoppers browse the All Categories directory (<code>categories.html</code>)</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="badge" id="allCatHeroBadge" style="background:rgba(16,185,129,0.15); color:#6EE7B7; border:1px solid rgba(16,185,129,0.3);">Active</span>
+            </div>
+          </div>
+
+          <!-- Uploads Row -->
+          <div class="banner-uploads-row" style="margin-top:16px;">
+            <!-- Desktop Upload Box -->
+            <div class="banner-upload-box">
+              <div class="banner-upload-label">
+                <span>Desktop Banner Image</span>
+                <span class="banner-aspect-pill">1440 x 380 px (= 1024px)</span>
+              </div>
+              <div class="banner-dropzone banner-dropzone-desktop" id="allCatHeroDesktopDropzone" style="aspect-ratio: 1440 / 380; min-height: 140px; cursor: pointer;">
+                <img src="" alt="Desktop Banner Preview" class="banner-preview-img" id="allCatHeroDesktopPreview">
+                <div class="banner-placeholder" id="allCatHeroDesktopPlaceholder">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                  <span style="font-weight:600; color:#E2E8F0;">Upload Desktop Hero Banner</span>
+                  <span style="font-size:11px;">Click or drag & drop (= 1024px)</span>
+                </div>
+                <div class="banner-change-overlay">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                  <span>Change Desktop Image</span>
+                </div>
+              </div>
+              <input type="file" id="allCatHeroDesktopInput" accept="image/*" style="display:none;">
+            </div>
+
+            <!-- Mobile Upload Box -->
+            <div class="banner-upload-box">
+              <div class="banner-upload-label">
+                <span>Mobile Banner Image</span>
+                <span class="banner-aspect-pill">&lt; 1024px</span>
+              </div>
+              <div class="banner-dropzone banner-dropzone-mobile" id="allCatHeroMobileDropzone" style="min-height: 140px; cursor: pointer;">
+                <img src="" alt="Mobile Banner Preview" class="banner-preview-img" id="allCatHeroMobilePreview">
+                <div class="banner-placeholder" id="allCatHeroMobilePlaceholder">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                  <span style="font-weight:600; color:#E2E8F0;">Upload Mobile Hero Banner</span>
+                  <span style="font-size:11px;">Square / Portrait mobile banner</span>
+                </div>
+                <div class="banner-change-overlay">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                  <span>Change Mobile Image</span>
+                </div>
+              </div>
+              <input type="file" id="allCatHeroMobileInput" accept="image/*" style="display:none;">
+            </div>
+          </div>
+
+          <!-- Settings Row -->
+          <div class="banner-config-row" style="margin-top: 18px; margin-bottom: 0;">
+            <div class="banner-url-group">
+              <label class="banner-url-label" for="allCatHeroRedirectUrl">OPTIONAL REDIRECTION TARGET URL</label>
+              <input type="text" id="allCatHeroRedirectUrl" class="banner-url-input" placeholder="e.g. categories.html or categories.html?cat=all" value="categories.html">
+            </div>
+            <div class="banner-toggle-group">
+              <label class="banner-toggle-label">DISPLAY STATUS</label>
+              <label class="banner-toggle-switch">
+                <input type="checkbox" id="allCatHeroIsActive" checked>
+                <span class="banner-toggle-slider"></span>
+                <span class="banner-toggle-text" id="allCatHeroActiveText">Active</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Card Footer Save Button -->
+          <div class="banner-card-footer" style="margin-top: 18px;">
+            <span style="font-size: 11.5px; color: #94A3B8;">Auto-syncs across desktop and mobile on <code>categories.html</code></span>
+            <button type="button" class="btn-primary" id="btnSaveAllCatHero">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Save All Categories Hero</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. MIDDLE/INLINE CARD: ADD / EDIT CATEGORY FORM -->
+        <div class="admin-card" style="margin-bottom: 24px;">
+          <div class="admin-card-header">
+            <div class="card-title-box">
+              <h2 class="card-title" id="formCategoryHeading">Add New Category</h2>
+              <span class="card-subtitle">Create or modify a category in the HYPE catalog with optional banners and card artwork</span>
+            </div>
+          </div>
+          <form id="formCategory" style="margin-top: 16px;">
+            <input type="hidden" id="catEditId" value="">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+              <div class="form-group">
+                <label class="form-label" for="catNameInput">Category Name *</label>
+                <input type="text" id="catNameInput" class="form-input" placeholder="e.g. Streetwear, Outerwear, Caps" required>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="catSlugInput">URL Slug (Auto-generated or custom)</label>
+                <input type="text" id="catSlugInput" class="form-input" placeholder="e.g. streetwear">
+              </div>
+            </div>
+
+            <!-- 3 Category Banner Dropzones -->
+            <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.06);">
+              <div style="margin-bottom: 12px;">
+                <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #60A5FA;">Category Banners & Directory Card Artwork</span>
+                <p style="font-size: 11.5px; color: #94A3B8; margin-top: 2px;">Header navbar & hamburger menu remain text-only. These images are used on <code>categories.html</code> for top hero banner and directory mesh cards.</p>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+                <!-- 1. Category Hero Desktop -->
+                <div class="banner-upload-box">
+                  <div class="banner-upload-label">
+                    <span>Category Hero (Desktop)</span>
+                    <span class="banner-aspect-pill">= 1024px</span>
+                  </div>
+                  <div class="banner-dropzone" id="catHeroDesktopDropzone" style="aspect-ratio: 16 / 9; min-height: 120px; cursor: pointer;">
+                    <img src="" alt="Hero Desktop Preview" class="banner-preview-img" id="catHeroDesktopPreview">
+                    <div class="banner-placeholder" id="catHeroDesktopPlaceholder">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                      <span style="font-weight:600; color:#E2E8F0; font-size:11.5px;">Desktop Hero</span>
+                      <span style="font-size:10px;">When cat is active (= 1024px)</span>
+                    </div>
+                    <div class="banner-change-overlay">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                      <span>Change</span>
+                    </div>
+                  </div>
+                  <input type="file" id="catHeroDesktopInput" accept="image/*" style="display:none;">
+                </div>
+
+                <!-- 2. Category Hero Mobile -->
+                <div class="banner-upload-box">
+                  <div class="banner-upload-label">
+                    <span>Category Hero (Mobile)</span>
+                    <span class="banner-aspect-pill">&lt; 1024px</span>
+                  </div>
+                  <div class="banner-dropzone" id="catHeroMobileDropzone" style="aspect-ratio: 16 / 9; min-height: 120px; cursor: pointer;">
+                    <img src="" alt="Hero Mobile Preview" class="banner-preview-img" id="catHeroMobilePreview">
+                    <div class="banner-placeholder" id="catHeroMobilePlaceholder">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
+                      <span style="font-weight:600; color:#E2E8F0; font-size:11.5px;">Mobile Hero</span>
+                      <span style="font-size:10px;">When cat is active (&lt; 1024px)</span>
+                    </div>
+                    <div class="banner-change-overlay">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                      <span>Change</span>
+                    </div>
+                  </div>
+                  <input type="file" id="catHeroMobileInput" accept="image/*" style="display:none;">
+                </div>
+
+                <!-- 3. Category Directory Card Image -->
+                <div class="banner-upload-box">
+                  <div class="banner-upload-label">
+                    <span>Directory Card Artwork</span>
+                    <span class="banner-aspect-pill">Mesh Card</span>
+                  </div>
+                  <div class="banner-dropzone" id="catCardImageDropzone" style="aspect-ratio: 16 / 9; min-height: 120px; cursor: pointer;">
+                    <img src="" alt="Directory Card Preview" class="banner-preview-img" id="catCardImagePreview">
+                    <div class="banner-placeholder" id="catCardImagePlaceholder">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><polyline points="21 15 16 10 5 21"></polyline></svg>
+                      <span style="font-weight:600; color:#E2E8F0; font-size:11.5px;">Directory Card</span>
+                      <span style="font-size:10px;">Shown on All Categories mesh</span>
+                    </div>
+                    <div class="banner-change-overlay">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                      <span>Change</span>
+                    </div>
+                  </div>
+                  <input type="file" id="catCardImageInput" accept="image/*" style="display:none;">
+                </div>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.06);">
+              <button type="button" class="btn-glass" id="btnCancelEdit" style="display:none;">Cancel Edit</button>
+              <button type="submit" class="btn-primary" id="btnSubmitCategory">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                <span>Save Category</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 3. BOTTOM CARD: ALL CATEGORIES TABLE (TEXT-ONLY) -->
+        <div class="admin-card">
+          <div class="admin-card-header">
+            <div class="card-title-box">
+              <h2 class="card-title">All Categories</h2>
+              <span class="card-subtitle">All active categories with assigned product counts and storefront navigation placement</span>
+            </div>
+          </div>
+          <!-- Text-Only Categories Table -->
+          <div class="table-responsive" style="margin-top: 16px;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Category Name</th>
+                  <th>Slug</th>
+                  <th>Assigned Products</th>
+                  <th>Storefront Nav</th>
+                  <th>Status</th>
+                  <th style="text-align:right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="categoriesTableTbody">
+                <!-- Dynamically populated by js/categories-admin.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Dedicated Categories Controller Script -->
+  <script src="../js/custom-ui.js?v=66"></script>
+  <script src="../js/admin-sidebar.js?v=66"></script>
+  <script src="../js/categories-admin.js?v=66"></script>
+</body>
+</html>
+
+

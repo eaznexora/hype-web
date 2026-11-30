@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title id="documentTitle">HYPE Admin - Add New Product</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Admin Stylesheet -->
+  <link rel="stylesheet" href="../css/admin.css?v=66">
+  <style>
+    /* Scoped SEO Card & Google SERP Preview */
+    .serp-preview-box {
+      background: rgba(11, 18, 33, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 8px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+    .serp-header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .serp-site-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #0B1120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      flex-shrink: 0;
+    }
+    .serp-site-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #F8FAFC;
+      letter-spacing: 0.02em;
+    }
+    .serp-breadcrumb {
+      font-size: 11px;
+      color: #94A3B8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .serp-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #8AB4F8;
+      line-height: 1.35;
+      margin-bottom: 6px;
+      cursor: default;
+      word-break: break-word;
+    }
+    .serp-desc {
+      font-size: 12.5px;
+      color: #CBD5E1;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+    .char-counter {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94A3B8;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .char-counter.limit-warn {
+      color: #FBBF24;
+    }
+    .char-counter.limit-exceeded {
+      color: #F87171;
+    }
+    .slug-preview-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      font-size: 11.5px;
+      color: #94A3B8;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 8px;
+      word-break: break-all;
+    }
+    .slug-preview-pill span.live-slug {
+      color: #E8C58E;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- ====================================================================
+         LEFT SIDEBAR NAVIGATION (Mobile Collapsible Drawer)
+         ==================================================================== -->
+    <aside class="admin-sidebar" id="adminSidebar">
+      <div>
+        <!-- Brand Header -->
+        <div class="sidebar-header">
+          <div class="sidebar-brand">
+            <img src="../assets/images/logo.png" alt="HYPE" class="brand-logo-img">
+            <span class="brand-badge">ADMIN</span>
+          </div>
+          <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close Sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="sidebar-nav">
+          <div class="nav-section-title">MAIN</div>
+
+          <!-- 1. Dashboard -->
+          <a href="dashboard.html" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+              <span>Dashboard</span>
+            </div>
+          </a>
+
+          <!-- 2. Categories -->
+          <a href="categories.html" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+              <span>Categories</span>
+            </div>
+            <span class="nav-badge">10</span>
+          </a>
+
+          <!-- 3. Products (Expanded with Add Product Active) -->
+          <div class="nav-group expanded">
+            <a href="products.html" class="nav-item nav-item-expandable active">
+              <div class="nav-item-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                <span>Products</span>
+              </div>
+              <span class="submenu-arrow"><svg class="submenu-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+            </a>
+            <div class="nav-submenu" style="display: flex;">
+              <a href="products.html" class="nav-sub-item">All Products</a>
+              <a href="add-product.html" class="nav-sub-item active" id="submenuAddProduct">Add Product</a>
+              <a href="bulk-upload.html" class="nav-sub-item">Bulk Upload</a>
+              <a href="homepage-sections.html" class="nav-sub-item">Homepage Sections</a>
+            </div>
+          </div>
+
+          <!-- 4. Orders -->
+          <a href="dashboard.html#orders" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+              <span>Orders</span>
+            </div>
+            <span class="nav-badge active-badge">5</span>
+          </a>
+
+          <!-- 5. Cart Activity -->
+          <a href="cart-activity.html" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+              <span>Cart Activity</span>
+            </div>
+            <span class="nav-badge">2</span>
+          </a>
+
+          <!-- 6. Billing -->
+          <a href="dashboard.html#billing" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+              <span>Billing</span>
+            </div>
+          </a>
+
+          <div class="nav-section-title">MANAGEMENT</div>
+
+          <!-- 7. Users -->
+          <a href="dashboard.html#users" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+              <span>Users</span>
+            </div>
+          </a>
+
+          <!-- 8. Inquiries -->
+          <a href="dashboard.html#inquiries" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+              <span>Inquiries</span>
+            </div>
+          </a>
+
+          <!-- 9. Inventory -->
+          <a href="dashboard.html#inventory" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+              <span>Inventory</span>
+            </div>
+          </a>
+
+          <!-- 10. Analytics -->
+          <a href="dashboard.html#analytics" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+              <span>Analytics</span>
+            </div>
+          </a>
+
+          <!-- 11. Banners (Expandable Submenu) -->
+          <div class="nav-group">
+            <a href="#" class="nav-item nav-item-expandable">
+              <div class="nav-item-left">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                <span>Banners</span>
+              </div>
+              <span class="submenu-arrow"><svg class="submenu-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+            </a>
+            <div class="nav-submenu">
+              <a href="homepage-banners.html" class="nav-sub-item">Homepage Banner</a>
+              <a href="attention-banners.html" class="nav-sub-item">Attention Banners</a>
+            </div>
+          </div>
+
+          <!-- 12. Settings -->
+          <a href="dashboard.html#settings" class="nav-item">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+              <span>Settings</span>
+            </div>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Pinned Bottom Sidebar Footer -->
+      <div class="sidebar-footer">
+        <a href="../index.html" target="_blank" class="sidebar-action-btn">
+          <span>Live Store</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        </a>
+        <button class="sidebar-action-btn logout-btn" id="adminLogoutBtn">
+          <span>Sign Out</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Drawer Backdrop -->
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+
+    <!-- ====================================================================
+         MAIN CONTENT AREA
+         ==================================================================== -->
+    <main class="admin-main">
+      <!-- Top Header Bar -->
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+          </button>
+          <div class="topbar-title-box">
+            <h1 class="topbar-title" id="pageHeadingTitle">Add New Product</h1>
+            <span class="topbar-breadcrumb" id="pageBreadcrumb">Admin / Products / Add Product</span>
+          </div>
+        </div>
+
+        <!-- Right Quick Actions -->
+        <div class="topbar-actions">
+          <a href="products.html" class="btn-glass" style="display:inline-flex; align-items:center; gap:8px; text-decoration:none;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+            <span>Back to Products</span>
+          </a>
+
+          <!-- Admin Avatar Pill -->
+          <div class="admin-avatar-pill">
+            <div class="admin-avatar-img">HA</div>
+            <div class="admin-avatar-info">
+              <span class="admin-avatar-name">HYPE Master</span>
+              <span class="admin-avatar-role">Super Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Workspace Area: Dedicated Two-Column Form -->
+      <div class="admin-workspace">
+        <form id="formProduct" class="product-form-layout" novalidate>
+          <input type="hidden" id="prodEditId" value="">
+
+          <!-- ==============================================================
+               LEFT / MAIN COLUMN (65% on desktop, 100% on mobile)
+               ============================================================== -->
+          <div class="product-form-main">
+
+            <!-- Card 1: 4 Product Images Gallery -->
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div class="card-title-box">
+                  <h2 class="card-title">1. Product Gallery Images</h2>
+                  <span class="card-subtitle">Slot 1 is the Hero Main display image. Slots 2-4 are gallery thumbnails. Click or drag-and-drop images.</span>
+                </div>
+              </div>
+
+              <div class="image-slots-grid">
+                <!-- Slot 0 (Hero Image) -->
+                <div class="image-slot-item" id="slotCard0" onclick="window.AddProductCtrl.triggerSlotUpload(0)">
+                  <span class="slot-tag">Hero Main</span>
+                  <img class="slot-preview-img" id="slotPreview0" alt="Hero Preview">
+                  <div class="slot-placeholder">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span style="font-weight:700; color:#93C5FD; margin-top:4px;">+ Hero Image</span>
+                    <span style="font-size:10px; color:#64748B;">Drop image or browse</span>
+                  </div>
+                  <button type="button" class="slot-remove-btn" onclick="event.stopPropagation(); window.AddProductCtrl.clearSlot(0)" title="Remove image">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
+                  <input type="file" class="slot-file-input" id="slotInput0" accept="image/*" onchange="window.AddProductCtrl.handleSlotFile(0, this.files[0])">
+                </div>
+
+                <!-- Slot 1 (Thumb 2) -->
+                <div class="image-slot-item" id="slotCard1" onclick="window.AddProductCtrl.triggerSlotUpload(1)">
+                  <span class="slot-tag">Thumb 2</span>
+                  <img class="slot-preview-img" id="slotPreview1" alt="Thumb 2 Preview">
+                  <div class="slot-placeholder">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span style="font-weight:600; margin-top:3px;">+ Thumb 2</span>
+                    <span style="font-size:10px; color:#64748B;">Drop image</span>
+                  </div>
+                  <button type="button" class="slot-remove-btn" onclick="event.stopPropagation(); window.AddProductCtrl.clearSlot(1)" title="Remove image">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
+                  <input type="file" class="slot-file-input" id="slotInput1" accept="image/*" onchange="window.AddProductCtrl.handleSlotFile(1, this.files[0])">
+                </div>
+
+                <!-- Slot 2 (Thumb 3) -->
+                <div class="image-slot-item" id="slotCard2" onclick="window.AddProductCtrl.triggerSlotUpload(2)">
+                  <span class="slot-tag">Thumb 3</span>
+                  <img class="slot-preview-img" id="slotPreview2" alt="Thumb 3 Preview">
+                  <div class="slot-placeholder">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span style="font-weight:600; margin-top:3px;">+ Thumb 3</span>
+                    <span style="font-size:10px; color:#64748B;">Drop image</span>
+                  </div>
+                  <button type="button" class="slot-remove-btn" onclick="event.stopPropagation(); window.AddProductCtrl.clearSlot(2)" title="Remove image">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
+                  <input type="file" class="slot-file-input" id="slotInput2" accept="image/*" onchange="window.AddProductCtrl.handleSlotFile(2, this.files[0])">
+                </div>
+
+                <!-- Slot 3 (Thumb 4) -->
+                <div class="image-slot-item" id="slotCard3" onclick="window.AddProductCtrl.triggerSlotUpload(3)">
+                  <span class="slot-tag">Thumb 4</span>
+                  <img class="slot-preview-img" id="slotPreview3" alt="Thumb 4 Preview">
+                  <div class="slot-placeholder">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span style="font-weight:600; margin-top:3px;">+ Thumb 4</span>
+                    <span style="font-size:10px; color:#64748B;">Drop image</span>
+                  </div>
+                  <button type="button" class="slot-remove-btn" onclick="event.stopPropagation(); window.AddProductCtrl.clearSlot(3)" title="Remove image">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                  </button>
+                  <input type="file" class="slot-file-input" id="slotInput3" accept="image/*" onchange="window.AddProductCtrl.handleSlotFile(3, this.files[0])">
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: Product Identity & Description -->
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div class="card-title-box">
+                  <h2 class="card-title">2. Product Identity & Overview</h2>
+                  <span class="card-subtitle">General catalog naming, categorization, and streetwear description</span>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 6px;">
+                <div class="form-group">
+                  <label class="form-label" for="prodNameInput">Product Title *</label>
+                  <input type="text" id="prodNameInput" class="form-input" placeholder="e.g. Shadow Graphic Heavyweight Tee" required>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label class="form-label" for="productCategorySelect">Category *</label>
+                    <select id="productCategorySelect" class="form-select" required>
+                      <option value="">Loading categories...</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="prodStockInput">Stock Inventory Count *</label>
+                    <input type="number" id="prodStockInput" class="form-input" value="50" min="0" required>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="prodBadgeInput">Custom Promotional Tag (Optional)</label>
+                  <input type="text" id="prodBadgeInput" class="form-input" placeholder="e.g. Limited Edition, New Drop">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="prodDescInput">Product Description</label>
+                  <textarea id="prodDescInput" class="form-textarea" rows="5" placeholder="Detail the silhouette, materials (e.g. 280 GSM heavyweight cotton), aesthetic fit, and wash care instructions..."></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3: Variants (Colours & Sizes) -->
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div class="card-title-box">
+                  <h2 class="card-title">3. Variants (Colours & Sizes)</h2>
+                  <span class="card-subtitle">Configurable storefront swatches and selectable sizing pills</span>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 20px; margin-top: 6px;">
+                <!-- Colour Variants -->
+                <div class="form-group">
+                  <label class="form-label">Colour Swatches</label>
+                  <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <input type="color" id="prodColorPicker" value="#423433" style="width: 48px; height: 42px; padding: 2px; border-radius: 8px; cursor: pointer; background: transparent; border: 1px solid var(--admin-border);">
+                    <input type="text" id="prodColorNameInput" class="form-input" placeholder="Colour name (e.g. Pitch Black, Mocha Brown)" style="flex: 1; min-width: 180px;">
+                    <button type="button" class="btn-glass" id="btnAddColor" style="white-space: nowrap; height: 42px;">+ Add Colour</button>
+                  </div>
+                  <div class="chips-container" id="prodColorsContainer" style="margin-top: 10px;"></div>
+                </div>
+
+                <!-- Size Variants -->
+                <div class="form-group">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                    <label class="form-label">Size Variants</label>
+                    <span style="font-size: 11px; color: var(--text-muted);">Click presets to toggle or add custom below</span>
+                  </div>
+                  <div class="preset-pills-row" style="margin-top: 4px;">
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('XS')">XS</button>
+                    <button type="button" class="preset-pill-btn active" onclick="window.AddProductCtrl.toggleSizePreset('S')">S</button>
+                    <button type="button" class="preset-pill-btn active" onclick="window.AddProductCtrl.toggleSizePreset('M')">M</button>
+                    <button type="button" class="preset-pill-btn active" onclick="window.AddProductCtrl.toggleSizePreset('L')">L</button>
+                    <button type="button" class="preset-pill-btn active" onclick="window.AddProductCtrl.toggleSizePreset('XL')">XL</button>
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('XXL')">XXL</button>
+                    <span style="border-left: 1px solid rgba(255,255,255,0.12); margin: 0 4px;"></span>
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('40')">40</button>
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('41')">41</button>
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('42')">42</button>
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('43')">43</button>
+                    <button type="button" class="preset-pill-btn" onclick="window.AddProductCtrl.toggleSizePreset('44')">44</button>
+                  </div>
+
+                  <div style="display: flex; gap: 10px; margin-top: 10px;">
+                    <input type="text" id="prodCustomSizeInput" class="form-input" placeholder="Custom size (e.g. Free Size, 100ml, One Size)">
+                    <button type="button" class="btn-glass" id="btnAddCustomSize" style="white-space: nowrap;">+ Add Size</button>
+                  </div>
+                  <div class="chips-container" id="prodSizesContainer" style="margin-top: 10px;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 4: Search Engine Optimization (SEO) -->
+            <div class="admin-card" id="cardProductSeo">
+              <div class="admin-card-header">
+                <div class="card-title-box">
+                  <h2 class="card-title">4. Search Engine Optimization (SEO)</h2>
+                  <span class="card-subtitle">Configure search engine visibility, URL slug, and live Google SERP snippet</span>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 6px;">
+                <!-- Live Google SERP Snippet Preview -->
+                <div class="serp-preview-box">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #94A3B8;">Google Search Preview</span>
+                    <span class="badge-pill" id="serpIndexBadge" style="background: rgba(74, 222, 128, 0.12); color: #4ADE80; border: 1px solid rgba(74, 222, 128, 0.25); font-size: 10px; padding: 2px 8px;">Index &amp; Follow</span>
+                  </div>
+                  <div class="serp-header-row">
+                    <div class="serp-site-icon">
+                      <img src="../assets/images/logo.png" alt="HYPE" style="width: 12px; height: 12px; object-fit: contain;">
+                    </div>
+                    <div style="display: flex; flex-direction: column; min-width: 0;">
+                      <span class="serp-site-name">HYPE</span>
+                      <span class="serp-breadcrumb" id="serpBreadcrumb">https://hype.store &rsaquo; products &rsaquo; <span id="serpSlugText">your-product-slug</span></span>
+                    </div>
+                  </div>
+                  <div class="serp-title" id="serpTitlePreview">Product Title | HYPE</div>
+                  <div class="serp-desc" id="serpDescPreview">Detail the silhouette, materials (e.g. 280 GSM heavyweight cotton), aesthetic fit, and wash care instructions...</div>
+                </div>
+
+                <!-- Custom URL Slug -->
+                <div class="form-group">
+                  <label class="form-label" for="prodSlugInput">Custom URL Slug *</label>
+                  <div class="slug-preview-pill">
+                    <span>hype.store/products/</span><span class="live-slug" id="slugPillPreview">your-product-slug</span>
+                  </div>
+                  <input type="text" id="prodSlugInput" class="form-input" placeholder="e.g. shadow-graphic-heavyweight-tee" style="font-family: 'JetBrains Mono', monospace; font-size: 13px;">
+                  <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">Auto-generated from title. Edit to set a permanent custom URL slug.</span>
+                </div>
+
+                <!-- SEO Meta Title -->
+                <div class="form-group">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                    <label class="form-label" for="prodMetaTitleInput">SEO Meta Title</label>
+                    <span class="char-counter" id="metaTitleCounter">0 / 60</span>
+                  </div>
+                  <input type="text" id="prodMetaTitleInput" class="form-input" placeholder="e.g. Shadow Graphic Heavyweight Tee | HYPE" maxlength="100">
+                  <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">Recommended length: up to 60 characters. Falls back to product title.</span>
+                </div>
+
+                <!-- SEO Meta Description -->
+                <div class="form-group">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                    <label class="form-label" for="prodMetaDescInput">SEO Meta Description</label>
+                    <span class="char-counter" id="metaDescCounter">0 / 160</span>
+                  </div>
+                  <textarea id="prodMetaDescInput" class="form-textarea" rows="3" placeholder="Concise search summary highlighting fit, premium fabric, and streetwear silhouette..." maxlength="300"></textarea>
+                  <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">Recommended length: up to 160 characters. Falls back to product description.</span>
+                </div>
+
+                <!-- Focus Keywords -->
+                <div class="form-group">
+                  <label class="form-label" for="prodKeywordsInput">Focus Keywords</label>
+                  <input type="text" id="prodKeywordsInput" class="form-input" placeholder="e.g. oversized streetwear tee, acid wash cotton, heavyweight tshirt">
+                  <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">Comma-separated focus keywords for search engine indexing and on-site discovery.</span>
+                </div>
+
+                <!-- Canonical URL Override -->
+                <div class="form-group">
+                  <label class="form-label" for="prodCanonicalUrlInput">Canonical URL (Optional Override)</label>
+                  <input type="url" id="prodCanonicalUrlInput" class="form-input" placeholder="https://hype.store/products/shadow-graphic-heavyweight-tee">
+                  <span style="font-size: 11px; color: var(--text-muted); margin-top: 4px; display: block;">Specify if this product is syndicated or duplicated across collections.</span>
+                </div>
+
+                <!-- Search Engine Indexing Toggle -->
+                <div class="toggle-switch-row" style="padding: 12px 14px; background: rgba(18, 27, 48, 0.45); border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.05);">
+                  <div class="switch-label-wrap">
+                    <span style="font-weight: 600;">Search Engine Indexing</span>
+                    <span class="badge-pill badge-in-stock" id="seoIndexToggleLabel" style="font-size: 10.5px;">Index &amp; Follow</span>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="prodIndexToggle" checked>
+                    <span class="slider"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ==============================================================
+               RIGHT / STICKY SUMMARY COLUMN (35% on desktop, 100% on mobile)
+               ============================================================== -->
+          <div class="product-form-sidebar">
+
+            <!-- Card 5: Pricing & Auto-Calculated Savings -->
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div class="card-title-box">
+                  <h2 class="card-title">5. Pricing & Margins</h2>
+                  <span class="card-subtitle">Live auto-calculated savings preview</span>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 14px; margin-top: 6px;">
+                <div class="form-group">
+                  <label class="form-label" for="prodPriceInput">Selling Price (₹) *</label>
+                  <input type="number" id="prodPriceInput" class="form-input" placeholder="1299" required min="1">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="prodOriginalPriceInput">Slashed MRP (₹)</label>
+                  <input type="number" id="prodOriginalPriceInput" class="form-input" placeholder="1699" min="1">
+                </div>
+
+                <div id="prodSavingsBadge" class="savings-preview-badge" style="display: none;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 4px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg><span>Save ₹0 (0% OFF)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 6: Visibility & Feature Badges -->
+            <div class="admin-card">
+              <div class="admin-card-header">
+                <div class="card-title-box">
+                  <h2 class="card-title">6. Visibility & Badges</h2>
+                  <span class="card-subtitle">Storefront discoverability & PDP highlights</span>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 6px;">
+                <!-- Trending Toggle -->
+                <div class="toggle-switch-row">
+                  <div class="switch-label-wrap">
+                    <span>Trending Drop</span>
+                    <span class="badge-pill badge-in-stock" id="trendingPillIndicator">TRENDING</span>
+                  </div>
+                  <label class="switch">
+                    <input type="checkbox" id="prodTrendingToggle" checked>
+                    <span class="slider"></span>
+                  </label>
+                </div>
+
+                <!-- Homepage Product Sections Toggles -->
+                <div style="padding-top: 14px; border-top: 1px solid var(--admin-border);">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
+                    <label class="form-label" style="margin: 0;">Homepage Product Sections</label>
+                    <span style="font-size: 11px; color: var(--text-muted);">Feature in homepage grids</span>
+                  </div>
+                  <p style="font-size: 11.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4;">
+                    Toggle which homepage sections should showcase this product.
+                  </p>
+                  <div id="homepageSectionsToggles" style="display: flex; flex-direction: column; gap: 8px;">
+                    <!-- Populated dynamically by js/add-product.js -->
+                    <div style="font-size: 12px; color: var(--text-muted); padding: 8px 0;">Loading sections...</div>
+                  </div>
+                </div>
+
+                <!-- 4 PDP Feature Badges -->
+                <div class="form-group">
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px;">
+                    <label class="form-label" style="margin: 0;">PDP Feature Badges</label>
+                    <span style="font-size: 11px; color: var(--text-muted);">Toggle to include on PDP</span>
+                  </div>
+
+                  <div class="feature-badges-config">
+                    <!-- Feature 0: Cotton -->
+                    <div class="feature-badge-row">
+                      <label class="switch">
+                        <input type="checkbox" id="featBadge0Toggle" checked>
+                        <span class="slider"></span>
+                      </label>
+                      <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                        <span style="font-size: 11px; font-weight: 700; color: #FFEABD; min-width: 50px;">Badge 1:</span>
+                        <input type="text" id="featBadge0Label" class="form-input" value="Premium Cotton" style="padding: 6px 10px; font-size: 12px;">
+                      </div>
+                    </div>
+
+                    <!-- Feature 1: Fit -->
+                    <div class="feature-badge-row">
+                      <label class="switch">
+                        <input type="checkbox" id="featBadge1Toggle" checked>
+                        <span class="slider"></span>
+                      </label>
+                      <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                        <span style="font-size: 11px; font-weight: 700; color: #FFEABD; min-width: 50px;">Badge 2:</span>
+                        <input type="text" id="featBadge1Label" class="form-input" value="Oversized Fit" style="padding: 6px 10px; font-size: 12px;">
+                      </div>
+                    </div>
+
+                    <!-- Feature 2: Wash -->
+                    <div class="feature-badge-row">
+                      <label class="switch">
+                        <input type="checkbox" id="featBadge2Toggle" checked>
+                        <span class="slider"></span>
+                      </label>
+                      <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                        <span style="font-size: 11px; font-weight: 700; color: #FFEABD; min-width: 50px;">Badge 3:</span>
+                        <input type="text" id="featBadge2Label" class="form-input" value="Easy Wash" style="padding: 6px 10px; font-size: 12px;">
+                      </div>
+                    </div>
+
+                    <!-- Feature 3: Comfort -->
+                    <div class="feature-badge-row">
+                      <label class="switch">
+                        <input type="checkbox" id="featBadge3Toggle" checked>
+                        <span class="slider"></span>
+                      </label>
+                      <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                        <span style="font-size: 11px; font-weight: 700; color: #FFEABD; min-width: 50px;">Badge 4:</span>
+                        <input type="text" id="featBadge3Label" class="form-input" value="Pure Comfort" style="padding: 6px 10px; font-size: 12px;">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 6: Action Buttons Card (Sticky) -->
+            <div class="admin-card sticky-action-card">
+              <div style="display: flex; flex-direction: column; gap: 12px;">
+                <button type="submit" class="btn-primary" id="btnSubmitProduct" style="width: 100%; justify-content: center; padding: 13px; font-size: 15px; font-weight: 700;">
+                  Publish Product
+                </button>
+                <a href="products.html" class="btn-glass" style="width: 100%; justify-content: center; padding: 11px; font-size: 13px; text-align: center; text-decoration: none; display: flex; align-items: center;">
+                  Cancel
+                </a>
+                <button type="button" class="btn-glass" id="btnDeleteProduct" style="width: 100%; justify-content: center; padding: 10px; font-size: 13px; color: #F87171; border-color: rgba(239, 68, 68, 0.3); display: none;">
+                  Delete Product Permanently
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dedicated Controller Script -->
+  <script src="../js/custom-ui.js?v=66"></script>
+  <script src="../js/admin-sidebar.js?v=66"></script>
+  <script src="../js/add-product.js?v=66"></script>
+</body>
+</html>
+
+

@@ -1,0 +1,1003 @@
+/**
+ * HYPE E-COMMERCE - DEDICATED CATEGORIES ADMIN CONTROLLER
+ * File: js/categories-admin.js
+ * Description: Category management, 6-slot desktop navbar selector,
+ * All-Categories top hero banner, and per-category banner & directory card artwork.
+ */
+
+(() => {
+  'use strict';
+
+  const API_BASE =
+    typeof window !== 'undefined' &&
+    window.location &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? 'http://localhost:5000/api'
+      : '/api';
+
+  // State Management
+  const state = {
+    categories: [],
+    editId: null,
+    adminUser: null,
+    allCatHeroData: null,
+    selectedAllCatHeroFiles: {
+      desktop: null,
+      mobile: null,
+    },
+    selectedCategoryFiles: {
+      heroDesktop: null,
+      heroMobile: null,
+      card: null,
+    },
+  };
+
+  // Helper: Token retrieval
+  function getAdminToken() {
+    return localStorage.getItem('hype_admin_token') || '';
+  }
+
+  function getAuthHeaders() {
+    const token = getAdminToken();
+    return {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
+  function getAuthHeaderOnly() {
+    const token = getAdminToken();
+    return {
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
+  // Normalize image path for admin (since admin pages are in /admin/)
+  function normalizeImgPath(path) {
+    if (!path) return '';
+    if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+      return path;
+    }
+    const clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
+    return `../${clean}`;
+  }
+
+  // ==========================================================================
+  // 1. AUTH GUARD
+  // ==========================================================================
+  async function checkAuth() {
+    const token = getAdminToken();
+    if (!token) {
+      window.location.replace('login.html');
+      return false;
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem('hype_admin_token');
+        localStorage.removeItem('hype_admin_user');
+        window.location.replace('login.html');
+        return false;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          if (data.user.role !== 'admin') {
+            localStorage.removeItem('hype_admin_token');
+            localStorage.removeItem('hype_admin_user');
+            window.location.replace('login.html');
+            return false;
+          }
+          state.adminUser = data.user;
+          const nameEl = document.getElementById('topbarAdminName');
+          if (nameEl && data.user.name) {
+            nameEl.textContent = data.user.name;
+          }
+          return true;
+        }
+      }
+
+      const cached = localStorage.getItem('hype_admin_user');
+      if (cached) {
+        try {
+          const user = JSON.parse(cached);
+          if (user && user.role === 'admin') {
+            state.adminUser = user;
+            return true;
+          }
+        } catch (_) {}
+      }
+      return true;
+    } catch (_) {
+      const cached = localStorage.getItem('hype_admin_user');
+      if (cached) {
+        try {
+          const user = JSON.parse(cached);
+          if (user && user.role === 'admin') {
+            state.adminUser = user;
+            return true;
+          }
+        } catch (_) {}
+      }
+      return true;
+    }
+  }
+
+  // ==========================================================================
+  // 2. DOM INITIALIZATION
+  // ==========================================================================
+  document.addEventListener('DOMContentLoaded', async () => {
+    const isAuthed = await checkAuth();
+    if (!isAuthed) return;
+
+    initMobileDrawer();
+    initFormHandlers();
+    initSidebar();
+    initAllCatHeroDropzones();
+    initAllCatHeroToggle();
+    initCategoryDropzones();
+
+    await Promise.all([loadCategories(), loadAllCatHero()]);
+  });
+
+  // Mobile sidebar drawer
+  function initMobileDrawer() {
+    const mobileBtn = document.getElementById('mobileMenuBtn');
+    const closeBtn = document.getElementById('sidebarCloseBtn');
+    const sidebar = document.getElementById('adminSidebar');
+    const backdrop = document.getElementById('adminBackdrop');
+
+    if (mobileBtn && sidebar) {
+      mobileBtn.addEventListener('click', () => {
+        sidebar.classList.add('open');
+        if (backdrop) backdrop.classList.add('active');
+        document.body.style.overflow = 'hidden';
+      });
+    }
+
+    function closeSidebar() {
+      if (sidebar) sidebar.classList.remove('open');
+      if (backdrop) backdrop.classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+    if (backdrop) backdrop.addEventListener('click', closeSidebar);
+  }
+
+  // Sidebar navigation & logout
+  function initSidebar() {
+    // Expandable sidebar submenus handled solely by js/admin-sidebar.js
+
+    const logoutBtn = document.getElementById('adminLogoutBtn');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', async () => {
+        const ok = await window.hypeConfirm({
+          title: 'Sign Out',
+          message: 'Are you sure you want to sign out of HYPE Admin?',
+          confirmText: 'Sign Out',
+          isDanger: true,
+        });
+        if (ok) {
+          localStorage.removeItem('hype_admin_token');
+          localStorage.removeItem('hype_admin_user');
+          window.location.replace('login.html');
+        }
+      });
+    }
+  }
+
+  // ==========================================================================
+  // 3. CATEGORIES DATA LOADING
+  // ==========================================================================
+  async function loadCategories() {
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories`, {
+        headers: getAuthHeaders(),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.categories)) {
+          state.categories = data.categories.map((c) => ({
+            _id: c._id,
+            name: c.name,
+            slug: c.slug,
+            showInDesktopNav: Boolean(c.showInDesktopNav),
+            desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
+            isActive: c.isActive !== false,
+            heroDesktopImage: c.heroDesktopImage || '',
+            heroMobileImage: c.heroMobileImage || '',
+            cardImage: c.cardImage || c.image || '',
+            productCount: c.productCount || 0,
+          }));
+        }
+      }
+    } catch (err) {
+      console.warn('[LOAD CATEGORIES ERROR]:', err);
+    }
+
+    // Update sidebar counter
+    const sidebarCount = document.getElementById('sidebarCatCount');
+    if (sidebarCount) {
+      sidebarCount.textContent = state.categories.length;
+    }
+
+    renderDesktopNavbarManager();
+    renderCategoriesTable();
+  }
+
+  // ==========================================================================
+  // 4. TOP SECTION: 6-SLOT DESKTOP HEADER NAVBAR SELECTOR
+  // ==========================================================================
+  function renderDesktopNavbarManager() {
+    const slotsGrid = document.getElementById('navbarSlotsGrid');
+    const pillsContainer = document.getElementById('desktopNavPreviewPills');
+    if (!slotsGrid || !pillsContainer) return;
+
+    const activeCats = state.categories.filter((c) => c.isActive !== false);
+    const navCats = state.categories
+      .filter((c) => c.showInDesktopNav)
+      .sort((a, b) => (a.desktopNavOrder || 99) - (b.desktopNavOrder || 99));
+
+    let slotsHtml = '';
+    for (let i = 0; i < 6; i++) {
+      const selectedId = navCats[i] ? navCats[i]._id : '';
+      slotsHtml += `
+        <div class="navbar-slot-card">
+          <div class="navbar-slot-header">
+            <span class="navbar-slot-number">Slot #${i + 1}</span>
+            <span style="font-size: 11px; color: ${selectedId ? '#60A5FA' : '#64748B'}; font-weight: 600;">
+              ${selectedId ? 'Assigned' : 'Empty'}
+            </span>
+          </div>
+          <select class="form-select navbar-slot-select" data-slot-index="${i}" style="padding: 8px 10px; font-size: 12px;">
+            <option value="">-- Empty Slot --</option>
+            ${activeCats
+              .map(
+                (c) => `<option value="${c._id}" ${c._id === selectedId ? 'selected' : ''}>${c.name}</option>`
+              )
+              .join('')}
+          </select>
+        </div>
+      `;
+    }
+    slotsGrid.innerHTML = slotsHtml;
+    if (window.initCustomSelects) {
+      window.initCustomSelects(slotsGrid);
+    }
+
+    // Attach slot change listeners with duplicate prevention
+    slotsGrid.querySelectorAll('.navbar-slot-select').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const changedSlotIdx = parseInt(sel.getAttribute('data-slot-index'), 10);
+        const chosenVal = sel.value;
+
+        if (chosenVal) {
+          slotsGrid.querySelectorAll('.navbar-slot-select').forEach((otherSel) => {
+            const otherIdx = parseInt(otherSel.getAttribute('data-slot-index'), 10);
+            if (otherIdx !== changedSlotIdx && otherSel.value === chosenVal) {
+              otherSel.value = '';
+              if (window.refreshCustomSelect) window.refreshCustomSelect(otherSel);
+              showToast(`Category moved to Slot #${changedSlotIdx + 1}`);
+            }
+          });
+        }
+        updateNavbarPreviewPills();
+      });
+    });
+
+    updateNavbarPreviewPills();
+  }
+
+  function updateNavbarPreviewPills() {
+    const pillsContainer = document.getElementById('desktopNavPreviewPills');
+    if (!pillsContainer) return;
+
+    const selects = document.querySelectorAll('.navbar-slot-select');
+    const selectedNames = [];
+
+    selects.forEach((sel) => {
+      if (sel.value) {
+        const cat = state.categories.find((c) => c._id === sel.value);
+        if (cat) selectedNames.push(cat.name);
+      }
+    });
+
+    pillsContainer.innerHTML = `
+      <span class="nav-preview-pill active">Home</span>
+      <span class="nav-preview-pill" style="opacity: 0.85; border-color: rgba(59, 130, 246, 0.4);">All Categories</span>
+      ${
+        selectedNames.length > 0
+          ? selectedNames.map((name) => `<span class="nav-preview-pill">${name}</span>`).join('')
+          : '<span style="font-size:12px; color:#64748B; font-style:italic;">No categories assigned to navbar</span>'
+      }
+    `;
+  }
+
+  async function handleSaveDesktopNav() {
+    const btn = document.getElementById('btnSaveDesktopNav');
+    const selects = document.querySelectorAll('.navbar-slot-select');
+    const categoryIds = [];
+
+    selects.forEach((sel) => {
+      if (sel.value && !categoryIds.includes(sel.value)) {
+        categoryIds.push(sel.value);
+      }
+    });
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories/desktop-nav`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ categoryIds }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save navbar layout.');
+      }
+
+      // Update local state categories
+      state.categories.forEach((cat) => {
+        const idx = categoryIds.indexOf(cat._id);
+        if (idx !== -1) {
+          cat.showInDesktopNav = true;
+          cat.desktopNavOrder = idx + 1;
+        } else {
+          cat.showInDesktopNav = false;
+          cat.desktopNavOrder = 99;
+        }
+      });
+
+      renderDesktopNavbarManager();
+      renderCategoriesTable();
+      showToast(data.message || 'Desktop navbar layout saved successfully!');
+    } catch (err) {
+      console.warn('[SAVE DESKTOP NAV ERROR]:', err);
+      showToast(err.message || 'Error saving navbar layout.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Save Navbar Layout</span>
+        `;
+      }
+    }
+  }
+
+  // ==========================================================================
+  // 5. ALL CATEGORIES TOP HERO BANNER (SLOT 1 / 'all-categories-hero')
+  // ==========================================================================
+  async function loadAllCatHero() {
+    try {
+      const res = await fetch(`${API_BASE}/admin/banners?type=all-categories-hero`, {
+        headers: getAuthHeaders(),
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json.success || !json.data) return;
+
+      const hero = json.data;
+      state.allCatHeroData = hero;
+
+      // Populate preview images
+      const deskPrev = document.getElementById('allCatHeroDesktopPreview');
+      const deskDrop = document.getElementById('allCatHeroDesktopDropzone');
+      if (deskPrev && deskDrop && hero.desktopImage) {
+        deskPrev.src = normalizeImgPath(hero.desktopImage);
+        deskDrop.classList.add('has-image');
+      }
+
+      const mobPrev = document.getElementById('allCatHeroMobilePreview');
+      const mobDrop = document.getElementById('allCatHeroMobileDropzone');
+      if (mobPrev && mobDrop && hero.mobileImage) {
+        mobPrev.src = normalizeImgPath(hero.mobileImage);
+        mobDrop.classList.add('has-image');
+      }
+
+      // Target URL
+      const redirectInput = document.getElementById('allCatHeroRedirectUrl');
+      if (redirectInput) {
+        redirectInput.value = hero.redirectUrl || 'categories.html';
+      }
+
+      // Active toggle
+      const activeCb = document.getElementById('allCatHeroIsActive');
+      if (activeCb) {
+        activeCb.checked = hero.isActive !== false;
+        updateAllCatHeroActiveText(activeCb.checked);
+      }
+    } catch (err) {
+      console.warn('[LOAD ALL CAT HERO ERROR]:', err);
+    }
+  }
+
+  function initAllCatHeroDropzones() {
+    setupDropzone(
+      'allCatHeroDesktopDropzone',
+      'allCatHeroDesktopInput',
+      'allCatHeroDesktopPreview',
+      (file) => {
+        state.selectedAllCatHeroFiles.desktop = file;
+      }
+    );
+
+    setupDropzone(
+      'allCatHeroMobileDropzone',
+      'allCatHeroMobileInput',
+      'allCatHeroMobilePreview',
+      (file) => {
+        state.selectedAllCatHeroFiles.mobile = file;
+      }
+    );
+
+    const saveBtn = document.getElementById('btnSaveAllCatHero');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', saveAllCatHero);
+    }
+  }
+
+  function initAllCatHeroToggle() {
+    const cb = document.getElementById('allCatHeroIsActive');
+    if (cb) {
+      cb.addEventListener('change', () => {
+        updateAllCatHeroActiveText(cb.checked);
+      });
+    }
+  }
+
+  function updateAllCatHeroActiveText(isActive) {
+    const textEl = document.getElementById('allCatHeroActiveText');
+    const badgeEl = document.getElementById('allCatHeroBadge');
+    if (textEl) textEl.textContent = isActive ? 'Active' : 'Hidden';
+    if (badgeEl) {
+      badgeEl.textContent = isActive ? 'Active' : 'Inactive';
+      badgeEl.style.background = isActive ? 'rgba(16,185,129,0.15)' : 'rgba(100,116,139,0.2)';
+      badgeEl.style.color = isActive ? '#6EE7B7' : '#94A3B8';
+      badgeEl.style.borderColor = isActive ? 'rgba(16,185,129,0.3)' : 'rgba(100,116,139,0.3)';
+    }
+  }
+
+  async function saveAllCatHero() {
+    const btn = document.getElementById('btnSaveAllCatHero');
+    const redirectInput = document.getElementById('allCatHeroRedirectUrl');
+    const activeCb = document.getElementById('allCatHeroIsActive');
+
+    const formData = new FormData();
+    if (state.selectedAllCatHeroFiles.desktop) {
+      formData.append('desktopImage', state.selectedAllCatHeroFiles.desktop);
+    }
+    if (state.selectedAllCatHeroFiles.mobile) {
+      formData.append('mobileImage', state.selectedAllCatHeroFiles.mobile);
+    }
+    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories.html';
+    formData.append('redirectUrl', redirectUrl || 'categories.html');
+    formData.append('isActive', activeCb ? activeCb.checked : true);
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/admin/banners/all-categories-hero`, {
+        method: 'PUT',
+        headers: getAuthHeaderOnly(),
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save All Categories Hero Banner.');
+      }
+
+      state.allCatHeroData = data.data;
+      state.selectedAllCatHeroFiles.desktop = null;
+      state.selectedAllCatHeroFiles.mobile = null;
+
+      showToast('All Categories Hero Banner saved successfully!');
+    } catch (err) {
+      console.warn('[SAVE ALL CAT HERO ERROR]:', err);
+      showToast(err.message || 'Error saving All Categories Hero.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Save All Categories Hero</span>
+        `;
+      }
+    }
+  }
+
+  // ==========================================================================
+  // 6. GENERIC DROPZONE HELPER
+  // ==========================================================================
+  function setupDropzone(dropzoneId, inputId, previewId, onFileSelected) {
+    const dropzone = document.getElementById(dropzoneId);
+    const input = document.getElementById(inputId);
+    const preview = document.getElementById(previewId);
+    if (!dropzone || !input) return;
+
+    dropzone.addEventListener('click', (e) => {
+      if (e.target !== input) input.click();
+    });
+
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      if (file) {
+        onFileSelected(file);
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (preview) {
+            preview.src = e.target.result;
+            dropzone.classList.add('has-image');
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.style.borderColor = '#3B82F6';
+        dropzone.style.background = 'rgba(59, 130, 246, 0.12)';
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.style.borderColor = '';
+        dropzone.style.background = '';
+      });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const file = dt && dt.files && dt.files[0];
+      if (file && file.type.startsWith('image/')) {
+        onFileSelected(file);
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (preview) {
+            preview.src = ev.target.result;
+            dropzone.classList.add('has-image');
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
+  // ==========================================================================
+  // 7. CATEGORY FORM IMAGE DROPZONES
+  // ==========================================================================
+  function initCategoryDropzones() {
+    setupDropzone(
+      'catHeroDesktopDropzone',
+      'catHeroDesktopInput',
+      'catHeroDesktopPreview',
+      (file) => {
+        state.selectedCategoryFiles.heroDesktop = file;
+      }
+    );
+
+    setupDropzone(
+      'catHeroMobileDropzone',
+      'catHeroMobileInput',
+      'catHeroMobilePreview',
+      (file) => {
+        state.selectedCategoryFiles.heroMobile = file;
+      }
+    );
+
+    setupDropzone(
+      'catCardImageDropzone',
+      'catCardImageInput',
+      'catCardImagePreview',
+      (file) => {
+        state.selectedCategoryFiles.card = file;
+      }
+    );
+  }
+
+  function resetCategoryDropzones() {
+    state.selectedCategoryFiles = {
+      heroDesktop: null,
+      heroMobile: null,
+      card: null,
+    };
+
+    ['catHeroDesktop', 'catHeroMobile', 'catCardImage'].forEach((prefix) => {
+      const input = document.getElementById(`${prefix}Input`);
+      const preview = document.getElementById(`${prefix}Preview`);
+      const dropzone = document.getElementById(`${prefix}Dropzone`);
+
+      if (input) input.value = '';
+      if (preview) preview.src = '';
+      if (dropzone) dropzone.classList.remove('has-image');
+    });
+  }
+
+  // ==========================================================================
+  // 8. MIDDLE SECTION: ADD / EDIT CATEGORY FORM
+  // ==========================================================================
+  function initFormHandlers() {
+    const form = document.getElementById('formCategory');
+    const nameInput = document.getElementById('catNameInput');
+    const slugInput = document.getElementById('catSlugInput');
+    const btnCancel = document.getElementById('btnCancelEdit');
+    const btnSaveNav = document.getElementById('btnSaveDesktopNav');
+
+    // Auto-slug generation as name is typed
+    if (nameInput && slugInput) {
+      nameInput.addEventListener('input', () => {
+        if (!state.editId) {
+          slugInput.value = nameInput.value
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
+        }
+      });
+    }
+
+    if (form) {
+      form.addEventListener('submit', handleFormSubmit);
+    }
+
+    if (btnCancel) {
+      btnCancel.addEventListener('click', cancelEdit);
+    }
+
+    if (btnSaveNav) {
+      btnSaveNav.addEventListener('click', (e) => {
+        e.preventDefault();
+        handleSaveDesktopNav();
+      });
+    }
+  }
+
+  async function handleFormSubmit(e) {
+    e.preventDefault();
+    const name = document.getElementById('catNameInput').value.trim();
+    const slug = document.getElementById('catSlugInput').value.trim();
+    const submitBtn = document.getElementById('btnSubmitCategory');
+
+    if (!name) {
+      window.hypeAlert({ title: 'Validation Error', message: 'Category name is required.' });
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('slug', slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+
+    if (!state.editId) {
+      formData.append('isActive', 'true');
+    }
+
+    // Append any newly selected image files
+    if (state.selectedCategoryFiles.heroDesktop) {
+      formData.append('heroDesktopImage', state.selectedCategoryFiles.heroDesktop);
+    }
+    if (state.selectedCategoryFiles.heroMobile) {
+      formData.append('heroMobileImage', state.selectedCategoryFiles.heroMobile);
+    }
+    if (state.selectedCategoryFiles.card) {
+      formData.append('cardImage', state.selectedCategoryFiles.card);
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = state.editId ? 'Saving...' : 'Adding...';
+    }
+
+    const url = state.editId
+      ? `${API_BASE}/admin/categories/${state.editId}`
+      : `${API_BASE}/admin/categories`;
+    const method = state.editId ? 'PUT' : 'POST';
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: getAuthHeaderOnly(),
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save category.');
+      }
+
+      const c = data.category;
+      const formattedCat = {
+        _id: c._id,
+        name: c.name,
+        slug: c.slug,
+        showInDesktopNav: Boolean(c.showInDesktopNav),
+        desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
+        isActive: c.isActive !== false,
+        heroDesktopImage: c.heroDesktopImage || '',
+        heroMobileImage: c.heroMobileImage || '',
+        cardImage: c.cardImage || '',
+        productCount: c.productCount || 0,
+      };
+
+      if (state.editId) {
+        const idx = state.categories.findIndex((item) => item._id === state.editId);
+        if (idx !== -1) {
+          formattedCat.productCount = state.categories[idx].productCount || 0;
+          state.categories[idx] = formattedCat;
+        }
+        showToast(`Category "${formattedCat.name}" updated successfully!`);
+      } else {
+        state.categories.push(formattedCat);
+        showToast(`Category "${formattedCat.name}" created successfully!`);
+      }
+
+      cancelEdit();
+      renderDesktopNavbarManager();
+      renderCategoriesTable();
+    } catch (err) {
+      console.warn('[CATEGORY SAVE ERROR]:', err);
+      showToast(err.message || 'Error saving category.', 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>${state.editId ? 'Save Changes' : 'Save Category'}</span>
+        `;
+      }
+    }
+  }
+
+  function editCategory(id) {
+    const cat = state.categories.find((c) => c._id === id);
+    if (!cat) return;
+
+    state.editId = id;
+    const editIdInput = document.getElementById('catEditId');
+    const heading = document.getElementById('formCategoryHeading');
+    const nameInput = document.getElementById('catNameInput');
+    const slugInput = document.getElementById('catSlugInput');
+    const btnCancel = document.getElementById('btnCancelEdit');
+    const submitBtn = document.getElementById('btnSubmitCategory');
+
+    if (editIdInput) editIdInput.value = id;
+    if (heading) heading.textContent = `Edit Category: "${cat.name}"`;
+    if (nameInput) nameInput.value = cat.name || '';
+    if (slugInput) slugInput.value = cat.slug || '';
+    if (btnCancel) btnCancel.style.display = 'inline-flex';
+    if (submitBtn) {
+      submitBtn.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        <span>Save Changes</span>
+      `;
+    }
+
+    // Populate image previews
+    resetCategoryDropzones();
+
+    if (cat.heroDesktopImage) {
+      const prev = document.getElementById('catHeroDesktopPreview');
+      const drop = document.getElementById('catHeroDesktopDropzone');
+      if (prev && drop) {
+        prev.src = normalizeImgPath(cat.heroDesktopImage);
+        drop.classList.add('has-image');
+      }
+    }
+
+    if (cat.heroMobileImage) {
+      const prev = document.getElementById('catHeroMobilePreview');
+      const drop = document.getElementById('catHeroMobileDropzone');
+      if (prev && drop) {
+        prev.src = normalizeImgPath(cat.heroMobileImage);
+        drop.classList.add('has-image');
+      }
+    }
+
+    if (cat.cardImage) {
+      const prev = document.getElementById('catCardImagePreview');
+      const drop = document.getElementById('catCardImageDropzone');
+      if (prev && drop) {
+        prev.src = normalizeImgPath(cat.cardImage);
+        drop.classList.add('has-image');
+      }
+    }
+
+    // Smooth scroll to form
+    const formCard = document.getElementById('formCategory');
+    if (formCard) {
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (nameInput) nameInput.focus();
+  }
+
+  function cancelEdit() {
+    state.editId = null;
+    const editIdInput = document.getElementById('catEditId');
+    const form = document.getElementById('formCategory');
+    const heading = document.getElementById('formCategoryHeading');
+    const btnCancel = document.getElementById('btnCancelEdit');
+    const submitBtn = document.getElementById('btnSubmitCategory');
+
+    if (editIdInput) editIdInput.value = '';
+    if (form) form.reset();
+    if (heading) heading.textContent = 'Add New Category';
+    if (btnCancel) btnCancel.style.display = 'none';
+    if (submitBtn) {
+      submitBtn.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+        <span>Save Category</span>
+      `;
+    }
+
+    resetCategoryDropzones();
+  }
+
+  // ==========================================================================
+  // 9. BOTTOM SECTION: ALL CATEGORIES TABLE
+  // ==========================================================================
+  function renderCategoriesTable() {
+    const tbody = document.getElementById('categoriesTableTbody');
+    if (!tbody) return;
+
+    if (state.categories.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center; padding:32px; color:#64748B;">
+            No categories found. Use the form above to add a new category.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = state.categories
+      .map((cat) => {
+        const navBadge = cat.showInDesktopNav
+          ? `<span class="badge-pill badge-desktop-nav">Desktop Nav #${cat.desktopNavOrder}</span>`
+          : `<span class="badge-pill badge-mobile-only">Hamburger Menu</span>`;
+
+        const statusBadge = cat.isActive !== false
+          ? `<span class="badge-pill badge-in-stock">Active</span>`
+          : `<span class="badge-pill badge-low-stock">Inactive</span>`;
+
+        const thumb = cat.cardImage || cat.heroDesktopImage || '';
+        const thumbHtml = thumb
+          ? `<img src="${normalizeImgPath(thumb)}" alt="${cat.name}" style="width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid rgba(255,255,255,0.12); flex-shrink:0;" onerror="this.style.display='none'">`
+          : `<div style="width:42px; height:42px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#64748B;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
+
+        return `
+          <tr>
+            <td>
+              <div style="display:flex; align-items:center; gap:12px;">
+                ${thumbHtml}
+                <div>
+                  <div style="font-weight:700; color:#F8FAFC; font-size:14px;">${cat.name}</div>
+                  <div style="font-size:11px; color:#64748B; margin-top:2px;">ID: ${cat._id.slice(-6)}</div>
+                </div>
+              </div>
+            </td>
+            <td><code style="color:#60A5FA; font-size:12px;">/${cat.slug}</code></td>
+            <td><strong>${cat.productCount || 0}</strong> products</td>
+            <td>${navBadge}</td>
+            <td>${statusBadge}</td>
+            <td style="text-align:right;">
+              <div style="display:inline-flex; gap:8px;">
+                <button class="btn-glass" style="padding:4px 10px; font-size:12px;" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
+                <button class="btn-glass" style="padding:4px 10px; font-size:12px; color:#F87171;" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  // ==========================================================================
+  // 10. DELETE CATEGORY WITH PRODUCT ASSIGNMENT SAFEGUARD
+  // ==========================================================================
+  async function deleteCategory(id) {
+    const cat = state.categories.find((c) => c._id === id);
+    if (!cat) return;
+
+    const ok = await window.hypeConfirm({
+      title: 'Delete Category',
+      message: `Are you sure you want to permanently delete category "${cat.name}"?`,
+      confirmText: 'Delete Permanently',
+      isDanger: true,
+    });
+    if (!ok) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories/${id}`, {
+        method: 'DELETE',
+        headers: getAuthHeaders(),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        window.hypeAlert({ title: 'Delete Failed', message: data.error || 'Failed to delete category.' });
+        return;
+      }
+
+      state.categories = state.categories.filter((c) => c._id !== id);
+      if (state.editId === id) cancelEdit();
+      renderDesktopNavbarManager();
+      renderCategoriesTable();
+      showToast(`Category "${cat.name}" deleted successfully.`);
+    } catch (err) {
+      console.warn('[DELETE CATEGORY ERROR]:', err);
+      showToast(err.message || 'Error deleting category.', 'error');
+    }
+  }
+
+  // ==========================================================================
+  // 11. TOAST NOTIFICATIONS
+  // ==========================================================================
+  function showToast(message, type = 'success') {
+    const existing = document.querySelector('.admin-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.className = 'admin-toast';
+    toast.style.position = 'fixed';
+    toast.style.bottom = '24px';
+    toast.style.right = '24px';
+    toast.style.zIndex = '9999';
+    toast.style.background = 'rgba(15, 23, 42, 0.95)';
+    toast.style.border = type === 'error' ? '1px solid rgba(239, 68, 68, 0.5)' : (type === 'warning' ? '1px solid rgba(245, 158, 11, 0.5)' : '1px solid rgba(59, 130, 246, 0.5)');
+    toast.style.color = '#FFFFFF';
+    toast.style.padding = '12px 20px';
+    toast.style.borderRadius = '12px';
+    toast.style.boxShadow = '0 10px 30px rgba(0,0,0,0.5), 0 0 20px rgba(37,99,235,0.4)';
+    toast.style.fontSize = '13.5px';
+    toast.style.fontWeight = '600';
+    toast.style.fontFamily = 'Manrope, sans-serif';
+    toast.style.display = 'flex';
+    toast.style.alignItems = 'center';
+    toast.style.gap = '10px';
+    toast.style.backdropFilter = 'blur(12px)';
+
+    let iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    if (type === 'warning') {
+      iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+    } else if (type === 'error') {
+      iconSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>';
+    }
+
+    toast.innerHTML = `${iconSvg}<span>${message}</span>`;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(10px)';
+      setTimeout(() => toast.remove(), 400);
+    }, 3200);
+  }
+
+  // Public window interface for inline table handlers
+  window.CategoriesAdmin = {
+    editCategory,
+    deleteCategory,
+    cancelEdit,
+  };
+})();

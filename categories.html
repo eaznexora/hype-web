@@ -3,12 +3,21 @@
 
 <head>
     <meta charset="UTF-8">
+    <script>
+        (function() {
+            try {
+                if (localStorage.getItem('hype_handedness') === 'left') {
+                    document.documentElement.classList.add('left-handed-mode');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hype - All Categories</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="favicon.png">
-    <link rel="stylesheet" href="css/pages/style.css?v=4">
-    <link rel="stylesheet" href="css/pages/categories.css?v=2">
+    <link rel="stylesheet" href="css/pages/style.css?v=66">
+    <link rel="stylesheet" href="css/pages/categories.css?v=66">
 </head>
 
 <body>
@@ -25,11 +34,11 @@
             <nav class="desktop-nav">
                 <a href="index.html" class="desktop-nav-link">Home</a>
                 <a href="categories.html" class="desktop-nav-link active">All Categories</a>
-                <a href="products.html?cat=men" class="desktop-nav-link">Men</a>
-                <a href="products.html?cat=women" class="desktop-nav-link">Women</a>
-                <a href="products.html?cat=sneakers" class="desktop-nav-link">Sneakers</a>
-                <a href="products.html?cat=clothing" class="desktop-nav-link">Clothing</a>
-                <a href="products.html?cat=accessories" class="desktop-nav-link">Accessories</a>
+                <a href="categories.html?cat=men" class="desktop-nav-link">Men</a>
+                <a href="categories.html?cat=women" class="desktop-nav-link">Women</a>
+                <a href="categories.html?cat=sneakers" class="desktop-nav-link">Sneakers</a>
+                <a href="categories.html?cat=clothing" class="desktop-nav-link">Clothing</a>
+                <a href="categories.html?cat=accessories" class="desktop-nav-link">Accessories</a>
             </nav>
 
             <!-- Right Side Actions -->
@@ -48,39 +57,60 @@
                 <!-- Cart Button (Railing Style) -->
                 <button class="desktop-action-btn" id="desktopCartBtn" style="position: relative;" title="Cart">
                     <img src="assets/icons/cart.svg" alt="Cart">
-                    <span class="cart-count-badge">6</span>
+                    <span class="cart-count-badge desktop-cart-badge" data-cart-badge style="display:none;">0</span>
                 </button>
             </div>
         </header>
     </div>
 
-<!-- DESKTOP PROFILE DRAWER OVERLAY (>= 1024px) -->
+    <!-- DESKTOP PROFILE DRAWER OVERLAY (>= 1024px) -->
     <div class="desktop-profile-overlay" id="desktopProfileOverlay" onclick="toggleDesktopProfile(false)">
         <div class="desktop-profile-drawer" onclick="event.stopPropagation()">
             <div class="profile-content-container">
                 <div class="profile-greeting-header">
                     <div>
-                        <h2 class="profile-greeting-title">Hi, Ameen!<br>Good Morning ☀️</h2>
+                        <h2 class="profile-greeting-title">Hi, Ameen!<br>Good Morning <svg width="18" height="18"
+                                viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round" style="vertical-align: -2px; margin-left: 2px;">
+                                <circle cx="12" cy="12" r="5"></circle>
+                                <line x1="12" y1="1" x2="12" y2="3"></line>
+                                <line x1="12" y1="21" x2="12" y2="23"></line>
+                                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                                <line x1="1" y1="12" x2="3" y2="12"></line>
+                                <line x1="21" y1="12" x2="23" y2="12"></line>
+                                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                            </svg></h2>
                     </div>
-                    <button class="profile-close-btn" onclick="toggleDesktopProfile(false)" title="Close">✕</button>
+                    <button class="profile-close-btn" onclick="toggleDesktopProfile(false)" title="Close Profile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
                 </div>
 
                 <div>
                     <div class="profile-sub-header">
                         <span>My Information</span>
-                        <span class="profile-edit-link">Edit</span>
+                        <span class="profile-edit-link" style="cursor: pointer;">Edit</span>
                     </div>
                     <div class="profile-info-list">
                         <div class="profile-info-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
                             <span>Ameen Sarguroh</span>
                         </div>
                         <div class="profile-info-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                                <polyline points="22,6 12,13 2,6" />
+                            </svg>
                             <span>ameensarguroh@gmail.com</span>
                         </div>
                         <div class="profile-info-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path
+                                    d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                            </svg>
                             <span>+91 99675 89330</span>
                         </div>
                     </div>
@@ -90,52 +120,51 @@
                     <div class="profile-sub-header">
                         <span>My Account</span>
                     </div>
-                    <div class="profile-menu-list">
-                        <a href="#" class="profile-menu-item">
+                                        <div class="profile-menu-list">
+                        <a href="profile.html#wishlist" class="profile-menu-item" data-tab="wishlist">
                             <div class="profile-menu-left">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                                 <span>My wishlist</span>
                             </div>
-                            <span class="profile-menu-arrow">›</span>
+                            <span class="profile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                         </a>
-                        <a href="#" class="profile-menu-item">
+                        <a href="profile.html#orders" class="profile-menu-item" data-tab="orders">
                             <div class="profile-menu-left">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
                                 <span>My orders</span>
                             </div>
-                            <span class="profile-menu-arrow">›</span>
+                            <span class="profile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                         </a>
-                        <a href="#" class="profile-menu-item">
-                            <div class="profile-menu-left">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                                <span>Returns & refunds</span>
-                            </div>
-                            <span class="profile-menu-arrow">›</span>
-                        </a>
-                        <a href="#" class="profile-menu-item">
+                        <a href="profile.html#addresses" class="profile-menu-item" data-tab="addresses">
                             <div class="profile-menu-left">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                                 <span>Saved address</span>
                             </div>
-                            <span class="profile-menu-arrow">›</span>
-                        </a>
-                        <a href="#" class="profile-menu-item">
-                            <div class="profile-menu-left">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                <span>My preferences</span>
-                            </div>
-                            <span class="profile-menu-arrow">›</span>
+                            <span class="profile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                         </a>
                     </div>
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 10px;">
-                    <button class="profile-action-btn-item">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                        <span>Change to left-handed mode</span>
+                    <button class="profile-action-btn-item profile-handed-mode-btn" data-action="toggle-handedness">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18"
+                            style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;">
+                            <polyline points="17 1 21 5 17 9" />
+                            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                            <polyline points="7 23 3 19 7 15" />
+                            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                        </svg>
+                        <span class="handedness-label">Change to left-handed mode</span>
                     </button>
-                    <button class="profile-action-btn-item">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <button class="profile-action-btn-item profile-logout-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                            height="18"
+                            style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line x1="21" y1="12" x2="9" y2="12" />
+                        </svg>
                         <span>Log Out</span>
                     </button>
                 </div>
@@ -144,8 +173,8 @@
     </div>
 
     <!-- DESKTOP CART DRAWER OVERLAY (>= 1024px) -->
-    <div class="desktop-cart-overlay" id="desktopCartOverlay" onclick="toggleDesktopCart(false)">
-        <div class="desktop-cart-drawer" onclick="event.stopPropagation()">
+    <div class="desktop-cart-overlay" id="desktopCartOverlay" onclick="if(event.target === this) toggleDesktopCart(false)">
+        <div class="desktop-cart-drawer">
             <!-- Header -->
             <div class="cart-drawer-header">
                 <div class="cart-drawer-title-row">
@@ -153,232 +182,27 @@
                     <span class="cart-drawer-count">(6)</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 12px;">
-                    <button class="cart-delete-all">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    <button class="cart-delete-all" id="clearCartBtn" data-cart-action="clear">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+                            </path>
+                        </svg>
                         Delete All
                     </button>
-                    <button class="profile-close-btn" onclick="toggleDesktopCart(false)" title="Close Cart">✕</button>
+                    <button class="profile-close-btn" onclick="toggleDesktopCart(false)" title="Close Cart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
                 </div>
             </div>
 
             <!-- Cart Items List (Scrollable) -->
             <div class="cart-drawer-items-list">
-                <!-- Item 1 -->
-                <div class="cart-drawer-item">
-                    <img src="assets/images/products/1.png" alt="Roadtrip Varsity Jacket" class="cart-drawer-img">
-                    <div class="cart-drawer-info">
-                        <div class="cart-drawer-item-title">Roadtrip Varsity Jacket</div>
-                        <div class="cart-drawer-price-row">
-                            <span class="cart-drawer-price">₹300</span>
-                            <span class="cart-drawer-old-price">₹350</span>
-                            <span class="cart-item-save-badge">Save 22%</span>
-                        </div>
-                        <div class="cart-drawer-meta">Size: M | Colour: Brown</div>
-                        <div class="cart-drawer-bottom-actions">
-                            <div class="cart-qty-control">
-                                <button class="cart-qty-btn">-</button>
-                                <span class="cart-qty-value">1</span>
-                                <button class="cart-qty-btn">+</button>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <button class="cart-icon-btn" title="Wishlist">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                </button>
-                                <button class="cart-icon-btn delete-btn" title="Remove">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Item 2 -->
-                <div class="cart-drawer-item">
-                    <img src="assets/images/products/2.png" alt="Core White Sneakers" class="cart-drawer-img">
-                    <div class="cart-drawer-info">
-                        <div class="cart-drawer-item-title">Core White Sneakers</div>
-                        <div class="cart-drawer-price-row">
-                            <span class="cart-drawer-price">₹2,499</span>
-                            <span class="cart-drawer-old-price">₹3,200</span>
-                            <span class="cart-item-save-badge">Save 22%</span>
-                        </div>
-                        <div class="cart-drawer-meta">Size: 42 | Colour: White</div>
-                        <div class="cart-drawer-bottom-actions">
-                            <div class="cart-qty-control">
-                                <button class="cart-qty-btn">-</button>
-                                <span class="cart-qty-value">1</span>
-                                <button class="cart-qty-btn">+</button>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <button class="cart-icon-btn" title="Wishlist">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                </button>
-                                <button class="cart-icon-btn delete-btn" title="Remove">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Item 3 -->
-                <div class="cart-drawer-item">
-                    <img src="assets/images/products/3.png" alt="Nomad Graphic Tee" class="cart-drawer-img">
-                    <div class="cart-drawer-info">
-                        <div class="cart-drawer-item-title">Nomad Graphic Tee</div>
-                        <div class="cart-drawer-price-row">
-                            <span class="cart-drawer-price">₹799</span>
-                            <span class="cart-drawer-old-price">₹1,200</span>
-                            <span class="cart-item-save-badge">Save 33%</span>
-                        </div>
-                        <div class="cart-drawer-meta">Size: L | Colour: Black</div>
-                        <div class="cart-drawer-bottom-actions">
-                            <div class="cart-qty-control">
-                                <button class="cart-qty-btn">-</button>
-                                <span class="cart-qty-value">1</span>
-                                <button class="cart-qty-btn">+</button>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <button class="cart-icon-btn" title="Wishlist">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                </button>
-                                <button class="cart-icon-btn delete-btn" title="Remove">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Item 4 -->
-                <div class="cart-drawer-item">
-                    <img src="assets/images/products/4.png" alt="Classic Denim Jacket" class="cart-drawer-img">
-                    <div class="cart-drawer-info">
-                        <div class="cart-drawer-item-title">Classic Denim Jacket</div>
-                        <div class="cart-drawer-price-row">
-                            <span class="cart-drawer-price">₹1,999</span>
-                            <span class="cart-drawer-old-price">₹2,800</span>
-                            <span class="cart-item-save-badge">Save 28%</span>
-                        </div>
-                        <div class="cart-drawer-meta">Size: M | Colour: Blue</div>
-                        <div class="cart-drawer-bottom-actions">
-                            <div class="cart-qty-control">
-                                <button class="cart-qty-btn">-</button>
-                                <span class="cart-qty-value">1</span>
-                                <button class="cart-qty-btn">+</button>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <button class="cart-icon-btn" title="Wishlist">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                </button>
-                                <button class="cart-icon-btn delete-btn" title="Remove">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Item 5 -->
-                <div class="cart-drawer-item">
-                    <img src="assets/images/products/5.png" alt="Baggy Cargo Pants" class="cart-drawer-img">
-                    <div class="cart-drawer-info">
-                        <div class="cart-drawer-item-title">Baggy Cargo Pants</div>
-                        <div class="cart-drawer-price-row">
-                            <span class="cart-drawer-price">₹1,499</span>
-                            <span class="cart-drawer-old-price">₹2,000</span>
-                            <span class="cart-item-save-badge">Save 25%</span>
-                        </div>
-                        <div class="cart-drawer-meta">Size: 32 | Colour: Khaki</div>
-                        <div class="cart-drawer-bottom-actions">
-                            <div class="cart-qty-control">
-                                <button class="cart-qty-btn">-</button>
-                                <span class="cart-qty-value">1</span>
-                                <button class="cart-qty-btn">+</button>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <button class="cart-icon-btn" title="Wishlist">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                </button>
-                                <button class="cart-icon-btn delete-btn" title="Remove">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Item 6 -->
-                <div class="cart-drawer-item">
-                    <img src="assets/images/products/6.png" alt="Shadow Graphic Hoodie" class="cart-drawer-img">
-                    <div class="cart-drawer-info">
-                        <div class="cart-drawer-item-title">Shadow Graphic Hoodie</div>
-                        <div class="cart-drawer-price-row">
-                            <span class="cart-drawer-price">₹1,399</span>
-                            <span class="cart-drawer-old-price">₹2,000</span>
-                            <span class="cart-item-save-badge">Save 30%</span>
-                        </div>
-                        <div class="cart-drawer-meta">Size: L | Colour: Black</div>
-                        <div class="cart-drawer-bottom-actions">
-                            <div class="cart-qty-control">
-                                <button class="cart-qty-btn">-</button>
-                                <span class="cart-qty-value">1</span>
-                                <button class="cart-qty-btn">+</button>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <button class="cart-icon-btn" title="Wishlist">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                </button>
-                                <button class="cart-icon-btn delete-btn" title="Remove">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <!-- Dynamically rendered by js/cart.js -->
             </div>
 
             <!-- Order Summary Section -->
             <div class="cart-drawer-summary">
-                <div class="cart-summary-title">Order Summary</div>
-                <div class="cart-summary-rows">
-                    <div class="cart-summary-row">
-                        <span>Total Items</span>
-                        <span class="cart-summary-val">6 Items</span>
-                    </div>
-                    <div class="cart-summary-row">
-                        <span>Subtotal</span>
-                        <span class="cart-summary-val">₹8,695</span>
-                    </div>
-                    <div class="cart-summary-row discount">
-                        <span>Discount</span>
-                        <span class="cart-summary-val">-₹1,977</span>
-                    </div>
-                    <div class="cart-summary-row">
-                        <span>Delivery</span>
-                        <span class="cart-summary-val">₹99</span>
-                    </div>
-                </div>
-                <hr class="cart-summary-divider">
-                <div class="cart-summary-total">
-                    <span>Total</span>
-                    <span>₹6,817</span>
-                </div>
-                <div class="cart-promo-row">
-                    <input type="text" class="cart-promo-input" placeholder="Enter promo code">
-                    <button class="cart-promo-btn">Apply</button>
-                </div>
-                <div class="cart-summary-info">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                    <div>
-                        <strong>Secure Checkout</strong>
-                        <span>100% safe and secure payments</span>
-                    </div>
-                </div>
-                <button class="cart-checkout-btn">
-                    <span>Proceed to Checkout</span>
-                    <span>&rarr;</span>
-                </button>
+                <!-- Dynamically rendered by js/cart.js -->
             </div>
         </div>
     </div>
@@ -391,530 +215,11 @@
                     <img src="assets/icons/search.svg" width="20" alt="Search">
                     <input type="text" placeholder="Search for clothing, sneakers, accessories..." id="desktopSearchInput">
                 </div>
-                <button class="modal-close-btn" onclick="toggleDesktopSearch(false)">✕</button>
+                <button class="modal-close-btn" onclick="toggleDesktopSearch(false)" aria-label="Close search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
             </div>
-
-            <div>
-                <div class="search-section-header">
-                    <span class="search-section-title">Recent Searches</span>
-                    <span class="search-action-clear">Clear</span>
-                </div>
-                <div class="tags-flex-wrap">
-                    <button class="search-pill-tag">🕒 Oversized Hoodie</button>
-                    <button class="search-pill-tag">🕒 Baggy Jeans</button>
-                    <button class="search-pill-tag">🕒 White Sneakers</button>
-                    <button class="search-pill-tag">🕒 Graphic Tee</button>
-                </div>
-            </div>
-
-            <div>
-                <div class="search-section-header">
-                    <span class="search-section-title">Popular Searches</span>
-                </div>
-                <div class="tags-flex-wrap">
-                    <button class="search-pill-tag">↗ Hoodies</button>
-                    <button class="search-pill-tag">↗ T-Shirts</button>
-                    <button class="search-pill-tag">↗ Cargo Pants</button>
-                    <button class="search-pill-tag">↗ Oversized Fit</button>
-                    <button class="search-pill-tag">↗ Jackets</button>
-                    <button class="search-pill-tag">↗ Sneakers</button>
-                    <button class="search-pill-tag">↗ Tracksuits</button>
-                </div>
-            </div>
-
-            <div>
-                <div class="search-section-header">
-                    <span class="search-section-title">Trending</span>
-                    <a href="products.html" class="search-view-all">View All →</a>
-                </div>
-
-                <div class="modal-trending-grid">
-                    <div class="product-card">
-                        <a href="products.html" class="product-image-box">
-                            <img src="assets/images/products/1.png" alt="Shadow Graphic Hoodie">
-                        </a>
-                        <div class="product-details">
-                            <div class="product-name"><a href="products.html">Shadow Graphic Hoodie</a></div>
-                            <div class="product-rating-row">
-                                <span class="star-badge"></span>
-                                <span>4.8</span>
-                                <span class="rating-count">(49)</span>
-                            </div>
-                            <div class="product-action-row">
-                                <div class="price-box-horizontal">
-                                    <span class="price-current">₹1,300</span>
-                                    <span class="price-old">₹1,550</span>
-                                </div>
-                                <button class="add-to-cart-btn" title="Add to cart">
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.33V12.67M3.33 8H12.67" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="product-card">
-                        <a href="products.html" class="product-image-box">
-                            <img src="assets/images/products/2.png" alt="Core White Sneakers">
-                        </a>
-                        <div class="product-details">
-                            <div class="product-name"><a href="products.html">Core White Sneakers</a></div>
-                            <div class="product-rating-row">
-                                <span class="star-badge"></span>
-                                <span>4.6</span>
-                                <span class="rating-count">(32)</span>
-                            </div>
-                            <div class="product-action-row">
-                                <div class="price-box-horizontal">
-                                    <span class="price-current">₹2,499</span>
-                                    <span class="price-old">₹3,200</span>
-                                </div>
-                                <button class="add-to-cart-btn" title="Add to cart">
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.33V12.67M3.33 8H12.67" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="product-card">
-                        <a href="products.html" class="product-image-box">
-                            <img src="assets/images/products/3.png" alt="Classic Denim Jacket">
-                        </a>
-                        <div class="product-details">
-                            <div class="product-name"><a href="products.html">Classic Denim Jacket</a></div>
-                            <div class="product-rating-row">
-                                <span class="star-badge"></span>
-                                <span>4.7</span>
-                                <span class="rating-count">(28)</span>
-                            </div>
-                            <div class="product-action-row">
-                                <div class="price-box-horizontal">
-                                    <span class="price-current">₹1,999</span>
-                                    <span class="price-old">₹2,800</span>
-                                </div>
-                                <button class="add-to-cart-btn" title="Add to cart">
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.33V12.67M3.33 8H12.67" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="product-card">
-                        <a href="products.html" class="product-image-box">
-                            <img src="assets/images/products/4.png" alt="Nomad Graphic Tee">
-                        </a>
-                        <div class="product-details">
-                            <div class="product-name"><a href="products.html">Nomad Graphic Tee</a></div>
-                            <div class="product-rating-row">
-                                <span class="star-badge"></span>
-                                <span>4.5</span>
-                                <span class="rating-count">(64)</span>
-                            </div>
-                            <div class="product-action-row">
-                                <div class="price-box-horizontal">
-                                    <span class="price-current">₹799</span>
-                                    <span class="price-old">₹1,200</span>
-                                </div>
-                                <button class="add-to-cart-btn" title="Add to cart">
-                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 3.33V12.67M3.33 8H12.67" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <div id="hype-desktop-search-results" class="hype-search-results-container"></div>
         </div>
     </div>
-
-        <!-- CHECKOUT MODAL OVERLAY BACKDROP -->
-    <div class="checkout-modal-backdrop" id="checkoutModalBackdrop" onclick="if (event.target === this) toggleCheckoutModal(false)">
-        <div class="checkout-modal-card">
-            
-            <!-- Top Fixed Header & Stepper (Never scrolls, stays fixed inside card) -->
-            <div class="checkout-card-header">
-                <!-- Header Row -->
-                <div class="checkout-header">
-                    <h2 class="checkout-title">Checkout</h2>
-                    <button class="checkout-close-btn" onclick="toggleCheckoutModal(false)" title="Close Checkout">✕</button>
-                </div>
-
-                <!-- Stepper Progress Bar -->
-                <div class="checkout-stepper-row">
-                    <div class="stepper-line"></div>
-                    <div class="step-item active" data-step="1">
-                        <div class="step-circle">1</div>
-                        <span class="step-label">Order Summary</span>
-                    </div>
-                    <div class="step-item" data-step="2" onclick="openShippingDetails()" style="cursor: pointer;">
-                        <div class="step-circle">2</div>
-                        <span class="step-label">Shipping Details</span>
-                    </div>
-                    <div class="step-item" data-step="3">
-                        <div class="step-circle">3</div>
-                        <span class="step-label">Payment</span>
-                    </div>
-                    <div class="step-item" data-step="4">
-                        <div class="step-circle">4</div>
-                        <span class="step-label">Confirmation</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Scrollable Body (Scrollbar strictly inside container between header and footer) -->
-            <div class="checkout-modal-body">
-                <div class="desktop-checkout-grid">
-                        
-                        <!-- LEFT COLUMN: Product Items List -->
-                        <div>
-                            <div class="checkout-section-head">
-                                <h3>Order Summary</h3>
-                                <p>Review your items before placing the order.</p>
-                            </div>
-
-                            <div class="pdp-items-scroll-box checkout-items-list">
-                                <!-- Item 1 -->
-                                <div class="checkout-product-card">
-                                    <img src="assets/images/products/2.png" onerror="this.src='assets/images/products/1.png'" class="checkout-prod-img" alt="Sneakers">
-                                    <div class="checkout-prod-info">
-                                        <h4 class="checkout-prod-title">Classic Street Sneakers</h4>
-                                        <div class="checkout-prod-specs">Size: 42 &nbsp;|&nbsp; Colour: Blue</div>
-                                    </div>
-                                    <div class="checkout-prod-right">
-                                        <span class="checkout-prod-price">₹2,499</span>
-                                        <div class="quantity-pill-btn">
-                                            <button type="button" class="cart-qty-btn">-</button>
-                                            <span class="cart-qty-value">1</span>
-                                            <button type="button" class="cart-qty-btn">+</button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Item 2 -->
-                                <div class="checkout-product-card">
-                                    <img src="assets/images/products/1.png" class="checkout-prod-img" alt="Jacket">
-                                    <div class="checkout-prod-info">
-                                        <h4 class="checkout-prod-title">Roadtrip Varsity Jacket</h4>
-                                        <div class="checkout-prod-specs">Size: M &nbsp;|&nbsp; Colour: Brown</div>
-                                    </div>
-                                    <div class="checkout-prod-right">
-                                        <span class="checkout-prod-price">₹1,999</span>
-                                        <div class="quantity-pill-btn">
-                                            <button type="button" class="cart-qty-btn">-</button>
-                                            <span class="cart-qty-value">1</span>
-                                            <button type="button" class="cart-qty-btn">+</button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- Item 3 -->
-                                <div class="checkout-product-card">
-                                    <img src="assets/images/products/6.png" onerror="this.src='assets/images/products/1.png'" class="checkout-prod-img" alt="Hoodie">
-                                    <div class="checkout-prod-info">
-                                        <h4 class="checkout-prod-title">Shadow Graphic Hoodie</h4>
-                                        <div class="checkout-prod-specs">Size: L &nbsp;|&nbsp; Colour: Black</div>
-                                    </div>
-                                    <div class="checkout-prod-right">
-                                        <span class="checkout-prod-price">₹1,399</span>
-                                        <div class="quantity-pill-btn">
-                                            <button type="button" class="cart-qty-btn">-</button>
-                                            <span class="cart-qty-value">1</span>
-                                            <button type="button" class="cart-qty-btn">+</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Add More Products Button -->
-                            <button type="button" class="checkout-add-more-btn" onclick="addMoreProducts()">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                                </svg>
-                                <span>Add More Products</span>
-                            </button>
-                        </div>
-
-                        <!-- RIGHT COLUMN: Price Summary, Promo & Checkout Actions -->
-                        <div class="checkout-price-col">
-                            <div class="checkout-section-head">
-                                <h3>Price Details</h3>
-                            </div>
-
-                            <div class="price-summary-box">
-                                <div class="price-row-item">
-                                    <span>Subtotal (3 items)</span>
-                                    <span>₹5,897</span>
-                                </div>
-                                <div class="price-row-item discount-green">
-                                    <span>Discount</span>
-                                    <span>-₹1,177</span>
-                                </div>
-                                <div class="price-row-item">
-                                    <span>Delivery</span>
-                                    <span>₹99</span>
-                                </div>
-                                <div class="price-divider"></div>
-                                <div class="price-total-row">
-                                    <span>Total</span>
-                                    <span>₹4,819</span>
-                                </div>
-                            </div>
-
-                            <!-- Promo Code Box -->
-                            <button class="promo-code-btn" type="button">
-                                <div style="display: flex; align-items: center; gap: 8px;">
-                                    <svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                                    <span>Have a promo code?</span>
-                                </div>
-                                <span>›</span>
-                            </button>
-
-                            <!-- Trust Badges -->
-                            <div class="trust-badges-row">
-                                <div class="trust-badge-item">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                                    <span class="trust-badge-title">Secure Checkout</span>
-                                    <span class="trust-badge-desc">100% safe payments</span>
-                                </div>
-                                <div class="trust-badge-item">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-                                    <span class="trust-badge-title">Free Shipping</span>
-                                    <span class="trust-badge-desc">On orders above ₹999</span>
-                                </div>
-                                <div class="trust-badge-item">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                                    <span class="trust-badge-title">Easy Returns</span>
-                                    <span class="trust-badge-desc">7-day return & exchange</span>
-                                </div>
-                            </div>
-
-                            <!-- Floating Action CTA (Fixed Floating at Bottom with Frosted Glass Blur, No Shadow) -->
-                            <div class="checkout-floating-footer">
-                                <button class="checkout-continue-btn" type="button" onclick="openShippingDetails()">
-                                    <span>Continue to Shipping Details</span>
-                                    <span>&rarr;</span>
-                                </button>
-                            </div>
-                        </div>
-
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-
-    <!-- CHECKOUT STEP 2 MODAL (SHIPPING DETAILS POPUP) -->
-    <div class="checkout-modal-backdrop" id="shippingModalBackdrop" onclick="if (event.target === this) toggleShippingModal(false)">
-        <div class="checkout-modal-card">
-            
-            <!-- Top Fixed Header & Stepper -->
-            <div class="checkout-card-header">
-                <!-- Header Row -->
-                <div class="checkout-header">
-                    <h2 class="checkout-title">Checkout</h2>
-                    <button class="checkout-close-btn" onclick="toggleShippingModal(false)" title="Close Checkout">✕</button>
-                </div>
-
-                <!-- Stepper Progress Bar -->
-                <div class="checkout-stepper-row">
-                    <div class="stepper-line"></div>
-                    <!-- Completed Step 1 -->
-                    <div class="step-item completed" onclick="backToOrderSummary()" style="cursor: pointer;">
-                        <div class="step-circle completed">✓</div>
-                        <span class="step-label">Order Summary</span>
-                    </div>
-                    <!-- Active Step 2 -->
-                    <div class="step-item active" style="cursor: pointer;">
-                        <div class="step-circle">2</div>
-                        <span class="step-label">Shipping Details</span>
-                    </div>
-                    <!-- Pending Steps -->
-                    <div class="step-item">
-                        <div class="step-circle">3</div>
-                        <span class="step-label">Payment</span>
-                    </div>
-                    <div class="step-item">
-                        <div class="step-circle">4</div>
-                        <span class="step-label">Confirmation</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Scrollable Body -->
-            <div class="checkout-modal-body">
-                <!-- Main Desktop Grid -->
-                <div class="desktop-checkout-grid">
-                    
-                    <!-- LEFT COLUMN: Shipping Address Form -->
-                    <div class="shipping-form-container">
-                        <div class="checkout-section-head" style="display: flex; align-items: center; justify-content: space-between;">
-                            <div>
-                                <h3>Shipping Details</h3>
-                                <p>Enter the delivery address where you want to receive your order.</p>
-                            </div>
-                            <button type="button" class="checkout-back-step-btn" onclick="backToOrderSummary()" title="Back to Order Summary">
-                                <span>&larr;</span>
-                                <span>Back</span>
-                            </button>
-                        </div>
-
-                        <!-- Full Name -->
-                        <div class="form-field">
-                            <label class="form-label">Full Name <span class="req">*</span></label>
-                            <input type="text" class="form-input" value="Ameen Sarguroh" placeholder="Enter full name">
-                        </div>
-
-                        <!-- Phone & Email -->
-                        <div class="input-group-row">
-                            <div class="form-field">
-                                <label class="form-label">Phone Number <span class="req">*</span></label>
-                                <div class="phone-input-wrapper">
-                                    <div class="flag-selector">
-                                        <img src="https://flagcdn.com/w20/ae.png" class="flag-icon" alt="UAE Flag" onerror="this.style.display='none'">
-                                        <span style="font-size: 10px; margin-left: 2px;">&#9662;</span>
-                                    </div>
-                                    <input type="tel" value="+971 50 123 4567" placeholder="Phone number">
-                                </div>
-                            </div>
-                            <div class="form-field">
-                                <label class="form-label">Email (Optional)</label>
-                                <input type="email" class="form-input" value="ameen@example.com" placeholder="Email address">
-                            </div>
-                        </div>
-
-                        <!-- Address Line 1 -->
-                        <div class="form-field">
-                            <label class="form-label">Address Line 1 <span class="req">*</span></label>
-                            <input type="text" class="form-input" value="A-402, Palm Residency" placeholder="Street address, house no.">
-                        </div>
-
-                        <!-- Address Line 2 -->
-                        <div class="form-field">
-                            <label class="form-label">Address Line 2 (Optional)</label>
-                            <input type="text" class="form-input" value="Al Barsha 1" placeholder="Apartment, suite, unit, etc.">
-                        </div>
-
-                        <!-- City & Pincode -->
-                        <div class="input-group-row">
-                            <div class="form-field">
-                                <label class="form-label">City <span class="req">*</span></label>
-                                <div class="select-wrapper">
-                                    <select class="form-input">
-                                        <option value="Dubai" selected>Dubai</option>
-                                        <option value="Abu Dhabi">Abu Dhabi</option>
-                                        <option value="Sharjah">Sharjah</option>
-                                    </select>
-                                    <span class="select-arrow">&#9662;</span>
-                                </div>
-                            </div>
-                            <div class="form-field">
-                                <label class="form-label">Pincode <span class="req">*</span></label>
-                                <input type="text" class="form-input" value="123456" placeholder="Pincode / Zip">
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- RIGHT COLUMN: Order Summary Preview & Continue to Payment -->
-                    <div class="checkout-price-col">
-                        <div class="summary-compact-card">
-                            <div class="checkout-section-head" style="margin: 0;">
-                                <h3>Order Summary</h3>
-                                <p style="font-size: 11px;">Review your order and delivery details.</p>
-                            </div>
-
-                            <!-- Compact Items List -->
-                            <div class="compact-items-scroll-box">
-                                <div class="compact-item-summary">
-                                    <div class="compact-item-left">
-                                        <img src="assets/images/products/2.png" onerror="this.src='assets/images/products/1.png'" class="compact-item-img" alt="Sneakers">
-                                        <div class="compact-item-details">
-                                            <span class="compact-item-name">Classic Street Sneakers</span>
-                                            <span class="compact-item-sub">Size: 42 &nbsp;|&nbsp; Colour: Blue</span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div class="compact-item-price">₹2,499</div>
-                                        <div class="compact-item-qty">× 1</div>
-                                    </div>
-                                </div>
-
-                                <div class="compact-item-summary">
-                                    <div class="compact-item-left">
-                                        <img src="assets/images/products/1.png" class="compact-item-img" alt="Jacket">
-                                        <div class="compact-item-details">
-                                            <span class="compact-item-name">Roadtrip Varsity Jacket</span>
-                                            <span class="compact-item-sub">Size: M &nbsp;|&nbsp; Colour: Brown</span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div class="compact-item-price">₹1,999</div>
-                                        <div class="compact-item-qty">× 1</div>
-                                    </div>
-                                </div>
-
-                                <div class="compact-item-summary">
-                                    <div class="compact-item-left">
-                                        <img src="assets/images/products/6.png" onerror="this.src='assets/images/products/1.png'" class="compact-item-img" alt="Hoodie">
-                                        <div class="compact-item-details">
-                                            <span class="compact-item-name">Shadow Graphic Hoodie</span>
-                                            <span class="compact-item-sub">Size: L &nbsp;|&nbsp; Colour: Black</span>
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <div class="compact-item-price">₹1,399</div>
-                                        <div class="compact-item-qty">× 1</div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="price-divider"></div>
-
-                            <!-- Price Calculations -->
-                            <div style="display: flex; flex-direction: column; gap: 6px;">
-                                <div class="price-row-item">
-                                    <span>Subtotal (3 items)</span>
-                                    <span>₹5,897</span>
-                                </div>
-                                <div class="price-row-item discount-green">
-                                    <span>Discount</span>
-                                    <span>-₹1,177</span>
-                                </div>
-                                <div class="price-row-item">
-                                    <span>Delivery</span>
-                                    <span>₹99</span>
-                                </div>
-                                <div class="price-divider"></div>
-                                <div class="price-total-row">
-                                    <span>Total</span>
-                                    <span>₹4,819</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Promo Code -->
-                        <button class="promo-code-btn" type="button">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                                <span>Have a promo code?</span>
-                            </div>
-                            <span>›</span>
-                        </button>
-
-                        <!-- Floating Action CTA (Exact same position on desktop as Step 1) -->
-                        <div class="checkout-floating-footer">
-                            <button class="checkout-continue-btn" type="button" onclick="continueToPayment()">
-                                <span>Continue to Payment</span>
-                                <span>&rarr;</span>
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-        </div>
-    </div>
-
 
     <!-- Mobile Railing Backdrop -->
     <div class="mobile-railing-backdrop" id="mobileRailingBackdrop"></div>
@@ -929,115 +234,61 @@
                         <img src="assets/icons/search.svg" width="18" alt="Search">
                         <input type="text" placeholder="Search for clothing, sneakers..." id="mobileSearchInput">
                     </div>
-                    <button class="modal-close-btn" onclick="toggleMobileSearchRailing(false)" style="width: 40px; height: 40px;">✕</button>
+                    <button class="modal-close-btn" onclick="toggleMobileSearchRailing(false)" style="width: 40px; height: 40px;" aria-label="Close search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
                 </div>
-
-                <div>
-                    <div class="search-section-header">
-                        <span class="search-section-title">Recent Searches</span>
-                        <span class="search-action-clear">Clear</span>
-                    </div>
-                    <div class="tags-flex-wrap">
-                        <button class="search-pill-tag">UKG</button>
-                        <button class="search-pill-tag">Grade 2</button>
-                        <button class="search-pill-tag">Grade 4</button>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="search-section-header">
-                        <span class="search-section-title">Popular Searches</span>
-                    </div>
-                    <div class="tags-flex-wrap">
-                        <button class="search-pill-tag">School Bags</button>
-                        <button class="search-pill-tag">English Books</button>
-                        <button class="search-pill-tag">Geometry Box</button>
-                        <button class="search-pill-tag">Grade 3</button>
-                        <button class="search-pill-tag">Grade 4</button>
-                    </div>
-                </div>
-
-                <div>
-                    <div class="search-section-header">
-                        <span class="search-section-title">Trending</span>
-                    </div>
-                    <div class="mobile-search-cards-grid">
-                        <div class="product-card">
-                            <a href="products.html" class="product-image-box">
-                                <img src="assets/images/products/1.png" alt="Product">
-                            </a>
-                            <div class="product-details">
-                                <div class="product-name"><a href="products.html">Shadow Graphic Heavyweight Tee</a></div>
-                                <div class="product-rating-row">
-                                    <span class="star-badge"></span>
-                                    <span>4.8</span>
-                                    <span class="rating-count">(124)</span>
-                                </div>
-                                <div class="product-action-row">
-                                    <div class="price-box-horizontal">
-                                        <span class="price-current">₹1,299</span>
-                                        <span class="price-old">₹1,699</span>
-                                    </div>
-                                    <button class="add-to-cart-btn" title="Add to cart">
-                                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3.33V12.67M3.33 8H12.67" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="product-card">
-                            <a href="products.html" class="product-image-box">
-                                <img src="assets/images/products/2.png" alt="Product">
-                            </a>
-                            <div class="product-details">
-                                <div class="product-name"><a href="products.html">Cyberpunk Acid-Wash Tee</a></div>
-                                <div class="product-rating-row">
-                                    <span class="star-badge"></span>
-                                    <span>4.7</span>
-                                    <span class="rating-count">(98)</span>
-                                </div>
-                                <div class="product-action-row">
-                                    <div class="price-box-horizontal">
-                                        <span class="price-current">₹1,449</span>
-                                        <span class="price-old">₹1,899</span>
-                                    </div>
-                                    <button class="add-to-cart-btn" title="Add to cart">
-                                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 3.33V12.67M3.33 8H12.67" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <div id="hype-mobile-search-results" class="hype-search-results-container"></div>
             </div>
 
             <!-- Rigorous 61px Right Buttons Column (Image 2) -->
-            
+
             <!-- Profile Drawer (Left inside Railing) -->
             <div class="railing-profile-content">
                 <div class="profile-content-container">
                     <div class="profile-greeting-header">
                         <div>
-                            <h2 class="profile-greeting-title">Hi, Ameen!<br>Good Morning ☀️</h2>
+                            <h2 class="profile-greeting-title">Hi, Ameen!<br>Good Morning <svg width="18" height="18"
+                                    viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round"
+                                    style="vertical-align: -2px; margin-left: 2px;">
+                                    <circle cx="12" cy="12" r="5"></circle>
+                                    <line x1="12" y1="1" x2="12" y2="3"></line>
+                                    <line x1="12" y1="21" x2="12" y2="23"></line>
+                                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                                    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                                    <line x1="1" y1="12" x2="3" y2="12"></line>
+                                    <line x1="21" y1="12" x2="23" y2="12"></line>
+                                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                                    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                                </svg></h2>
                         </div>
                     </div>
 
                     <div>
                         <div class="profile-sub-header">
                             <span>My Information</span>
-                            <span class="profile-edit-link">Edit</span>
+                            <span class="profile-edit-link" style="cursor: pointer;">Edit</span>
                         </div>
                         <div class="profile-info-list">
                             <div class="profile-info-item">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
                                 <span>Ameen Sarguroh</span>
                             </div>
                             <div class="profile-info-item">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path
+                                        d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                                    <polyline points="22,6 12,13 2,6" />
+                                </svg>
                                 <span>ameensarguroh@gmail.com</span>
                             </div>
                             <div class="profile-info-item">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path
+                                        d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                                </svg>
                                 <span>+91 99675 89330</span>
                             </div>
                         </div>
@@ -1047,52 +298,51 @@
                         <div class="profile-sub-header">
                             <span>My Account</span>
                         </div>
-                        <div class="profile-menu-list">
-                            <a href="#" class="profile-menu-item">
-                                <div class="profile-menu-left">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                                    <span>My wishlist</span>
-                                </div>
-                                <span class="profile-menu-arrow">›</span>
-                            </a>
-                            <a href="#" class="profile-menu-item">
-                                <div class="profile-menu-left">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                                    <span>My orders</span>
-                                </div>
-                                <span class="profile-menu-arrow">›</span>
-                            </a>
-                            <a href="#" class="profile-menu-item">
-                                <div class="profile-menu-left">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                                    <span>Returns & refunds</span>
-                                </div>
-                                <span class="profile-menu-arrow">›</span>
-                            </a>
-                            <a href="#" class="profile-menu-item">
-                                <div class="profile-menu-left">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                                    <span>Saved address</span>
-                                </div>
-                                <span class="profile-menu-arrow">›</span>
-                            </a>
-                            <a href="#" class="profile-menu-item">
-                                <div class="profile-menu-left">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                    <span>My preferences</span>
-                                </div>
-                                <span class="profile-menu-arrow">›</span>
-                            </a>
-                        </div>
+                                            <div class="profile-menu-list">
+                        <a href="profile.html#wishlist" class="profile-menu-item" data-tab="wishlist">
+                            <div class="profile-menu-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                                <span>My wishlist</span>
+                            </div>
+                            <span class="profile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+                        </a>
+                        <a href="profile.html#orders" class="profile-menu-item" data-tab="orders">
+                            <div class="profile-menu-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                                <span>My orders</span>
+                            </div>
+                            <span class="profile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+                        </a>
+                        <a href="profile.html#addresses" class="profile-menu-item" data-tab="addresses">
+                            <div class="profile-menu-left">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                <span>Saved address</span>
+                            </div>
+                            <span class="profile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
+                        </a>
+                    </div>
                     </div>
 
                     <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 6px;">
-                        <button class="profile-action-btn-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-                            <span>Change to left-handed mode</span>
+                        <button class="profile-action-btn-item profile-handed-mode-btn" data-action="toggle-handedness" id="mobileHandedModeBtn" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                                height="18"
+                                style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;">
+                                <polyline points="17 1 21 5 17 9" />
+                                <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                                <polyline points="7 23 3 19 7 15" />
+                                <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                            </svg>
+                            <span class="handedness-label">Change to left-handed mode</span>
                         </button>
-                        <button class="profile-action-btn-item">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        <button class="profile-action-btn-item profile-logout-btn" type="button">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18"
+                                height="18"
+                                style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                <polyline points="16 17 21 12 16 7" />
+                                <line x1="21" y1="12" x2="9" y2="12" />
+                            </svg>
                             <span>Log Out</span>
                         </button>
                     </div>
@@ -1107,117 +357,16 @@
                 </div>
 
                 <div class="cart-mobile-items">
-                    <!-- Item 1 -->
-                    <div class="cart-mobile-item">
-                        <img src="assets/images/products/1.png" alt="Roadtrip Varsity Jacket" class="cart-mobile-item-img">
-                        <div class="cart-mobile-item-details">
-                            <div class="cart-mobile-item-name">Roadtrip Varsity Jacket</div>
-                            <div class="cart-mobile-price-row">
-                                <span class="cart-mobile-price">₹300</span>
-                                <span class="cart-mobile-price-old">₹350</span>
-                                <span class="cart-item-save-badge">Save 22%</span>
-                            </div>
-                            <div class="cart-mobile-bottom-row">
-                                <div class="cart-mobile-qty">
-                                    <button class="cart-mobile-qty-btn">-</button>
-                                    <span class="cart-mobile-qty-val">1</span>
-                                    <button class="cart-mobile-qty-btn">+</button>
-                                </div>
-                                <div class="cart-mobile-actions">
-                                    <button class="cart-icon-btn" title="Wishlist">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                    </button>
-                                    <button class="cart-icon-btn delete-btn" title="Remove">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item 2 -->
-                    <div class="cart-mobile-item">
-                        <img src="assets/images/products/2.png" alt="Core White Sneakers" class="cart-mobile-item-img">
-                        <div class="cart-mobile-item-details">
-                            <div class="cart-mobile-item-name">Core White Sneakers</div>
-                            <div class="cart-mobile-price-row">
-                                <span class="cart-mobile-price">₹2,499</span>
-                                <span class="cart-mobile-price-old">₹3,200</span>
-                                <span class="cart-item-save-badge">Save 22%</span>
-                            </div>
-                            <div class="cart-mobile-bottom-row">
-                                <div class="cart-mobile-qty">
-                                    <button class="cart-mobile-qty-btn">-</button>
-                                    <span class="cart-mobile-qty-val">1</span>
-                                    <button class="cart-mobile-qty-btn">+</button>
-                                </div>
-                                <div class="cart-mobile-actions">
-                                    <button class="cart-icon-btn" title="Wishlist">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                    </button>
-                                    <button class="cart-icon-btn delete-btn" title="Remove">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Item 3 -->
-                    <div class="cart-mobile-item">
-                        <img src="assets/images/products/3.png" alt="Classic Denim Jacket" class="cart-mobile-item-img">
-                        <div class="cart-mobile-item-details">
-                            <div class="cart-mobile-item-name">Classic Denim Jacket</div>
-                            <div class="cart-mobile-price-row">
-                                <span class="cart-mobile-price">₹1,999</span>
-                                <span class="cart-mobile-price-old">₹2,800</span>
-                                <span class="cart-item-save-badge">Save 28%</span>
-                            </div>
-                            <div class="cart-mobile-bottom-row">
-                                <div class="cart-mobile-qty">
-                                    <button class="cart-mobile-qty-btn">-</button>
-                                    <span class="cart-mobile-qty-val">1</span>
-                                    <button class="cart-mobile-qty-btn">+</button>
-                                </div>
-                                <div class="cart-mobile-actions">
-                                    <button class="cart-icon-btn" title="Wishlist">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
-                                    </button>
-                                    <button class="cart-icon-btn delete-btn" title="Remove">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <!-- Dynamically rendered by js/cart.js -->
                 </div>
 
                 <!-- Mobile Order Summary -->
                 <div class="cart-mobile-summary">
-                    <div class="cart-summary-title">Order Summary</div>
-                    <div class="cart-summary-rows">
-                        <div class="cart-summary-row">
-                            <span>Subtotal (3 items)</span>
-                            <span class="cart-summary-val">₹1230</span>
-                        </div>
-                        <div class="cart-summary-row discount">
-                            <span>Discount</span>
-                            <span class="cart-summary-val">-₹30</span>
-                        </div>
-                        <div class="cart-summary-row">
-                            <span>Delivery</span>
-                            <span class="cart-summary-val">₹30</span>
-                        </div>
-                    </div>
-                    <hr class="cart-summary-divider">
-                    <div class="cart-summary-total">
-                        <span>Total</span>
-                        <span>₹1230</span>
-                    </div>
+                    <!-- Dynamically rendered by js/cart.js -->
                 </div>
 
                 <!-- Mobile Checkout Button -->
-                <button class="cart-mobile-checkout">Proceed to Checkout</button>
+                <button class="cart-mobile-checkout" disabled style="opacity: 0.5; cursor: not-allowed;">Cart is Empty</button>
             </div>
 
             <!-- Mobile Categories / Menu Drawer (Left inside Railing) -->
@@ -1227,72 +376,71 @@
                         <span class="menu-drawer-badge">Explore Catalog</span>
                         <h2 class="menu-drawer-title">Categories</h2>
                     </div>
-                    <button class="modal-close-btn" onclick="toggleMobileMenuRailing(false)" style="width: 40px; height: 40px;" title="Close Menu">✕</button>
                 </div>
 
                 <div class="mobile-menu-list">
-                    <a href="products.html?cat=new" class="mobile-menu-item">
+                    <a href="categories.html?cat=new" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>WHAT'S NEW</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=apparel" class="mobile-menu-item">
+                    <a href="categories.html?cat=apparel" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>APPAREL</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=sneakers" class="mobile-menu-item">
+                    <a href="categories.html?cat=sneakers" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>SNEAKERS</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=fitness-wearables" class="mobile-menu-item">
+                    <a href="categories.html?cat=fitness-wearables" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>FITNESS WEARABLES</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=hype" class="mobile-menu-item">
+                    <a href="categories.html?cat=hype" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>HYPE</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=perfumes" class="mobile-menu-item">
+                    <a href="categories.html?cat=perfumes" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>PERFUMES</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=accessories" class="mobile-menu-item">
+                    <a href="categories.html?cat=accessories" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>ACCESSORIES</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
-                    <a href="products.html?cat=brands" class="mobile-menu-item">
+                    <a href="categories.html?cat=brands" class="mobile-menu-item">
                         <div class="mobile-menu-item-left">
                             <span class="menu-item-dot"></span>
                             <span>BRANDS</span>
                         </div>
-                        <span class="mobile-menu-arrow">›</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
                 </div>
 
                 <div class="mobile-menu-footer">
                     <a href="categories.html" class="mobile-menu-all-link">
                         <span>View Full Directory</span>
-                        <span class="mobile-menu-arrow">→</span>
+                        <span class="mobile-menu-arrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></span>
                     </a>
                 </div>
             </div>
@@ -1309,7 +457,8 @@
 
                 <div class="rail-main">
                     <div class="rail-item active" id="railAllBtn" style="cursor: pointer;" title="All Categories">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FDEED9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FDEED9" stroke-width="2"
+                            stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
                             <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
                             <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
@@ -1317,16 +466,20 @@
                         </svg>
                         <span>All</span>
                     </div>
-                    <div class="rail-item" id="railCartBtn" style="cursor: pointer;" title="Cart">
+                    <div class="rail-item" id="railCartBtn" style="cursor: pointer; position: relative;" title="Cart">
                         <img src="assets/icons/cart.svg" style="width: 22px; height: 25px;" alt="Cart">
                         <span>Cart</span>
+                        <span class="cart-count-badge rail-cart-badge" data-cart-badge style="display:none;">0</span>
                     </div>
                     <div class="rail-item" id="railSearchBtn" style="cursor: pointer;" title="Search">
                         <img src="assets/icons/search.svg" style="width: 25px; height: 25px;" alt="Search">
                         <span>Search</span>
                     </div>
-                    <a href="index.html" class="rail-item">
-                        <img src="assets/icons/home.svg" style="width: 28.42px; height: 30px;" alt="Home">
+                    <a href="index.html" class="rail-item" title="Home">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FDEED9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+                        </svg>
                         <span>Home</span>
                     </a>
                 </div>
@@ -1334,13 +487,14 @@
         </div>
     </aside>
 
-    
+
     <!-- MAIN CATEGORIES CONTENT CONTAINER -->
     <main class="categories-container">
 
         <!-- Hero Feature Banner -->
         <div class="category-hero-banner">
-            <img src="assets/images/banners/hero.png" onerror="this.src='assets/images/banners/hero-1.png'" class="category-hero-img" alt="Hype Feature Banner">
+            <img src="assets/images/banners/hero-1.png" onerror="this.src='assets/images/banners/hero-1.png'"
+                class="category-hero-img" alt="Hype Feature Banner">
         </div>
 
         <!-- Full-width Search Bar -->
@@ -1365,139 +519,130 @@
         <div class="category-cards-grid" id="categoryCardsGrid">
 
             <!-- Card 1: Men's Clothing -->
-            <a href="products.html?cat=men" class="category-card-item" data-category="clothing men">
-                <img src="assets/images/categories/men.png" onerror="this.src='assets/images/products/1.png'" class="category-card-bg" alt="Men's Clothing">
+            <a href="categories.html?cat=men" class="category-card-item" data-category="clothing men">
+                <img src="assets/images/products/1.png" onerror="this.src='assets/images/products/1.png'"
+                    class="category-card-bg" alt="Men's Clothing">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Men</span>
                     <h2 class="category-title">Men's Clothing</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 2: Women's Clothing -->
-            <a href="products.html?cat=women" class="category-card-item" data-category="clothing women">
-                <img src="assets/images/categories/women.png" onerror="this.src='assets/images/products/2.png'" class="category-card-bg" alt="Women's Clothing">
+            <a href="categories.html?cat=women" class="category-card-item" data-category="clothing women">
+                <img src="assets/images/products/2.png" onerror="this.src='assets/images/products/2.png'"
+                    class="category-card-bg" alt="Women's Clothing">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Women</span>
                     <h2 class="category-title">Women's Clothing</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 3: Sneakers -->
-            <a href="products.html?cat=sneakers" class="category-card-item" data-category="footwear sneakers">
-                <img src="assets/images/categories/sneakers.png" onerror="this.src='assets/images/products/3.png'" class="category-card-bg" alt="Sneakers">
+            <a href="categories.html?cat=sneakers" class="category-card-item" data-category="footwear sneakers">
+                <img src="assets/images/products/3.png" onerror="this.src='assets/images/products/3.png'"
+                    class="category-card-bg" alt="Sneakers">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Footwear</span>
                     <h2 class="category-title">Sneakers</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 4: Hoodies -->
-            <a href="products.html?cat=hoodies" class="category-card-item" data-category="clothing hoodies">
-                <img src="assets/images/categories/hoodies.png" onerror="this.src='assets/images/products/4.png'" class="category-card-bg" alt="Hoodies">
+            <a href="categories.html?cat=hoodies" class="category-card-item" data-category="clothing hoodies">
+                <img src="assets/images/products/4.png" onerror="this.src='assets/images/products/4.png'"
+                    class="category-card-bg" alt="Hoodies">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Hoodies</span>
                     <h2 class="category-title">Hoodies</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 5: Jackets -->
-            <a href="products.html?cat=jackets" class="category-card-item" data-category="clothing jackets">
-                <img src="assets/images/categories/jackets.png" onerror="this.src='assets/images/products/5.png'" class="category-card-bg" alt="Jackets">
+            <a href="categories.html?cat=jackets" class="category-card-item" data-category="clothing jackets">
+                <img src="assets/images/products/5.png" onerror="this.src='assets/images/products/5.png'"
+                    class="category-card-bg" alt="Jackets">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Jackets</span>
                     <h2 class="category-title">Jackets</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 6: T-Shirts -->
-            <a href="products.html?cat=tshirts" class="category-card-item" data-category="clothing tshirts">
-                <img src="assets/images/categories/tshirts.png" onerror="this.src='assets/images/products/6.png'" class="category-card-bg" alt="T-Shirts">
+            <a href="categories.html?cat=tshirts" class="category-card-item" data-category="clothing tshirts">
+                <img src="assets/images/products/6.png" onerror="this.src='assets/images/products/6.png'"
+                    class="category-card-bg" alt="T-Shirts">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">T-Shirts</span>
                     <h2 class="category-title">T-Shirts</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 7: Pants -->
-            <a href="products.html?cat=pants" class="category-card-item" data-category="clothing pants">
-                <img src="assets/images/categories/pants.png" onerror="this.src='assets/images/products/1.png'" class="category-card-bg" alt="Pants">
+            <a href="categories.html?cat=pants" class="category-card-item" data-category="clothing pants">
+                <img src="assets/images/products/1.png" onerror="this.src='assets/images/products/1.png'"
+                    class="category-card-bg" alt="Pants">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Pants</span>
                     <h2 class="category-title">Pants</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
             <!-- Card 8: Accessories -->
-            <a href="products.html?cat=accessories" class="category-card-item" data-category="accessories">
-                <img src="assets/images/categories/accessories.png" onerror="this.src='assets/images/products/2.png'" class="category-card-bg" alt="Accessories">
+            <a href="categories.html?cat=accessories" class="category-card-item" data-category="accessories">
+                <img src="assets/images/products/2.png" onerror="this.src='assets/images/products/2.png'"
+                    class="category-card-bg" alt="Accessories">
                 <div class="category-card-overlay"></div>
                 <div class="category-card-content">
                     <span class="category-tag-sub">Accessories</span>
                     <h2 class="category-title">Accessories</h2>
-                    <span class="category-explore-link">Explore Now →</span>
+                    <span class="category-explore-link">Explore Now ?</span>
                 </div>
             </a>
 
         </div>
 
+        <!-- Category Products Listing Section -->
+        <section class="category-products-section" id="categoryProductsSection">
+            <div class="category-section-header">
+                <div>
+                    <h2 class="category-products-heading" id="categoryProductsHeading">All Products</h2>
+                    <span class="category-products-count" id="categoryProductsCount">Showing products...</span>
+                </div>
+            </div>
+
+            <!-- Responsive Product Cards Grid -->
+            <div class="category-products-grid" id="categoryProductsGrid">
+                <!-- Dynamically populated by js/search.js -->
+            </div>
+        </section>
+
+    
+    <div id="hypeFooterMount"></div>
+  
     </main>
 
-    <script src="js/search.js?v=2"></script>
-    <script>
-        // Interactive Categories Filter Chips & Search Filter
-        document.addEventListener('DOMContentLoaded', () => {
-            const chips = document.querySelectorAll('.deck-chip');
-            const cards = document.querySelectorAll('.category-card-item');
-            const searchInput = document.getElementById('categoriesSearchInput');
-
-            function applyFilter() {
-                const activeChip = document.querySelector('.deck-chip.active');
-                const selectedCat = activeChip ? activeChip.getAttribute('data-cat') : 'all';
-                const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
-
-                cards.forEach(card => {
-                    const cardCat = card.getAttribute('data-category') || '';
-                    const title = (card.querySelector('.category-title')?.textContent || '').toLowerCase();
-                    const sub = (card.querySelector('.category-tag-sub')?.textContent || '').toLowerCase();
-
-                    const matchesCat = (selectedCat === 'all') || cardCat.includes(selectedCat);
-                    const matchesSearch = !query || title.includes(query) || sub.includes(query);
-
-                    if (matchesCat && matchesSearch) {
-                        card.style.display = 'flex';
-                    } else {
-                        card.style.display = 'none';
-                    }
-                });
-            }
-
-            chips.forEach(chip => {
-                chip.addEventListener('click', () => {
-                    chips.forEach(c => c.classList.remove('active'));
-                    chip.classList.add('active');
-                    applyFilter();
-                });
-            });
-
-            if (searchInput) {
-                searchInput.addEventListener('input', applyFilter);
-            }
-        });
-    </script>
+    <script src="js/custom-ui.js?v=66"></script>
+    <script src="js/customer-auth.js?v=66"></script>
+    <script src="js/cart.js?v=66"></script>
+    <script src="js/search.js?v=69"></script>
+  <script src="js/footer.js?v=66" defer></script>
+    <script src="js/search-engine.js?v=66"></script>
 </body>
 
 </html>
+

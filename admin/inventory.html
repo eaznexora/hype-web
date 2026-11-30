@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HYPE Admin - Inventory &amp; Stock Tracking</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Admin Stylesheet -->
+  <link rel="stylesheet" href="../css/admin.css?v=66">
+  <style>
+    /* Scoped Inventory Management Styles */
+    .stock-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: capitalize;
+    }
+    .stock-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .stock-optimal {
+      background: rgba(34, 197, 94, 0.12);
+      color: #4ADE80;
+      border: 1px solid rgba(34, 197, 94, 0.25);
+    }
+    .stock-optimal .stock-dot {
+      background: #4ADE80;
+      box-shadow: 0 0 6px rgba(74, 222, 128, 0.6);
+    }
+    .stock-low {
+      background: rgba(245, 158, 11, 0.12);
+      color: #FBBF24;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+    }
+    .stock-low .stock-dot {
+      background: #FBBF24;
+      box-shadow: 0 0 6px rgba(251, 191, 36, 0.6);
+    }
+    .stock-out {
+      background: rgba(239, 68, 68, 0.12);
+      color: #F87171;
+      border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+    .stock-out .stock-dot {
+      background: #F87171;
+      box-shadow: 0 0 6px rgba(248, 113, 113, 0.6);
+    }
+    .status-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: rgba(14, 165, 233, 0.12);
+      color: #38BDF8;
+      border: 1px solid rgba(14, 165, 233, 0.25);
+    }
+    .status-hidden-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.1);
+      color: #F87171;
+      border: 1px solid rgba(239, 68, 68, 0.2);
+    }
+    .stock-input-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stock-number-input {
+      width: 76px;
+      height: 34px;
+      padding: 4px 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
+      color: #F8FAFC;
+      font-family: 'JetBrains Mono', monospace, ui-monospace;
+      font-weight: 700;
+      font-size: 13px;
+      text-align: center;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+    .stock-number-input:focus {
+      border-color: rgba(99, 102, 241, 0.6);
+      background: rgba(20, 30, 55, 0.95);
+      box-shadow: 0 0 8px rgba(99, 102, 241, 0.3);
+    }
+    .stock-update-btn {
+      height: 34px;
+      width: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(37, 99, 235, 0.4);
+      color: #60A5FA;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .stock-update-btn:hover {
+      background: rgba(37, 99, 235, 0.4);
+      color: #FFFFFF;
+      border-color: rgba(37, 99, 235, 0.7);
+    }
+    .stock-update-btn.success {
+      background: rgba(34, 197, 94, 0.25);
+      border-color: rgba(34, 197, 94, 0.6);
+      color: #4ADE80;
+    }
+    .sku-thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #0B1120;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- LEFT SIDEBAR (Managed dynamically by js/admin-sidebar.js) -->
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <!-- Mobile Overlay Backdrop -->
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="admin-main">
+      <!-- 1. Single-Row Topbar -->
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Navigation">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-title-box">
+            <h1 class="topbar-title">Inventory</h1>
+          </div>
+        </div>
+
+        <div class="topbar-actions" style="display: flex; align-items: center; gap: 12px; flex-wrap: nowrap;">
+          <button class="btn-glass" id="inventoryRefreshBtnTop" title="Refresh Live Inventory">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refresh</span>
+          </button>
+
+          <!-- Admin Avatar Pill -->
+          <div class="admin-avatar-pill">
+            <div class="admin-avatar-img">HA</div>
+            <div class="admin-avatar-info">
+              <span class="admin-avatar-name" id="adminUserDisplayName">HYPE Master</span>
+              <span class="admin-avatar-role">Super Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. Workspace Area -->
+      <div class="admin-workspace">
+        
+        <!-- 4 Compact KPI Cards (No Filler Sub-Labels) -->
+        <div class="kpi-cards-grid" style="margin-bottom: 20px;">
+          <!-- 1. Total SKUs -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Total SKUs</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiTotalSKUs">0</div>
+          </div>
+
+          <!-- 2. Optimal Stock -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Optimal Stock</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                  <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiOptimalStock" style="color: #4ADE80;">0</div>
+          </div>
+
+          <!-- 3. Low Stock (≤ 10) -->
+          <div class="kpi-card highlight-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Low Stock (&le; 10)</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiLowStock" style="color: #FBBF24;">0</div>
+          </div>
+
+          <!-- 4. Out of Stock / Hidden -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Out of Stock / Hidden</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiOutOfStockOrHidden" style="color: #F87171;">0</div>
+          </div>
+        </div>
+
+        <!-- Main Inventory Table Card -->
+        <div class="admin-card">
+          <!-- Filter Tabs & Real-Time Search -->
+          <div class="admin-card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; flex-wrap: wrap;">
+            <!-- Filter Pills -->
+            <div class="timeframe-pills" id="inventoryFilterPills">
+              <button class="timeframe-pill active" data-inventory-filter="all">All SKUs</button>
+              <button class="timeframe-pill" data-inventory-filter="optimal">Optimal</button>
+              <button class="timeframe-pill" data-inventory-filter="low-stock">Low Stock</button>
+              <button class="timeframe-pill" data-inventory-filter="out-of-stock">Out of Stock</button>
+              <button class="timeframe-pill" data-inventory-filter="hidden">Hidden</button>
+            </div>
+            <!-- Live Search -->
+            <div class="cart-search-wrapper" style="position: relative;">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: #94A3B8;">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="inventorySearchInput" class="search-input" placeholder="Search SKU name, slug, category..." autocomplete="off" style="padding-left: 34px;">
+            </div>
+          </div>
+
+          <!-- Table Container -->
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category &amp; Slug</th>
+                  <th>Stock Health</th>
+                  <th>Available Stock</th>
+                  <th>Storefront Status</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryTbody">
+                <!-- Dynamically populated by js/inventory-admin.js -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Clean Minimal Empty State Container -->
+          <div id="inventoryEmptyState" style="display:none; padding: 56px 20px; text-align: center;">
+            <div style="width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: center; color: #94A3B8;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                <polyline points="2 17 12 22 22 17"></polyline>
+                <polyline points="2 12 12 17 22 12"></polyline>
+              </svg>
+            </div>
+            <h3 style="font-size: 15px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">No Inventory SKUs Found</h3>
+            <p style="font-size: 12.5px; color: #64748B; max-width: 380px; margin: 0 auto;" id="inventoryEmptyMessage">
+              There are currently no products matching this filter.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Scripts -->
+  <script src="../js/custom-ui.js?v=66"></script>
+  <script src="../js/admin-sidebar.js?v=66"></script>
+  <script src="../js/inventory-admin.js?v=66"></script>
+</body>
+</html>

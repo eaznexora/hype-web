@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Settings | HYPE Master Admin</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/admin.css?v=66">
+  <style>
+    .settings-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .settings-tab-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #94a3b8;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-family: 'Manrope', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .settings-tab-btn:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .settings-tab-btn.active {
+      background: rgba(232, 197, 142, 0.16);
+      border-color: rgba(232, 197, 142, 0.45);
+      color: #E8C58E;
+    }
+    .settings-panel {
+      display: none;
+    }
+    .settings-panel.active {
+      display: block;
+    }
+    .glass-card {
+      background: rgba(18, 22, 31, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .glass-card h2 {
+      font-family: 'Urbanist', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #fff;
+      margin: 0 0 18px 0;
+    }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .form-field label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .char-counter {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+    .char-counter.over {
+      color: #f87171;
+    }
+    .form-input, .form-textarea {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: #fff;
+      font-family: 'Manrope', sans-serif;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+      box-sizing: border-box;
+    }
+    .form-input:focus, .form-textarea:focus {
+      border-color: rgba(232, 197, 142, 0.6);
+    }
+    .permissions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .perm-check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    .perm-check input {
+      accent-color: #E8C58E;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .btn-primary-gold {
+      background: linear-gradient(135deg, #E8C58E, #c99d56);
+      color: #0b0f17;
+      border: none;
+      padding: 11px 22px;
+      border-radius: 10px;
+      font-family: 'Manrope', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-primary-gold:hover { opacity: 0.9; }
+    .subadmin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .subadmin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      flex-wrap: wrap;
+    }
+    .subadmin-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .subadmin-email {
+      font-weight: 600;
+      color: #fff;
+      font-size: 0.95rem;
+    }
+    .subadmin-perms {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .perm-pill {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(232, 197, 142, 0.12);
+      color: #E8C58E;
+      border: 1px solid rgba(232, 197, 142, 0.25);
+    }
+    .subadmin-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-sm-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sm-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #f87171;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .settings-toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(18, 22, 31, 0.95);
+      border: 1px solid rgba(232, 197, 142, 0.4);
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      z-index: 9999;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div>
+            <h1 class="page-title">Settings</h1>
+          </div>
+        </div>
+      </header>
+
+      <div class="admin-content">
+        <div class="settings-tabs" id="settingsTabs">
+          <button class="settings-tab-btn active" data-tab="subadmins" id="tabBtnSubadmins">Sub-Admins &amp; Access</button>
+          <button class="settings-tab-btn" data-tab="social" id="tabBtnSocial">Footer Social Links</button>
+          <button class="settings-tab-btn" data-tab="seo" id="tabBtnSeo">Homepage SEO</button>
+        </div>
+
+        <!-- TAB 1: Sub-Admins & Section Access -->
+        <section class="settings-panel active" id="panelSubadmins">
+          <div class="glass-card">
+            <h2 id="subadminFormTitle">Add Sub-Admin</h2>
+            <form id="subadminForm">
+              <input type="hidden" id="editingSubadminId" value="">
+              <div class="form-grid-2">
+                <div class="form-field">
+                  <label for="subadminEmail">Email</label>
+                  <input type="email" id="subadminEmail" class="form-input" placeholder="staff@hype.com" required>
+                </div>
+                <div class="form-field">
+                  <label for="subadminPassword">Password <span id="pwOptionalHint" style="color:#94a3b8;font-weight:400;display:none;">(leave blank to keep)</span></label>
+                  <input type="password" id="subadminPassword" class="form-input" placeholder="Min 6 characters">
+                </div>
+              </div>
+              <div class="form-field">
+                <label>Allowed Sidebar Sections</label>
+                <div class="permissions-grid" id="permissionsGrid"></div>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;">
+                <button type="submit" class="btn-primary-gold" id="subadminSubmitBtn">Add Sub-Admin</button>
+                <button type="button" class="btn-sm-ghost" id="cancelEditSubadminBtn" style="display:none;">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="glass-card">
+            <h2>Sub-Admins</h2>
+            <div class="subadmin-list" id="subadminList">
+              <p style="color:#94a3b8;font-size:0.88rem;">Loading...</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Footer Social Links -->
+        <section class="settings-panel" id="panelSocial">
+          <div class="glass-card">
+            <h2>Footer Social Links</h2>
+            <form id="socialLinksForm">
+              <div class="form-grid-2">
+                <div class="form-field">
+                  <label for="socialInstagram">Instagram URL</label>
+                  <input type="url" id="socialInstagram" class="form-input" placeholder="https://instagram.com/hype">
+                </div>
+                <div class="form-field">
+                  <label for="socialFacebook">Facebook URL</label>
+                  <input type="url" id="socialFacebook" class="form-input" placeholder="https://facebook.com/hype">
+                </div>
+                <div class="form-field">
+                  <label for="socialTiktok">TikTok URL</label>
+                  <input type="url" id="socialTiktok" class="form-input" placeholder="https://tiktok.com/@hype">
+                </div>
+                <div class="form-field">
+                  <label for="socialYoutube">YouTube URL</label>
+                  <input type="url" id="socialYoutube" class="form-input" placeholder="https://youtube.com/@hype">
+                </div>
+              </div>
+              <button type="submit" class="btn-primary-gold">Save Social Links</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 3: Homepage SEO Settings -->
+        <section class="settings-panel" id="panelSeo">
+          <div class="glass-card">
+            <h2>Homepage SEO Settings</h2>
+            <form id="seoSettingsForm">
+              <div class="form-field">
+                <label for="seoTitle">
+                  <span>Site Title</span>
+                  <span class="char-counter" id="seoTitleCounter">0/60</span>
+                </label>
+                <input type="text" id="seoTitle" class="form-input" maxlength="100" placeholder="HYPE - Premium Streetwear &amp; Sneakers">
+              </div>
+              <div class="form-field">
+                <label for="seoMetaDescription">
+                  <span>Meta Description</span>
+                  <span class="char-counter" id="seoDescCounter">0/160</span>
+                </label>
+                <textarea id="seoMetaDescription" class="form-textarea" rows="3" maxlength="250" placeholder="Shop the latest streetwear drops, oversized tees, hoodies, and exclusive sneakers."></textarea>
+              </div>
+              <button type="submit" class="btn-primary-gold">Save SEO Settings</button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div class="settings-toast" id="settingsToast"></div>
+
+  <script src="../js/admin-sidebar.js?v=66"></script>
+  <script src="../js/settings-admin.js?v=66"></script>
+</body>
+</html>

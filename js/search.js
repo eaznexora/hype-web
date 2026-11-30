@@ -50,13 +50,25 @@ function isMobileRailingOpen() {
     return false;
 }
 
+function isPdpDescModalOpen() {
+    const el = document.getElementById('pdpDescModal');
+    return el && el.classList.contains('active');
+}
+
+function isPdpLightboxOpen() {
+    const el = document.getElementById('pdpLightboxModal');
+    return el && el.classList.contains('active');
+}
+
 function isAnyOverlayOpen() {
     return isShippingModalOpen() ||
            isCheckoutModalOpen() ||
            isDesktopSearchOpen() ||
            isDesktopProfileOpen() ||
            isDesktopCartOpen() ||
-           isMobileRailingOpen();
+           isMobileRailingOpen() ||
+           isPdpDescModalOpen() ||
+           isPdpLightboxOpen();
 }
 
 function notifyOverlayOpened(modalId) {
@@ -111,6 +123,11 @@ function closeAllOverlays(immediate) {
     toggleDesktopSearch(false);
     toggleDesktopProfile(false);
     toggleDesktopCart(false);
+    const descModal = document.getElementById('pdpDescModal');
+    if (descModal) descModal.classList.remove('active');
+    const lightboxModal = document.getElementById('pdpLightboxModal');
+    if (lightboxModal) lightboxModal.classList.remove('active');
+    document.body.style.overflow = '';
     if (typeof closeAllMobileDrawers === 'function') {
         closeAllMobileDrawers(immediate);
     }
@@ -185,17 +202,213 @@ function toggleDesktopSearch(open) {
 // ==========================================
 // 2. DESKTOP PROFILE DRAWER (>= 1024px)
 // ==========================================
+// Helper: Check customer auth and update drawer UI
+function updateProfileDrawerUI() {
+    try {
+        const raw = localStorage.getItem('hype_user_data');
+        if (!raw) return;
+        const user = JSON.parse(raw);
+        if (!user) return;
+
+        // Desktop Drawer
+        const desktopDrawer = document.getElementById('desktopProfileOverlay');
+        if (desktopDrawer) {
+            const titleEl = desktopDrawer.querySelector('.profile-greeting-title');
+            if (titleEl) {
+                const firstName = user.name ? user.name.split(' ')[0] : 'Member';
+                titleEl.innerHTML = `Hi, ${firstName}!<br>Welcome Back <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-left: 2px;"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
+            }
+            const items = desktopDrawer.querySelectorAll('.profile-info-item span');
+            if (items.length >= 3) {
+                items[0].textContent = user.name || 'HYPE Member';
+                items[1].textContent = user.email || '';
+                items[2].textContent = user.phone ? `+91 ${user.phone}` : 'No phone linked';
+            }
+        }
+
+        // Mobile Drawer
+        const mobileDrawer = document.querySelector('.mobile-railing');
+        if (mobileDrawer) {
+            const titleEl = mobileDrawer.querySelector('.profile-greeting-title');
+            if (titleEl) {
+                const firstName = user.name ? user.name.split(' ')[0] : 'Member';
+                titleEl.innerHTML = `Hi, ${firstName}!<br>Welcome Back`;
+            }
+            const items = mobileDrawer.querySelectorAll('.profile-info-item span');
+            if (items.length >= 3) {
+                items[0].textContent = user.name || 'HYPE Member';
+                items[1].textContent = user.email || '';
+                items[2].textContent = user.phone ? `+91 ${user.phone}` : 'No phone linked';
+            }
+        }
+    } catch (_) {}
+}
+
+// Helper: Inline Profile Edit inside Drawer
+function openDrawerProfileEdit(container) {
+    if (!container) return;
+    const infoList = container.querySelector('.profile-info-list');
+    const existingForm = container.querySelector('.drawer-edit-form');
+    if (existingForm) {
+        existingForm.remove();
+        if (infoList) infoList.style.display = 'flex';
+        return;
+    }
+    if (!infoList) return;
+
+    let user = {};
+    try {
+        user = JSON.parse(localStorage.getItem('hype_user_data') || '{}');
+    } catch (_) {}
+
+    const form = document.createElement('form');
+    form.className = 'drawer-edit-form';
+    form.style.cssText = 'display: flex; flex-direction: column; gap: 8px; margin-top: 10px; background: rgba(18, 25, 40, 0.7); border: 1px solid rgba(92, 98, 131, 0.35); border-radius: 12px; padding: 12px;';
+    form.innerHTML = `
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+            <label style="font-size: 11px; color: #94A3B8; text-transform: uppercase; font-weight: 600;">Full Name</label>
+            <input type="text" name="name" value="${user.name || ''}" required style="background: rgba(11, 17, 32, 0.85); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #FFFFFF; font-size: 13px; padding: 6px 10px; height: 34px; width: 100%; box-sizing: border-box; outline: none;">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+            <label style="font-size: 11px; color: #94A3B8; text-transform: uppercase; font-weight: 600;">Email</label>
+            <input type="email" name="email" value="${user.email || ''}" required style="background: rgba(11, 17, 32, 0.85); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #FFFFFF; font-size: 13px; padding: 6px 10px; height: 34px; width: 100%; box-sizing: border-box; outline: none;">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 3px;">
+            <label style="font-size: 11px; color: #94A3B8; text-transform: uppercase; font-weight: 600;">Mobile Number (+91)</label>
+            <div style="display: flex; gap: 6px;">
+                <span style="display: inline-flex; align-items: center; justify-content: center; background: rgba(35, 44, 69, 0.6); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 0 8px; font-size: 12px; font-weight: 700; color: #FFEABD;">+91</span>
+                <input type="tel" name="phone" maxlength="10" placeholder="10-digit number" value="${user.phone || ''}" style="flex: 1; background: rgba(11, 17, 32, 0.85); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #FFFFFF; font-size: 13px; padding: 6px 10px; height: 34px; box-sizing: border-box; outline: none;">
+            </div>
+        </div>
+        <div class="drawer-edit-error" style="color: #F87171; font-size: 11.5px; display: none;"></div>
+        <div style="display: flex; gap: 8px; margin-top: 4px;">
+            <button type="button" class="drawer-edit-cancel" style="flex: 1; height: 32px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; color: #CBD5E1; font-size: 12px; font-weight: 600; cursor: pointer;">Cancel</button>
+            <button type="submit" class="drawer-edit-save" style="flex: 1; height: 32px; background: linear-gradient(135deg, #FFEABD 0%, #E6C887 100%); border: none; border-radius: 8px; color: #0C1324; font-size: 12px; font-weight: 700; cursor: pointer;">Save</button>
+        </div>
+    `;
+
+    infoList.style.display = 'none';
+    infoList.parentNode.insertBefore(form, infoList.nextSibling);
+
+    const cancelBtn = form.querySelector('.drawer-edit-cancel');
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+            form.remove();
+            infoList.style.display = 'flex';
+        });
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const saveBtn = form.querySelector('.drawer-edit-save');
+        const errEl = form.querySelector('.drawer-edit-error');
+        if (errEl) errEl.style.display = 'none';
+
+        const name = form.name.value.trim();
+        const email = form.email.value.trim();
+        let phone = form.phone.value.trim().replace(/[\s\-\+]/g, '');
+        if (phone.length === 12 && phone.startsWith('91')) phone = phone.slice(2);
+        else if (phone.length === 11 && phone.startsWith('0')) phone = phone.slice(1);
+
+        if (phone && !/^[6-9]\d{9}$/.test(phone)) {
+            if (errEl) {
+                errEl.textContent = 'Please enter a valid 10-digit Indian mobile number.';
+                errEl.style.display = 'block';
+            }
+            return;
+        }
+
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+        }
+
+        try {
+            const token = localStorage.getItem('hype_user_token');
+            const res = await fetch('/api/auth/profile', {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ name, email, phone })
+            });
+            const data = await res.json();
+            if (data.success && data.user) {
+                localStorage.setItem('hype_user_data', JSON.stringify(data.user));
+                updateProfileDrawerUI();
+                form.remove();
+                infoList.style.display = 'flex';
+            } else {
+                if (errEl) {
+                    errEl.textContent = data.error || 'Failed to update profile.';
+                    errEl.style.display = 'block';
+                }
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Save';
+                }
+            }
+        } catch (err) {
+            if (errEl) {
+                errEl.textContent = 'Network error while updating profile.';
+                errEl.style.display = 'block';
+            }
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+            }
+        }
+    });
+}
+
 function toggleDesktopProfile(open) {
-    const overlay = document.getElementById('desktopProfileOverlay');
+    const overlay = document.getElementById('desktopProfileOverlay') || document.getElementById('desktopProfileDropdown');
     const profileBtn = document.getElementById('desktopProfileBtn');
-    if (!overlay) return;
+
+    if (open === false) {
+        if (overlay) overlay.classList.remove('active', 'open');
+        if (profileBtn) {
+            profileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" alt="Profile">';
+            profileBtn.setAttribute('title', 'Profile');
+        }
+        document.body.style.overflow = '';
+        notifyOverlayClosed();
+        return;
+    }
+
+    // Auth-gate: Redirect to login if customer is not logged in
+    if (!localStorage.getItem('hype_user_token')) {
+        const isPages = window.location.pathname.includes('/pages/');
+        const target = isPages ? 'profile.html' : 'profile.html';
+        window.location.href = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(target);
+        return;
+    }
+
+    if (!overlay) {
+        const isPages = window.location.pathname.includes('/pages/');
+        window.location.href = isPages ? 'profile.html' : 'profile.html';
+        return;
+    }
 
     const shouldOpen = (open !== undefined) ? open : !overlay.classList.contains('active');
 
     if (shouldOpen) {
+        updateProfileDrawerUI();
         toggleDesktopSearch(false);
         toggleDesktopCart(false);
+        if (typeof window.closeDesktopCart === 'function') {
+            window.closeDesktopCart();
+        }
+        const cartOverlay = document.getElementById('desktopCartOverlay');
+        if (cartOverlay) cartOverlay.classList.remove('active', 'open');
+        const cartDropdown = document.getElementById('desktopCartDropdown');
+        if (cartDropdown) cartDropdown.classList.remove('active', 'open');
+
         overlay.classList.add('active');
+        if (overlay.classList.contains('desktop-profile-dropdown')) {
+            overlay.classList.add('open');
+        }
         if (profileBtn) {
             profileBtn.innerHTML = '<span style="font-size: 20px; font-weight: bold; color: #FFFFFF; line-height: 1;">✕</span>';
             profileBtn.setAttribute('title', 'Close Profile');
@@ -203,7 +416,7 @@ function toggleDesktopProfile(open) {
         document.body.style.overflow = 'hidden';
         notifyOverlayOpened('desktopProfile');
     } else {
-        overlay.classList.remove('active');
+        overlay.classList.remove('active', 'open');
         if (profileBtn) {
             profileBtn.innerHTML = '<img src="' + getAssetPath('icons/profile.svg') + '" alt="Profile">';
             profileBtn.setAttribute('title', 'Profile');
@@ -293,6 +506,15 @@ function toggleMobileProfileRailing(open, immediate) {
     const shouldOpen = (open !== undefined) ? open : !railing.classList.contains('profile-expanded');
 
     if (shouldOpen) {
+        // Auth-gate: Redirect to login if customer is not logged in
+        if (!localStorage.getItem('hype_user_token')) {
+            const isPages = window.location.pathname.includes('/pages/');
+            const target = isPages ? 'profile.html' : 'profile.html';
+            window.location.href = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(target);
+            return;
+        }
+
+        updateProfileDrawerUI();
         if (railing.classList.contains('search-expanded')) toggleMobileSearchRailing(false, true);
         if (railing.classList.contains('cart-expanded')) toggleMobileCartRailing(false, true);
         if (railing.classList.contains('menu-expanded')) toggleMobileMenuRailing(false, true);
@@ -313,6 +535,9 @@ function toggleMobileProfileRailing(open, immediate) {
         }
         document.body.style.overflow = 'hidden';
         notifyOverlayOpened('mobileProfile');
+        if (typeof window.syncHandednessButtons === 'function') {
+            window.syncHandednessButtons();
+        }
     } else {
         if (!railing.classList.contains('profile-expanded')) return;
 
@@ -368,14 +593,24 @@ function toggleDesktopCart(open) {
         }
         document.body.style.overflow = 'hidden';
         notifyOverlayOpened('desktopCart');
+        if (window.HypeCart?.render) {
+            window.HypeCart.render();
+        } else if (window.hypeCart?.render) {
+            window.hypeCart.render();
+        }
     } else {
         overlay.classList.remove('active');
         if (cartBtn) {
-            cartBtn.innerHTML = '<img src="' + getAssetPath('icons/cart.svg') + '" alt="Cart">';
+            cartBtn.innerHTML = '<img src="' + getAssetPath('icons/cart.svg') + '" alt="Cart"><span class="cart-count-badge desktop-cart-badge" data-cart-badge style="display:none;">0</span>';
             cartBtn.setAttribute('title', 'Cart');
         }
         document.body.style.overflow = '';
         notifyOverlayClosed();
+        if (window.HypeCart?.updateBadges) {
+            window.HypeCart.updateBadges();
+        } else if (window.hypeCart?.updateBadges) {
+            window.hypeCart.updateBadges();
+        }
     }
 }
 
@@ -408,6 +643,11 @@ function toggleMobileCartRailing(open, immediate) {
         if (backdrop) backdrop.classList.add('active');
         document.body.style.overflow = 'hidden';
         notifyOverlayOpened('mobileCart');
+        if (window.HypeCart?.render) {
+            window.HypeCart.render();
+        } else if (window.hypeCart?.render) {
+            window.hypeCart.render();
+        }
     } else {
         if (!railing.classList.contains('cart-expanded')) return;
 
@@ -415,6 +655,9 @@ function toggleMobileCartRailing(open, immediate) {
             railing.classList.remove('cart-expanded', 'drawer-closing');
             if (cartBtn) cartBtn.classList.remove('active');
             notifyOverlayClosed();
+            if (window.HypeCart?.updateBadges) {
+                window.HypeCart.updateBadges();
+            }
             return;
         }
 
@@ -433,6 +676,9 @@ function toggleMobileCartRailing(open, immediate) {
             }
             document.body.style.overflow = '';
             notifyOverlayClosed();
+            if (window.HypeCart?.updateBadges) {
+                window.HypeCart.updateBadges();
+            }
         }, 200);
     }
 }
@@ -584,92 +830,53 @@ function closeAllMobileDrawers(immediate) {
 // 8. CHECKOUT & SHIPPING MODAL CONTROLLERS
 // ==========================================
 function toggleCheckoutModal(open) {
-    const modal = document.getElementById('checkoutModalBackdrop');
-    if (!modal) return;
-
-    const shouldOpen = (open !== undefined) ? open : !modal.classList.contains('active');
-
-    if (shouldOpen) {
-        // Close other drawers/modals first
-        toggleDesktopCart(false);
-        toggleDesktopProfile(false);
-        toggleDesktopSearch(false);
-        toggleShippingModal(false);
-        closeAllMobileDrawers(true);
-
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
-        const scrollBody = modal.querySelector('.checkout-modal-body');
-        if (scrollBody) scrollBody.scrollTop = 0;
-        notifyOverlayOpened('checkoutModal');
-    } else {
-        modal.classList.remove('active');
-        const shippingModal = document.getElementById('shippingModalBackdrop');
-        if (!shippingModal || !shippingModal.classList.contains('active')) {
-            document.body.style.overflow = '';
-        }
-        notifyOverlayClosed();
+    if (open !== false) {
+        const isPages = window.location.pathname.includes('/pages/');
+        window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+        return;
     }
+    const modal = document.getElementById('checkoutModalBackdrop');
+    if (modal) modal.classList.remove('active');
 }
 
 function toggleShippingModal(open) {
-    const modal = document.getElementById('shippingModalBackdrop');
-    if (!modal) return;
-
-    const shouldOpen = (open !== undefined) ? open : !modal.classList.contains('active');
-
-    if (shouldOpen) {
-        toggleDesktopCart(false);
-        toggleDesktopProfile(false);
-        toggleDesktopSearch(false);
-        toggleCheckoutModal(false); // Close Order Summary popup
-        closeAllMobileDrawers(true);
-
-        modal.classList.add('active');
-        document.body.style.overflow = 'hidden';
-        const scrollBody = modal.querySelector('.checkout-modal-body');
-        if (scrollBody) scrollBody.scrollTop = 0;
-        notifyOverlayOpened('shippingModal');
-    } else {
-        modal.classList.remove('active');
-        const checkoutModal = document.getElementById('checkoutModalBackdrop');
-        if (!checkoutModal || !checkoutModal.classList.contains('active')) {
-            document.body.style.overflow = '';
-        }
-        notifyOverlayClosed();
+    if (open !== false) {
+        const isPages = window.location.pathname.includes('/pages/');
+        window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+        return;
     }
+    const modal = document.getElementById('shippingModalBackdrop');
+    if (modal) modal.classList.remove('active');
 }
 
 function openShippingDetails() {
-    toggleCheckoutModal(false);
-    toggleShippingModal(true);
+    const isPages = window.location.pathname.includes('/pages/');
+    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
 }
 
 function backToOrderSummary() {
-    toggleShippingModal(false);
-    toggleCheckoutModal(true);
+    const isPages = window.location.pathname.includes('/pages/');
+    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
 }
 
 function continueToPayment() {
-    alert('Order Placed Successfully! Thank you for shopping with Hype.');
-    toggleShippingModal(false);
+    const isPages = window.location.pathname.includes('/pages/');
+    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
 }
 
-// 9. CHECKOUT STEP COMPATIBILITY HELPER
-function setCheckoutStep(stepNumber) {
-    if (stepNumber === 2) {
-        openShippingDetails();
-    } else {
-        backToOrderSummary();
-    }
+function setCheckoutStep() {
+    const isPages = window.location.pathname.includes('/pages/');
+    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
 }
 
 function nextCheckoutStep() {
-    openShippingDetails();
+    const isPages = window.location.pathname.includes('/pages/');
+    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
 }
 
 function prevCheckoutStep() {
-    backToOrderSummary();
+    const isPages = window.location.pathname.includes('/pages/');
+    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
 }
 
 // 10. ADD MORE PRODUCTS ACTION
@@ -689,10 +896,18 @@ window.toggleDesktopSearch = toggleDesktopSearch;
 window.toggleDesktopProfile = toggleDesktopProfile;
 window.toggleMobileSearchRailing = toggleMobileSearchRailing;
 window.toggleMobileProfileRailing = toggleMobileProfileRailing;
+window.isDesktopCartOpen = isDesktopCartOpen;
 window.toggleDesktopCart = toggleDesktopCart;
+window.openDesktopCart = function() { toggleDesktopCart(true); };
+window.closeDesktopCart = function() { toggleDesktopCart(false); };
 window.toggleMobileCartRailing = toggleMobileCartRailing;
 window.toggleMobileMenuRailing = toggleMobileMenuRailing;
 window.closeAllMobileDrawers = closeAllMobileDrawers;
+window.closeMobileCart = function(immediate) { toggleMobileCartRailing(false, immediate); };
+window.closeMobileMenu = function(immediate) { toggleMobileMenuRailing(false, immediate); };
+window.closeMobileSearch = function(immediate) { toggleMobileSearchRailing(false, immediate); };
+window.closeMobileProfile = function(immediate) { toggleMobileProfileRailing(false, immediate); };
+window.isMobileRailingOpen = isMobileRailingOpen;
 window.closeAllOverlays = closeAllOverlays;
 window.toggleCheckoutModal = toggleCheckoutModal;
 window.toggleShippingModal = toggleShippingModal;
@@ -706,9 +921,74 @@ window.addMoreProducts = addMoreProducts;
 window.isAnyOverlayOpen = isAnyOverlayOpen;
 
 // ==========================================
+// MOBILE HANDEDNESS MODE (LEFT vs RIGHT)
+// ==========================================
+function syncHandednessButtons() {
+    const isLeft = document.documentElement.classList.contains('left-handed-mode') ||
+                   localStorage.getItem('hype_handedness') === 'left';
+
+    if (isLeft) {
+        document.documentElement.classList.add('left-handed-mode');
+    } else {
+        document.documentElement.classList.remove('left-handed-mode');
+    }
+
+    const swapIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="width: 18px; height: 18px; min-width: 18px; min-height: 18px; flex-shrink: 0;"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>';
+    const targetLabel = isLeft ? 'Change to right-handed mode' : 'Change to left-handed mode';
+
+    const buttons = document.querySelectorAll('[data-action="toggle-handedness"], .profile-handed-mode-btn, #toggleHandednessBtn, #mobileHandedModeBtn');
+    buttons.forEach((btn) => {
+        // Guard against Log Out buttons
+        if (btn.classList.contains('profile-logout-btn') || /log\s*out/i.test(btn.textContent)) return;
+
+        btn.setAttribute('data-action', 'toggle-handedness');
+        btn.setAttribute('aria-label', targetLabel);
+        btn.setAttribute('title', targetLabel);
+
+        const labelSpan = btn.querySelector('.handedness-label, span');
+        if (labelSpan) {
+            labelSpan.textContent = targetLabel;
+        } else {
+            btn.innerHTML = swapIcon + '<span class="handedness-label">' + targetLabel + '</span>';
+        }
+    });
+}
+
+function toggleHypeHandedness() {
+    const isCurrentlyLeft = document.documentElement.classList.contains('left-handed-mode');
+    const newMode = isCurrentlyLeft ? 'right' : 'left';
+
+    if (newMode === 'left') {
+        document.documentElement.classList.add('left-handed-mode');
+        try { localStorage.setItem('hype_handedness', 'left'); } catch (e) {}
+    } else {
+        document.documentElement.classList.remove('left-handed-mode');
+        try { localStorage.setItem('hype_handedness', 'right'); } catch (e) {}
+    }
+
+    syncHandednessButtons();
+    window.dispatchEvent(new CustomEvent('hype:handedness-changed', { detail: { handedness: newMode } }));
+}
+
+window.syncHandednessButtons = syncHandednessButtons;
+window.toggleHypeHandedness = toggleHypeHandedness;
+
+// Live delegated click listener for handedness toggle
+document.addEventListener('click', (e) => {
+    const trigger = e.target.closest('[data-action="toggle-handedness"], .profile-handed-mode-btn, #toggleHandednessBtn, #mobileHandedModeBtn');
+    if (trigger) {
+        if (trigger.classList.contains('profile-logout-btn') || /log\s*out/i.test(trigger.textContent)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        toggleHypeHandedness();
+    }
+});
+
+// ==========================================
 // 7. EVENT LISTENERS INITIALIZATION
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
+    syncHandednessButtons();
     // 1. Desktop Search Input Click
     const desktopSearchBox = document.querySelector('.desktop-search-box');
     if (desktopSearchBox) {
@@ -722,26 +1002,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // 2. Desktop Profile Button Click
+    // 2. Desktop Profile Button Initialization & Attribute Cleanup
     const desktopProfileBtn = document.getElementById('desktopProfileBtn');
     if (desktopProfileBtn) {
         desktopProfileBtn.removeAttribute('onclick');
-        desktopProfileBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleDesktopProfile();
-        });
     }
 
-    // 3. Desktop Cart Button Click
+    // 3. Desktop Cart Button Click handled exclusively by js/cart.js in capture phase
     const desktopCartBtn = document.getElementById('desktopCartBtn');
     if (desktopCartBtn) {
         desktopCartBtn.removeAttribute('onclick');
-        desktopCartBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleDesktopCart();
-        });
     }
 
     // 4. Mobile Railing Search Button Click
@@ -755,16 +1025,96 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 5. Mobile Railing Profile Button Click
+    // 5. Mobile Railing Profile Button Initialization & Attribute Cleanup
     const railProfileBtn = document.getElementById('railProfileBtn');
     if (railProfileBtn) {
         railProfileBtn.removeAttribute('onclick');
-        railProfileBtn.addEventListener('click', (e) => {
+    }
+
+    // Bulletproof Delegated Listener for Profile Triggers (Desktop & Mobile Railing)
+    document.addEventListener('click', (e) => {
+        const profileTrigger = e.target.closest('#desktopProfileBtn, #railProfileBtn, .desktop-profile-btn');
+        if (!profileTrigger) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const isPages = window.location.pathname.includes('/pages/');
+        const token = localStorage.getItem('hype_user_token');
+
+        // If logged out: redirect to login with redirect parameter
+        if (!token) {
+            const redirectTarget = isPages ? 'profile.html' : 'profile.html';
+            window.location.href = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(redirectTarget);
+            return;
+        }
+
+        // Check if mobile railing profile button or mobile viewport
+        if (profileTrigger.id === 'railProfileBtn' || (window.innerWidth < 1024 && !profileTrigger.closest('.desktop-actions, .desktop-header, header'))) {
+            if (typeof toggleMobileProfileRailing === 'function') {
+                toggleMobileProfileRailing();
+                return;
+            }
+        }
+
+        // Desktop profile handling:
+        // Ensure cart drawer/dropdown/overlay is closed so they never collide
+        if (typeof toggleDesktopCart === 'function') {
+            toggleDesktopCart(false);
+        }
+        if (typeof window.closeDesktopCart === 'function') {
+            window.closeDesktopCart();
+        }
+        const cartOverlay = document.getElementById('desktopCartOverlay');
+        if (cartOverlay) cartOverlay.classList.remove('active', 'open');
+        const cartDropdown = document.getElementById('desktopCartDropdown');
+        if (cartDropdown) cartDropdown.classList.remove('active', 'open');
+
+        const profileOverlay = document.getElementById('desktopProfileOverlay') || document.getElementById('desktopProfileDropdown');
+        if (profileOverlay) {
+            toggleDesktopProfile();
+        } else {
+            // No profile overlay or dropdown on this page -> navigate directly to profile.html
+            window.location.href = isPages ? 'profile.html' : 'profile.html';
+        }
+    });
+
+    // 2.1 Profile Drawer Actions (Close, Edit Info, Menu Navigation)
+    document.addEventListener('click', (e) => {
+        const closeBtn = e.target.closest('#desktopProfileOverlay .profile-close-btn, .desktop-profile-drawer .profile-close-btn');
+        if (closeBtn) {
             e.preventDefault();
             e.stopPropagation();
-            toggleMobileProfileRailing();
-        });
-    }
+            toggleDesktopProfile(false);
+            return;
+        }
+
+        const editLink = e.target.closest('.profile-edit-link');
+        if (editLink) {
+            e.preventDefault();
+            e.stopPropagation();
+            const drawerContainer = editLink.closest('.desktop-profile-drawer, .railing-profile-content');
+            if (drawerContainer) {
+                openDrawerProfileEdit(drawerContainer);
+            }
+            return;
+        }
+
+        const menuItem = e.target.closest('.profile-menu-item');
+        if (menuItem) {
+            e.preventDefault();
+            e.stopPropagation();
+            const tab = menuItem.getAttribute('data-tab') || (
+                menuItem.textContent.toLowerCase().includes('wishlist') ? 'wishlist' :
+                menuItem.textContent.toLowerCase().includes('order') ? 'orders' :
+                menuItem.textContent.toLowerCase().includes('address') ? 'addresses' : ''
+            );
+            const isPages = window.location.pathname.includes('/pages/');
+            const targetUrl = (isPages ? 'profile.html' : 'profile.html') + (tab ? '#' + tab : '');
+            window.location.href = targetUrl;
+            return;
+        }
+    });
 
     // 6. Mobile Railing Cart Button Click
     const railCartBtn = document.getElementById('railCartBtn');
@@ -775,6 +1125,13 @@ document.addEventListener('DOMContentLoaded', () => {
             e.stopPropagation();
             toggleMobileCartRailing();
         });
+    }
+
+    // Immediate Cart Badge Synchronization on Header Ready
+    if (window.HypeCart?.updateBadges) {
+        window.HypeCart.updateBadges();
+    } else if (window.hypeCart?.updateBadges) {
+        window.hypeCart.updateBadges();
     }
 
     // 6.5. Mobile Railing Menu Button Click
@@ -799,6 +1156,23 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // 6.7. Mobile Railing Back Button Click (Closes open drawers before navigating)
+    const railBackBtn = document.getElementById('railBackBtn') || document.querySelector('.rail-back-btn, .mobile-railing a[title="Back"]');
+    if (railBackBtn) {
+        railBackBtn.addEventListener('click', (e) => {
+            if (isMobileRailingOpen()) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeAllMobileDrawers();
+                return;
+            }
+            if (window.history.length > 1) {
+                e.preventDefault();
+                window.history.back();
+            }
+        }, true);
+    }
+
     // 7. Mobile Dimmed Backdrop Click Closes All Drawers
     const mobileBackdrop = document.getElementById('mobileRailingBackdrop');
     if (mobileBackdrop) {
@@ -814,25 +1188,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // 9. Interactive Quantity Increment/Decrement Controls
-    document.addEventListener('click', (e) => {
-        const qtyBtn = e.target.closest('.cart-qty-btn, .cart-mobile-qty-btn');
-        if (qtyBtn) {
-            e.preventDefault();
-            const parent = qtyBtn.parentElement;
-            const valEl = parent.querySelector('.cart-qty-value, .cart-mobile-qty-val');
-            if (valEl) {
-                let val = parseInt(valEl.textContent.trim(), 10) || 1;
-                if (qtyBtn.textContent.trim() === '+') {
-                    val++;
-                } else if (qtyBtn.textContent.trim() === '-' && val > 1) {
-                    val--;
-                }
-                valEl.textContent = val;
-            }
-        }
-    });
-
     // 11. Product Card Click -> Product Details Page
     document.addEventListener('click', (e) => {
         const productTarget = e.target.closest('.product-image-box, .product-card .product-name');
@@ -844,56 +1199,74 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
 
-    // 12. Proceed to Checkout & Buy Now Click Handlers -> Checkout Popup
+    // 12. Checkout Redirection Fallback (for any direct .cart-checkout-btn not caught by cart.js)
     document.addEventListener('click', (e) => {
-        const checkoutBtn = e.target.closest('.cart-checkout-btn, .cart-mobile-checkout, .btn-buy-now, .mobile-buy-btn');
-        if (checkoutBtn) {
+        const checkoutBtn = e.target.closest('.cart-checkout-btn, .cart-mobile-checkout');
+        if (checkoutBtn && !checkoutBtn.disabled) {
+            const isPages = window.location.pathname.includes('/pages/');
+            window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+        }
+    });
+
+    // 15. Wishlist Gated Click Handler & Profile Drawer Actions
+    document.addEventListener('click', async (e) => {
+        const wishlistBtn = e.target.closest('.cart-icon-btn[title="Wishlist"], .wishlist-btn, [data-action="wishlist"]');
+        if (wishlistBtn) {
             e.preventDefault();
             e.stopPropagation();
-            toggleCheckoutModal(true);
-        }
-    });
 
-    // 13. Checkout & Shipping Modal Interaction
-    document.addEventListener('click', (e) => {
-        const continueBtn = e.target.closest('.checkout-continue-btn');
-        if (continueBtn) {
-            e.preventDefault();
-            const inOrderSummary = continueBtn.closest('#checkoutModalBackdrop');
-            if (inOrderSummary) {
-                openShippingDetails();
+            const token = localStorage.getItem('hype_user_token');
+            const isPages = window.location.pathname.includes('/pages/');
+
+            // Find associated product ID or slug if available
+            const card = wishlistBtn.closest('.product-card, .cart-drawer-item');
+            const productId = wishlistBtn.dataset.productId || (card ? card.dataset.slug || card.dataset.productId : '') || '';
+
+            if (!token) {
+                if (productId) {
+                    sessionStorage.setItem('hype_pending_wishlist', productId);
+                }
+                const returnUrl = window.location.href;
+                const loginUrl = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(returnUrl) + '&action=wishlist';
+                window.location.href = loginUrl;
+                return;
+            }
+
+            // If logged in and has productId, toggle on server
+            if (productId) {
+                const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+                    ? 'http://localhost:5000/api'
+                    : '/api';
+                try {
+                    const res = await fetch(`${API_BASE}/auth/wishlist/toggle`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({ productId }),
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        if (window.hypeAlert) {
+                            window.hypeAlert('Wishlist', data.message || (data.inWishlist ? 'Added to wishlist' : 'Removed from wishlist'));
+                        }
+                    }
+                } catch (_) {}
             } else {
-                continueToPayment();
+                window.location.href = (isPages ? 'profile.html' : 'profile.html') + '#wishlist';
             }
             return;
         }
 
-        const backStepBtn = e.target.closest('.checkout-back-step-btn');
-        if (backStepBtn) {
+        // Profile Drawer Logout Click Handler
+        const logoutBtn = e.target.closest('.profile-action-btn-item');
+        if (logoutBtn && logoutBtn.textContent.toLowerCase().includes('log out')) {
             e.preventDefault();
-            backToOrderSummary();
-            return;
-        }
-
-        const stepItem = e.target.closest('.checkout-stepper-row .step-item');
-        if (stepItem) {
-            const stepIndex = Array.from(stepItem.parentElement.querySelectorAll('.step-item')).indexOf(stepItem) + 1;
-            if (stepIndex === 1) {
-                e.preventDefault();
-                backToOrderSummary();
-            } else if (stepIndex === 2) {
-                e.preventDefault();
-                openShippingDetails();
-            }
-        }
-    });
-
-    // 14. Add More Products Button Click
-    document.addEventListener('click', (e) => {
-        const addMoreBtn = e.target.closest('.checkout-add-more-btn');
-        if (addMoreBtn) {
-            e.preventDefault();
-            addMoreProducts();
+            localStorage.removeItem('hype_user_token');
+            localStorage.removeItem('hype_user_data');
+            const isPages = window.location.pathname.includes('/pages/');
+            window.location.href = isPages ? 'index.html' : 'index.html';
         }
     });
 
@@ -910,4 +1283,2233 @@ document.addEventListener('DOMContentLoaded', () => {
             toggleDesktopCart(false);
         }
     });
+
+    // 15. Dynamic Product Details Page (PDP) Hydration
+    initProductDetailPage();
+
+    // 16. Dynamic Storefront Categories & Navbar Sync
+    initStorefrontCategories();
+
+    // 17. Dynamic Homepage Hero Banner Slider
+    initHomepageHeroSlider();
+
+    // 18. Dynamic Homepage Alternating Flow (Attention Banners + 4 Product Sections)
+    initHomepageAlternatingFlow();
+
+    // 19. Dynamic Homepage 4 Mini Promo Banners Row
+    initHomepageMiniPromoBanners();
+
+    // Final Sync: Ensure Live Badges Match Stored Cart
+    if (window.HypeCart?.updateBadges) {
+        window.HypeCart.updateBadges();
+    } else if (window.hypeCart?.updateBadges) {
+        window.hypeCart.updateBadges();
+    }
 });
+
+// ==========================================
+// 15. DYNAMIC PRODUCT DETAILS PAGE (PDP) HYDRATION
+// ==========================================
+// Helper to check if color is light for high-contrast checkmark stroke
+function isColorLight(hexOrColor) {
+    if (!hexOrColor) return false;
+    let hex = hexOrColor.replace('#', '').trim();
+    if (hex.length === 3) hex = hex.split('').map((c) => c + c).join('');
+    if (hex.length !== 6) {
+        if (/white|cream|light|beige|yellow|ivory/i.test(hexOrColor)) return true;
+        if (/black|dark|navy|brown|espresso|crimson/i.test(hexOrColor)) return false;
+        return false;
+    }
+    const r = parseInt(hex.substr(0, 2), 16);
+    const g = parseInt(hex.substr(2, 2), 16);
+    const b = parseInt(hex.substr(4, 2), 16);
+    const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+    return brightness > 155;
+}
+
+// Helper to format and capitalize color names cleanly (e.g. "white" -> "White", "espresso" -> "Espresso")
+function formatColorName(str) {
+    if (!str || typeof str !== 'string') return '';
+    return str
+        .trim()
+        .split(/\s+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(' ');
+}
+
+function normalizeProductImagePath(path) {
+    if (!path) {
+        const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+        return (isPagesDir ? '../' : '') + 'assets/images/products/1.png';
+    }
+    const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+    let clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
+    if (!clean.startsWith('assets/')) {
+        clean = 'assets/' + clean;
+    }
+    return (isPagesDir ? '../' : '') + clean;
+}
+
+// Helper: Inject Live Product SEO Tags onto PDP
+function injectProductSeo(product) {
+    if (!product) return;
+
+    const seo = product.seo || {};
+    const productName = product.name || product.title || 'HYPE Streetwear';
+    const productDesc = product.description && product.description.trim()
+        ? product.description.trim()
+        : 'Wear Your Own Hype - Premium Streetwear and Exclusives.';
+
+    // 1. Meta Title & Document Title
+    const finalTitle = seo.metaTitle && seo.metaTitle.trim()
+        ? seo.metaTitle.trim()
+        : `${productName} | HYPE`;
+    document.title = finalTitle;
+
+    function setMeta(nameAttr, nameVal, content) {
+        if (!content) return;
+        let el = document.querySelector(`meta[${nameAttr}="${nameVal}"]`);
+        if (!el) {
+            el = document.createElement('meta');
+            el.setAttribute(nameAttr, nameVal);
+            document.head.appendChild(el);
+        }
+        el.setAttribute('content', content);
+    }
+
+    function setLink(rel, href) {
+        if (!href) return;
+        let el = document.querySelector(`link[rel="${rel}"]`);
+        if (!el) {
+            el = document.createElement('link');
+            el.setAttribute('rel', rel);
+            document.head.appendChild(el);
+        }
+        el.setAttribute('href', href);
+    }
+
+    // 2. Meta Description
+    const finalDesc = seo.metaDescription && seo.metaDescription.trim()
+        ? seo.metaDescription.trim()
+        : productDesc;
+    setMeta('name', 'description', finalDesc);
+
+    // 3. Meta Keywords
+    let finalKeywords = '';
+    if (Array.isArray(seo.keywords) && seo.keywords.length > 0) {
+        finalKeywords = seo.keywords.join(', ');
+    } else if (typeof seo.keywords === 'string' && seo.keywords.trim()) {
+        finalKeywords = seo.keywords.trim();
+    } else {
+        finalKeywords = `${productName}, HYPE streetwear, oversized tee, streetwear fashion, drops`;
+    }
+    setMeta('name', 'keywords', finalKeywords);
+
+    // 4. Meta Robots (noIndex toggle)
+    const robotsContent = seo.noIndex === true ? 'noindex, nofollow' : 'index, follow';
+    setMeta('name', 'robots', robotsContent);
+
+    // 5. Canonical URL
+    const origin = (typeof window !== 'undefined' && window.location && window.location.origin) || 'https://hype.store';
+    const canonicalHref = seo.canonicalUrl && seo.canonicalUrl.trim()
+        ? seo.canonicalUrl.trim()
+        : `${origin}/products.html?slug=${encodeURIComponent(product.slug || product._id)}`;
+    setLink('canonical', canonicalHref);
+
+    // 6. Open Graph & Twitter Cards
+    const rawOgImage = seo.ogImage && seo.ogImage.trim()
+        ? seo.ogImage.trim()
+        : (product.images && product.images[0] ? product.images[0] : (product.image || 'assets/images/logo.png'));
+    const fullOgImage = rawOgImage.startsWith('http')
+        ? rawOgImage
+        : `${origin}/${rawOgImage.replace(/^\.\.\//, '').replace(/^\//, '')}`;
+
+    setMeta('property', 'og:title', finalTitle);
+    setMeta('property', 'og:description', finalDesc);
+    setMeta('property', 'og:image', fullOgImage);
+    setMeta('property', 'og:url', canonicalHref);
+    setMeta('property', 'og:type', 'product');
+    setMeta('property', 'og:site_name', 'HYPE');
+
+    setMeta('name', 'twitter:card', 'summary_large_image');
+    setMeta('name', 'twitter:title', finalTitle);
+    setMeta('name', 'twitter:description', finalDesc);
+    setMeta('name', 'twitter:image', fullOgImage);
+}
+
+async function initProductDetailPage() {
+    const pdpWrapper = document.querySelector('.product-page-wrapper');
+    if (!pdpWrapper) return;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const slug = urlParams.get('slug') || urlParams.get('product') || urlParams.get('id');
+
+    let product = null;
+
+    try {
+        const endpoint = slug
+            ? `http://localhost:5000/api/products/${encodeURIComponent(slug)}`
+            : `http://localhost:5000/api/products`;
+
+        const res = await fetch(endpoint);
+        if (res.ok) {
+            const data = await res.json();
+            if (data.success) {
+                if (data.product) {
+                    product = data.product;
+                } else if (data.data && !Array.isArray(data.data)) {
+                    product = data.data;
+                } else if (Array.isArray(data.data) && data.data.length > 0) {
+                    product = data.data[0];
+                } else if (Array.isArray(data.products) && data.products.length > 0) {
+                    product = data.products[0];
+                }
+            }
+        }
+    } catch (err) {
+        console.warn('[PDP HYDRATION]: Local API offline or unreachable, retaining DOM content.', err);
+    }
+
+    if (!product) {
+        // Show "Product Not Found" UI when slug is invalid
+        if (slug) {
+            pdpWrapper.innerHTML = `
+                <div style="text-align:center;padding:80px 20px;min-height:50vh;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:20px;opacity:.5;">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                        <line x1="8" y1="8" x2="14" y2="14"/><line x1="14" y1="8" x2="8" y2="14"/>
+                    </svg>
+                    <h2 style="font-family:'Oswald',sans-serif;font-size:1.6rem;color:#fff;margin:0 0 8px;">Product Not Found</h2>
+                    <p style="color:#999;font-size:.95rem;max-width:360px;line-height:1.5;margin:0 0 24px;">The product you're looking for doesn't exist or has been removed.</p>
+                    <a href="categories.html" style="display:inline-block;padding:12px 32px;background:linear-gradient(135deg,#FFD700,#FFA500);color:#0B1120;font-family:'Oswald',sans-serif;font-weight:700;font-size:.95rem;text-transform:uppercase;letter-spacing:1px;border-radius:8px;text-decoration:none;transition:transform .2s;">Browse All Drops</a>
+                </div>
+                <div id="hypeFooterMount"></div>`;
+        }
+        wirePdpInteractions();
+        return;
+    }
+
+    // Ensure wrapper is visible
+    pdpWrapper.style.opacity = '1';
+    pdpWrapper.style.visibility = 'visible';
+
+    // 1. Gallery Images (Hero & Thumbnails)
+    const rawImages = (product.images && product.images.length > 0)
+        ? product.images
+        : (product.image ? [product.image] : ['assets/images/products/1.png']);
+    const images = rawImages.map(normalizeProductImagePath);
+
+    const mainImg = document.querySelector('.pdp-main-img');
+    const thumbnailsContainer = document.querySelector('.pdp-thumbnails');
+    const dotsContainer = document.querySelector('.carousel-dots');
+    const galleryContainer = document.querySelector('.pdp-gallery-container');
+
+    if (mainImg && images.length > 0) {
+        mainImg.src = images[0];
+        mainImg.alt = product.name;
+    }
+
+    if (images.length > 1) {
+        if (thumbnailsContainer) {
+            thumbnailsContainer.style.display = '';
+            thumbnailsContainer.innerHTML = images
+                .map((img, i) => `<img src="${img}" class="thumb-img ${i === 0 ? 'active' : ''}" data-index="${i}" alt="Thumbnail ${i + 1}">`)
+                .join('');
+        }
+        if (dotsContainer) {
+            dotsContainer.style.display = '';
+            dotsContainer.innerHTML = images
+                .map((_, i) => `<span class="dot ${i === 0 ? 'active' : ''}" data-index="${i}"></span>`)
+                .join('');
+        }
+        if (galleryContainer && window.innerWidth >= 1024) {
+            galleryContainer.style.display = 'grid';
+        }
+    } else {
+        if (thumbnailsContainer) thumbnailsContainer.style.display = 'none';
+        if (dotsContainer) dotsContainer.style.display = 'none';
+        if (galleryContainer && window.innerWidth >= 1024) {
+            galleryContainer.style.display = 'block';
+        }
+    }
+
+    // 2. Trending Badge Status
+    const isTrending = Boolean(product.isTrending || (product.badge && product.badge.includes('Trending')));
+    const desktopBadge = document.querySelector('.pdp-desktop-badge');
+    const mobileTrendingPill = document.querySelector('.pdp-mobile-bar .trending-pill');
+
+    if (desktopBadge) {
+        desktopBadge.style.display = isTrending ? 'inline-flex' : 'none';
+    }
+    if (mobileTrendingPill) {
+        mobileTrendingPill.style.display = isTrending ? 'inline-flex' : 'none';
+    }
+
+    // 3. Product Title & Live SEO Injection
+    const titleEl = document.querySelector('.pdp-title');
+    if (titleEl && product.name) {
+        titleEl.textContent = product.name;
+    }
+    injectProductSeo(product);
+
+    // 4. Pricing & Savings Tag
+    const priceMain = document.querySelector('.price-main');
+    const priceStrike = document.querySelector('.price-strike');
+    const priceSaveTag = document.querySelector('.price-save-tag');
+
+    if (priceMain && product.price !== undefined) {
+        priceMain.textContent = `₹${Number(product.price).toLocaleString('en-IN')}`;
+    }
+
+    const price = Number(product.price) || 0;
+    const origPrice = Number(product.originalPrice) || 0;
+
+    if (origPrice > price && price > 0) {
+        const savings = origPrice - price;
+        const discountPct = Math.round((savings / origPrice) * 100);
+        if (priceStrike) {
+            priceStrike.style.display = 'inline';
+            priceStrike.textContent = `₹${origPrice.toLocaleString('en-IN')}`;
+        }
+        if (priceSaveTag) {
+            priceSaveTag.style.display = 'inline-block';
+            priceSaveTag.textContent = `Save ₹${savings.toLocaleString('en-IN')} (${discountPct}% OFF)`;
+        }
+    } else {
+        if (priceStrike) priceStrike.style.display = 'none';
+        if (priceSaveTag) priceSaveTag.style.display = 'none';
+    }
+
+    // 5. Product Description with Clamping
+    const descBox = document.querySelector('.pdp-description-box');
+    const descText = product.description && product.description.trim()
+        ? product.description.trim()
+        : 'Premium streetwear essential crafted from heavyweight high-grade cotton. Features relaxed drop shoulders, durable ribbed collar, and soft breathable weave engineered for all-day comfort.';
+
+    if (descBox) {
+        if (descText.length > 140) {
+            descBox.classList.add('clamped');
+            descBox.innerHTML = `${descText.slice(0, 135)}... <span class="pdp-read-more-link" id="pdpReadMoreTrigger">Read more</span>`;
+            const readMoreTrigger = document.getElementById('pdpReadMoreTrigger');
+            if (readMoreTrigger) {
+                readMoreTrigger.addEventListener('click', () => {
+                    openPdpDescModal(descText, product.name);
+                });
+            }
+        } else {
+            descBox.classList.remove('clamped');
+            descBox.textContent = descText;
+        }
+    }
+
+    // 6. Colour Swatches
+    const swatchesContainer = document.querySelector('.color-swatches-row');
+    const colorLabel = document.getElementById('selectedColorName');
+    if (swatchesContainer && Array.isArray(product.colorVariants) && product.colorVariants.length > 0) {
+        swatchesContainer.innerHTML = product.colorVariants
+            .map((c, i) => {
+                const isLight = isColorLight(c.hex || c.name);
+                const stroke = isLight ? '#0B1120' : '#FFFFFF';
+                const checkSvg = `<svg class="swatch-check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                return `<button class="color-swatch-btn ${i === 0 ? 'active' : ''}" style="background: ${c.hex};" title="${c.name || c.hex}" data-color="${c.name || c.hex}">${checkSvg}</button>`;
+            })
+            .join('');
+        if (colorLabel && product.colorVariants[0]) {
+            const rawColor = product.colorVariants[0].name || product.colorVariants[0].hex || '';
+            colorLabel.textContent = formatColorName(rawColor);
+        }
+    }
+
+    // 7. Sizes
+    const sizesContainer = document.querySelector('.size-grid');
+    if (sizesContainer && Array.isArray(product.sizeVariants) && product.sizeVariants.length > 0) {
+        sizesContainer.innerHTML = product.sizeVariants
+            .map((s, i) => `<button class="size-btn ${i === 0 ? 'active' : ''}" data-size="${s}">${s}</button>`)
+            .join('');
+    }
+
+    // 8. Feature Badges
+    const featuresGrid = document.querySelector('.features-grid');
+    if (featuresGrid && Array.isArray(product.features) && product.features.length > 0) {
+        const enabledBadges = product.features.filter((f) => f.enabled !== false && f.label && f.label.trim());
+        if (enabledBadges.length > 0) {
+            const svgMap = {
+                cotton: `<svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>`,
+                fit: `<svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 3v18" /></svg>`,
+                wash: `<svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>`,
+                comfort: `<svg viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>`,
+            };
+            featuresGrid.innerHTML = enabledBadges
+                .map((b) => {
+                    const iconKey = b.icon || 'cotton';
+                    const iconSvg = svgMap[iconKey] || svgMap.cotton;
+                    return `
+                    <div class="feature-card">
+                        ${iconSvg}
+                        <span>${b.label}</span>
+                    </div>`;
+                })
+                .join('');
+        }
+    }
+
+    wirePdpInteractions();
+}
+
+function wirePdpInteractions() {
+    // Thumbnail click to swap image and dots
+    const mainImg = document.querySelector('.pdp-main-img');
+    const thumbnails = document.querySelectorAll('.thumb-img');
+    const dots = document.querySelectorAll('.carousel-dots .dot');
+
+    thumbnails.forEach((thumb) => {
+        thumb.addEventListener('click', () => {
+            const idx = parseInt(thumb.getAttribute('data-index') || '0', 10);
+            if (mainImg) mainImg.src = thumb.src;
+            thumbnails.forEach((t) => t.classList.remove('active'));
+            thumb.classList.add('active');
+            dots.forEach((d, i) => {
+                if (i === idx) d.classList.add('active');
+                else d.classList.remove('active');
+            });
+        });
+    });
+
+    // Color Swatch Selection
+    const colorLabel = document.getElementById('selectedColorName');
+    document.querySelectorAll('.color-swatch-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.color-swatch-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            const colorName = btn.getAttribute('data-color') || btn.getAttribute('title');
+            if (colorLabel && colorName) {
+                colorLabel.textContent = formatColorName(colorName);
+            }
+        });
+    });
+
+    // Size Button Selection
+    document.querySelectorAll('.size-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.size-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+
+    // Zoom Button -> Lightbox
+    const zoomBtn = document.querySelector('.zoom-btn');
+    if (zoomBtn) {
+        zoomBtn.addEventListener('click', () => {
+            const currentImg = document.querySelector('.pdp-main-img');
+            if (currentImg && currentImg.src) {
+                openPdpLightbox(currentImg.src);
+            }
+        });
+    }
+
+    // Modal Close Listeners
+    const descClose = document.getElementById('pdpDescModalClose');
+    if (descClose) {
+        descClose.addEventListener('click', () => closePdpModal('pdpDescModal'));
+    }
+    const descModal = document.getElementById('pdpDescModal');
+    if (descModal) {
+        descModal.addEventListener('click', (e) => {
+            if (e.target === descModal) closePdpModal('pdpDescModal');
+        });
+    }
+
+    const lightboxClose = document.getElementById('pdpLightboxClose');
+    if (lightboxClose) {
+        lightboxClose.addEventListener('click', () => closePdpModal('pdpLightboxModal'));
+    }
+    const lightboxModal = document.getElementById('pdpLightboxModal');
+    if (lightboxModal) {
+        lightboxModal.addEventListener('click', (e) => {
+            if (e.target === lightboxModal) closePdpModal('pdpLightboxModal');
+        });
+    }
+}
+
+function openPdpDescModal(desc, title) {
+    const modal = document.getElementById('pdpDescModal');
+    const body = document.getElementById('pdpDescModalBody');
+    const heading = document.querySelector('.pdp-desc-modal-title');
+    if (modal && body) {
+        body.textContent = desc;
+        if (heading && title) heading.textContent = `${title} - Details`;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('pdpDescModal');
+    }
+}
+
+function openPdpLightbox(src) {
+    const modal = document.getElementById('pdpLightboxModal');
+    const img = document.getElementById('pdpLightboxImg');
+    if (modal && img) {
+        img.src = src;
+        modal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+        notifyOverlayOpened('pdpLightboxModal');
+    }
+}
+
+function closePdpModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (modal && modal.classList.contains('active')) {
+        modal.classList.remove('active');
+        document.body.style.overflow = '';
+        notifyOverlayClosed();
+    }
+}
+
+// ==========================================
+// 16. DYNAMIC STOREFRONT CATEGORIES & NAVBAR SYNC
+// ==========================================
+async function initStorefrontCategories() {
+    const desktopNav = document.querySelector('.desktop-nav');
+    const mobileMenuList = document.querySelector('.mobile-menu-list');
+    const categoryCardsGrid = document.getElementById('categoryCardsGrid');
+    const filterDeck = document.querySelector('.category-filter-deck');
+
+    // Only run if at least one category consumer exists on this page
+    if (!desktopNav && !mobileMenuList && !categoryCardsGrid) return;
+
+    const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+    const prefix = isPagesDir ? '../' : '';
+
+    const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? 'http://localhost:5000/api'
+        : '/api';
+
+    let categoriesData = null;
+    let allCatHeroBanner = null;
+    try {
+        const [catRes, heroRes] = await Promise.all([
+            fetch(`${API_BASE}/categories`).catch(() => null),
+            fetch(`${API_BASE}/banners?type=all-categories-hero`).catch(() => null),
+        ]);
+        if (catRes && catRes.ok) {
+            categoriesData = await catRes.json();
+        }
+        if (heroRes && heroRes.ok) {
+            const hData = await heroRes.json();
+            if (hData.success && hData.data) {
+                allCatHeroBanner = Array.isArray(hData.data) ? hData.data[0] : hData.data;
+            }
+        }
+    } catch (err) {
+        console.warn('[STOREFRONT CATEGORIES API OFFLINE/FALLBACK]:', err.message);
+    }
+
+    if (!categoriesData || !categoriesData.success || (!categoriesData.all && !categoriesData.data)) {
+        return; // Retain static fallback markup gracefully
+    }
+
+    const allCategories = categoriesData.all || categoriesData.data || categoriesData.categories || [];
+    const desktopCategories = (categoriesData.desktopNav && categoriesData.desktopNav.length > 0)
+        ? categoriesData.desktopNav
+        : allCategories.filter((c) => c.showInDesktopNav).slice(0, 6);
+
+    const currentPath = window.location.pathname.toLowerCase();
+    const isHome = currentPath.endsWith('index.html') || currentPath.endsWith('/') || currentPath === '' || currentPath.endsWith('/pages/') || currentPath.endsWith('/pages/index.html');
+    const isCategoriesPage = currentPath.endsWith('categories.html');
+
+    function getActiveCategorySlug() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const catParam = urlParams.get('cat');
+        if (catParam) return catParam.toLowerCase().trim();
+        const hash = (window.location.hash || '').replace('#', '').toLowerCase().trim();
+        if (hash) return hash;
+        return 'all';
+    }
+
+    const currentCatSlug = getActiveCategorySlug();
+
+    const homeUrl = 'index.html';
+    const categoriesPageUrl = 'categories.html';
+    const productsPageUrl = 'products.html';
+
+    // 1. Desktop Header Navbar: 1. Home, 2. All Categories, 3. The 6 Selected Categories
+    if (desktopNav && desktopCategories.length > 0) {
+        const isAllCategoriesActive = isCategoriesPage && (!currentCatSlug || currentCatSlug === 'all');
+
+        const catLinks = desktopCategories.map((c) => {
+            const isActive = isCategoriesPage && currentCatSlug === c.slug.toLowerCase();
+            return `<a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="desktop-nav-link ${isActive ? 'active' : ''}">${c.name}</a>`;
+        }).join('\n');
+
+        desktopNav.innerHTML = `
+            <a href="${homeUrl}" class="desktop-nav-link ${isHome ? 'active' : ''}">Home</a>
+            <a href="${categoriesPageUrl}" class="desktop-nav-link ${isAllCategoriesActive ? 'active' : ''}">All Categories</a>
+            ${catLinks}
+        `;
+    }
+
+    // 2. Mobile Menu Drawer: Render Every Active Category
+    if (mobileMenuList && allCategories.length > 0) {
+        mobileMenuList.innerHTML = allCategories.map((c) => `
+            <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="mobile-menu-item">
+                <div class="mobile-menu-item-left">
+                    <span class="menu-item-dot"></span>
+                    <span>${c.name.toUpperCase()}</span>
+                </div>
+                <span class="mobile-menu-arrow">›</span>
+            </a>
+        `).join('\n');
+    }
+
+    // 3. Category Product Listing View on categories.html
+    const categoryProductsGrid = document.getElementById('categoryProductsGrid');
+    const categoryProductsHeading = document.getElementById('categoryProductsHeading');
+    const categoryProductsCount = document.getElementById('categoryProductsCount');
+    const searchInput = document.getElementById('categoriesSearchInput');
+
+    if (isCategoriesPage || categoryCardsGrid || categoryProductsGrid) {
+        // Render Category Filter Deck Chips
+        if (filterDeck && allCategories.length > 0) {
+            filterDeck.innerHTML = `
+                <button class="deck-chip ${currentCatSlug === 'all' ? 'active' : ''}" data-cat="all">All</button>
+                ${allCategories.map((c) => `
+                    <button class="deck-chip ${currentCatSlug === c.slug.toLowerCase() ? 'active' : ''}" data-cat="${c.slug}">${c.name}</button>
+                `).join('\n')}
+            `;
+        }
+
+        // Render Visual Category Cards Grid
+        if (categoryCardsGrid && allCategories.length > 0) {
+            categoryCardsGrid.innerHTML = allCategories.map((c) => {
+                let img = c.cardImage || c.image || 'assets/images/products/1.png';
+                if (img.startsWith('..')) img = img.replace(/^\.\.\//, '');
+                const finalImg = prefix + img;
+
+                return `
+                    <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="category-card-item" data-category="${c.slug}" data-name="${c.name.toLowerCase()}">
+                        <img src="${finalImg}" onerror="this.src='${prefix}assets/images/products/1.png'" class="category-card-bg" alt="${c.name}">
+                        <div class="category-card-overlay"></div>
+                        <div class="category-card-content">
+                            <span class="category-tag-sub">${c.showInDesktopNav ? 'Featured' : 'Collection'}</span>
+                            <h2 class="category-title">${c.name}</h2>
+                            <span class="category-explore-link">Explore Now →</span>
+                        </div>
+                    </a>
+                `;
+            }).join('\n');
+        }
+
+        // Top Category Hero Banner Dynamic Hydration
+        function updateCategoryHeroBanner(catSlug) {
+            const heroContainer = document.querySelector('.category-hero-banner');
+            if (!heroContainer) return;
+
+            let deskImg = '';
+            let mobImg = '';
+            let redirectUrl = '';
+            let altText = 'HYPE Category Banner';
+
+            if (!catSlug || catSlug === 'all') {
+                if (allCatHeroBanner) {
+                    if (allCatHeroBanner.isActive === false) {
+                        heroContainer.style.display = 'none';
+                        return;
+                    }
+                    deskImg = allCatHeroBanner.desktopImage || 'assets/images/banners/hero.png';
+                    mobImg = allCatHeroBanner.mobileImage || deskImg;
+                    redirectUrl = allCatHeroBanner.redirectUrl || '';
+                } else {
+                    deskImg = 'assets/images/banners/hero.png';
+                    mobImg = 'assets/images/banners/hero-1.png';
+                }
+                altText = 'All Categories Feature Banner';
+            } else {
+                const foundCat = allCategories.find((c) => c.slug.toLowerCase() === catSlug.toLowerCase());
+                if (foundCat && (foundCat.heroDesktopImage || foundCat.heroMobileImage)) {
+                    deskImg = foundCat.heroDesktopImage || foundCat.heroMobileImage;
+                    mobImg = foundCat.heroMobileImage || foundCat.heroDesktopImage;
+                    altText = `${foundCat.name} Collection Banner`;
+                } else if (allCatHeroBanner && allCatHeroBanner.isActive !== false) {
+                    deskImg = allCatHeroBanner.desktopImage || 'assets/images/banners/hero.png';
+                    mobImg = allCatHeroBanner.mobileImage || deskImg;
+                    redirectUrl = allCatHeroBanner.redirectUrl || '';
+                    altText = foundCat ? `${foundCat.name} Collection` : 'HYPE Category Banner';
+                } else {
+                    deskImg = 'assets/images/banners/hero.png';
+                    mobImg = 'assets/images/banners/hero-1.png';
+                }
+            }
+
+            if (deskImg.startsWith('..')) deskImg = deskImg.replace(/^\.\.\//, '');
+            if (mobImg.startsWith('..')) mobImg = mobImg.replace(/^\.\.\//, '');
+
+            const finalDesk = prefix + deskImg;
+            const finalMob = prefix + mobImg;
+
+            heroContainer.style.display = '';
+            const pictureHtml = `
+                <picture>
+                    <source media="(min-width: 1024px)" srcset="${finalDesk}">
+                    <img src="${finalMob}" onerror="this.src='${prefix}assets/images/banners/hero-1.png'" class="category-hero-img" alt="${altText}">
+                </picture>
+            `;
+
+            if (redirectUrl && redirectUrl !== 'categories.html' && redirectUrl !== 'categories.html?cat=all') {
+                let target = redirectUrl;
+                if (isPagesDir && !target.startsWith('http') && !target.startsWith('../')) {
+                    if (target.startsWith('pages/')) target = target.replace(/^pages\//, '');
+                } else if (!isPagesDir && !target.startsWith('http') && target.startsWith('../')) {
+                    target = target.replace(/^\.\.\//, '');
+                }
+                heroContainer.innerHTML = `<a href="${target}" style="display:block; width:100%; height:100%;">${pictureHtml}</a>`;
+            } else {
+                heroContainer.innerHTML = pictureHtml;
+            }
+        }
+
+        let activeCatalogAbort = null;
+        let catalogObserver = null;
+
+        function renderSkeletonCards(count = 8) {
+            return Array.from({ length: count }).map(() => `
+                <div class="hype-skeleton-card" aria-hidden="true">
+                    <div class="hype-skeleton-img"></div>
+                    <div class="hype-skeleton-line"></div>
+                    <div class="hype-skeleton-line short"></div>
+                </div>
+            `).join('');
+        }
+
+        function buildCatalogCardHtml(p, idx) {
+            const rawImg = p.images && p.images[0] ? p.images[0] : (p.image || 'assets/images/products/1.png');
+            const cleanImg = rawImg.startsWith('..') ? rawImg.replace(/^\.\.\//, '') : rawImg;
+            const imgPath = prefix + cleanImg;
+            const rawHover = p.images && p.images[1] ? p.images[1] : '';
+            const hoverPath = rawHover ? (prefix + (rawHover.startsWith('..') ? rawHover.replace(/^\.\.\//, '') : rawHover)) : '';
+            const hasTrending = Boolean(p.isTrending) || (p.badge && p.badge.includes('Trending'));
+            const badgeHtml = hasTrending
+                ? '<span class="product-card-badge">🔥 Trending</span>'
+                : (p.badge ? `<span class="product-card-badge">${p.badge}</span>` : '');
+            const imgAttrs = idx < 4
+                ? 'loading="eager" fetchpriority="high"'
+                : 'loading="lazy" decoding="async"';
+            const hoverAttr = hoverPath ? `data-hover-src="${hoverPath}"` : '';
+
+            return `
+                <div class="product-card hype-card-fade-in" data-slug="${p.slug}">
+                    <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}" class="product-image-box" style="position: relative;">
+                        ${badgeHtml}
+                        <img src="${imgPath}" ${hoverAttr} ${imgAttrs} alt="${p.name}" onerror="this.src='${prefix}assets/images/products/1.png'">
+                    </a>
+                    <div class="product-details">
+                        <div class="product-name">
+                            <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}">${p.name}</a>
+                        </div>
+                        <div class="product-rating-row">
+                            <span class="star-badge"></span>
+                            <span>${p.ratingAverage !== undefined ? p.ratingAverage : 4.8}</span>
+                            <span class="rating-count">(${p.ratingCount !== undefined ? p.ratingCount : 42})</span>
+                        </div>
+                        <div class="product-action-row">
+                            <div class="price-box-horizontal">
+                                <span class="price-current">₹${(p.price || 0).toLocaleString('en-IN')}</span>
+                                ${p.originalPrice && p.originalPrice > p.price ? `<span class="price-old">₹${p.originalPrice.toLocaleString('en-IN')}</span>` : ''}
+                                </div>
+                                <button class="add-to-cart-btn" data-product-id="${p._id || p.id}" title="Add to cart">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M8 3.33334V12.6667" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+                                        <path d="M3.33334 8H12.6667" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+        }
+
+        function bindHoverImages(container) {
+            if (!container) return;
+            container.querySelectorAll('img[data-hover-src]').forEach((img) => {
+                if (img.dataset.hoverBound) return;
+                img.dataset.hoverBound = '1';
+                const primarySrc = img.getAttribute('src');
+                const hoverSrc = img.getAttribute('data-hover-src');
+                const card = img.closest('.product-card') || img;
+                const swapIn = () => { if (hoverSrc) img.src = hoverSrc; };
+                const swapOut = () => { if (primarySrc) img.src = primarySrc; };
+                card.addEventListener('mouseenter', swapIn, { passive: true });
+                card.addEventListener('touchstart', swapIn, { passive: true, once: true });
+                card.addEventListener('mouseleave', swapOut, { passive: true });
+            });
+        }
+
+        async function loadCategoryProducts(catSlug, query = '', page = 1, append = false) {
+            if (!categoryProductsGrid) return;
+
+            if (!append) {
+                if (activeCatalogAbort) activeCatalogAbort.abort();
+                activeCatalogAbort = new AbortController();
+                if (catalogObserver) {
+                    catalogObserver.disconnect();
+                    catalogObserver = null;
+                }
+                const oldMore = document.getElementById('hypeLoadMoreWrap');
+                if (oldMore) oldMore.remove();
+            }
+
+            const params = new URLSearchParams({ page: String(page), limit: '12' });
+            if (catSlug && catSlug !== 'all') params.set('category', catSlug);
+            if (query && query.trim()) params.set('search', query.trim());
+            const cacheKey = `hype_cat_cache_${params.toString()}`;
+
+            // Stale-while-revalidate 60s sessionStorage cache for page 1
+            let usedCache = false;
+            if (!append && page === 1) {
+                try {
+                    const cachedRaw = sessionStorage.getItem(cacheKey);
+                    if (cachedRaw) {
+                        const cached = JSON.parse(cachedRaw);
+                        if (Date.now() - cached.ts < 60000 && Array.isArray(cached.products)) {
+                            usedCache = true;
+                            categoryProductsGrid.innerHTML = cached.products.map((p, i) => buildCatalogCardHtml(p, i)).join('\n');
+                            bindHoverImages(categoryProductsGrid);
+                        }
+                    }
+                } catch (_) {}
+                if (!usedCache) {
+                    categoryProductsGrid.innerHTML = renderSkeletonCards(8);
+                }
+            }
+
+            let products = [];
+            let pagination = { total: 0, page, limit: 12, totalPages: 1, hasMore: false };
+            try {
+                const res = await fetch(`${API_BASE}/products?${params.toString()}`, {
+                    signal: activeCatalogAbort ? activeCatalogAbort.signal : undefined,
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.success) {
+                        products = Array.isArray(data.products) ? data.products : (Array.isArray(data.data) ? data.data : []);
+                        if (data.pagination) pagination = data.pagination;
+                        if (page === 1) {
+                            try {
+                                sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), products, pagination }));
+                            } catch (_) {}
+                        }
+                    }
+                }
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                console.warn('[CATEGORY PRODUCTS API ERROR]:', err);
+            }
+
+            if (categoryProductsHeading && !append) {
+                if (!catSlug || catSlug === 'all') {
+                    categoryProductsHeading.textContent = query ? `Search: "${query}"` : 'All Products';
+                } else {
+                    const foundCat = allCategories.find((c) => c.slug.toLowerCase() === catSlug.toLowerCase());
+                    const catName = foundCat ? foundCat.name : catSlug.charAt(0).toUpperCase() + catSlug.slice(1);
+                    categoryProductsHeading.textContent = `${catName} Collection`;
+                }
+            }
+
+            if (!append && products.length === 0) {
+                if (categoryProductsCount) categoryProductsCount.textContent = 'Showing 0 products';
+                categoryProductsGrid.innerHTML = `
+                    <div class="empty-products-state">
+                        <h3>No products in this category yet</h3>
+                        <p>Check back soon or explore our other collections.</p>
+                        <button class="btn-explore-all" id="btnEmptyExploreAll">Explore All Products</button>
+                    </div>
+                `;
+                const btnExplore = document.getElementById('btnEmptyExploreAll');
+                if (btnExplore) btnExplore.addEventListener('click', () => selectCategory('all'));
+                return;
+            }
+
+            const startIdx = append ? categoryProductsGrid.querySelectorAll('.product-card').length : 0;
+            const cardsHtml = products.map((p, i) => buildCatalogCardHtml(p, startIdx + i)).join('\n');
+            if (append) {
+                categoryProductsGrid.insertAdjacentHTML('beforeend', cardsHtml);
+            } else {
+                categoryProductsGrid.innerHTML = cardsHtml;
+            }
+            bindHoverImages(categoryProductsGrid);
+
+            const totalShown = categoryProductsGrid.querySelectorAll('.product-card').length;
+            if (categoryProductsCount) {
+                const totalText = pagination.total ? ` of ${pagination.total}` : '';
+                categoryProductsCount.textContent = `Showing ${totalShown}${totalText} product${totalShown === 1 ? '' : 's'}`;
+            }
+
+            const existingWrap = document.getElementById('hypeLoadMoreWrap');
+            if (existingWrap) existingWrap.remove();
+
+            if (pagination.hasMore) {
+                const wrap = document.createElement('div');
+                wrap.id = 'hypeLoadMoreWrap';
+                wrap.className = 'hype-load-more-wrap';
+                wrap.innerHTML = `<button type="button" class="hype-load-more-btn" id="hypeLoadMoreBtn">Load More</button>`;
+                categoryProductsGrid.insertAdjacentElement('afterend', wrap);
+
+                const btn = document.getElementById('hypeLoadMoreBtn');
+                const triggerNext = () => {
+                    if (btn.disabled) return;
+                    btn.disabled = true;
+                    btn.textContent = 'Loading...';
+                    loadCategoryProducts(catSlug, query, page + 1, true);
+                };
+                btn.addEventListener('click', triggerNext);
+
+                if ('IntersectionObserver' in window) {
+                    catalogObserver = new IntersectionObserver((entries) => {
+                        if (entries[0] && entries[0].isIntersecting) {
+                            catalogObserver.disconnect();
+                            triggerNext();
+                        }
+                    }, { rootMargin: '200px' });
+                    catalogObserver.observe(wrap);
+                }
+            }
+        }
+
+        // Unified Category Selection Function
+        function selectCategory(slug, shouldScroll = false) {
+            const finalSlug = (slug || 'all').toLowerCase().trim();
+
+            // Update URL without full page reload
+            const newUrl = finalSlug === 'all'
+                ? categoriesPageUrl
+                : `${categoriesPageUrl}?cat=${encodeURIComponent(finalSlug)}`;
+            window.history.pushState({ category: finalSlug }, '', newUrl);
+
+            // Update Active Filter Chip
+            if (filterDeck) {
+                filterDeck.querySelectorAll('.deck-chip, .filter-chip').forEach((chip) => {
+                    const chipCat = (chip.getAttribute('data-cat') || chip.getAttribute('data-filter') || '').toLowerCase();
+                    if (chipCat === finalSlug) {
+                        chip.classList.add('active');
+                    } else {
+                        chip.classList.remove('active');
+                    }
+                });
+            }
+
+            // Update Active Navbar Link
+            if (desktopNav) {
+                desktopNav.querySelectorAll('.desktop-nav-link').forEach((link) => {
+                    const href = link.getAttribute('href') || '';
+                    if (finalSlug === 'all') {
+                        if (href === categoriesPageUrl || href.endsWith('/categories.html')) {
+                            link.classList.add('active');
+                        } else {
+                            link.classList.remove('active');
+                        }
+                    } else {
+                        if (href.includes(`cat=${finalSlug}`)) {
+                            link.classList.add('active');
+                        } else {
+                            link.classList.remove('active');
+                        }
+                    }
+                });
+            }
+
+            // Filter Visual Category Cards if needed
+            if (categoryCardsGrid) {
+                categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
+                    if (finalSlug === 'all') {
+                        card.style.display = 'flex';
+                    } else {
+                        const cardCat = (card.getAttribute('data-category') || '').toLowerCase();
+                        card.style.display = (cardCat === finalSlug) ? 'flex' : 'none';
+                    }
+                });
+            }
+
+            // Load Matching Products
+            const query = searchInput ? searchInput.value : '';
+            loadCategoryProducts(finalSlug, query);
+
+            // Dynamically update Top Category Hero Banner
+            updateCategoryHeroBanner(finalSlug);
+
+            if (shouldScroll) {
+                const targetSection = document.getElementById('categoryProductsSection') || categoryProductsGrid;
+                if (targetSection) {
+                    targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }
+        }
+
+        // Initial Product Load on Page Start
+        loadCategoryProducts(currentCatSlug, searchInput ? searchInput.value : '');
+
+        // Initial Top Category Hero Banner Hydration
+        updateCategoryHeroBanner(currentCatSlug);
+
+        // Re-filter category cards visually on start
+        if (categoryCardsGrid && currentCatSlug !== 'all') {
+            categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
+                const cardCat = (card.getAttribute('data-category') || '').toLowerCase();
+                card.style.display = (cardCat === currentCatSlug) ? 'flex' : 'none';
+            });
+        }
+
+        // Event: Filter Chip Click
+        if (filterDeck) {
+            filterDeck.querySelectorAll('.deck-chip, .filter-chip').forEach((chip) => {
+                chip.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const slug = chip.getAttribute('data-cat') || chip.getAttribute('data-filter') || 'all';
+                    selectCategory(slug, false);
+                });
+            });
+        }
+
+        // Event: Category Card Click
+        if (categoryCardsGrid) {
+            categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
+                card.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const slug = card.getAttribute('data-category') || 'all';
+                    selectCategory(slug, true);
+                });
+            });
+        }
+
+        // Event: Search Input Filtering
+        if (searchInput) {
+            searchInput.addEventListener('input', () => {
+                const query = searchInput.value.toLowerCase().trim();
+                const activeSlug = getActiveCategorySlug();
+                loadCategoryProducts(activeSlug, query);
+
+                // Also filter category cards if on 'all'
+                if (categoryCardsGrid) {
+                    categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
+                        const name = (card.getAttribute('data-name') || '').toLowerCase();
+                        const cat = (card.getAttribute('data-category') || '').toLowerCase();
+                        if (!query || name.includes(query) || cat.includes(query)) {
+                            card.style.display = 'flex';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    });
+                }
+            });
+        }
+
+        // Event: Browser Back / Forward Button Navigation
+        window.addEventListener('popstate', () => {
+            const slug = getActiveCategorySlug();
+            selectCategory(slug, false);
+        });
+    }
+}
+
+// ==========================================
+// 17. DYNAMIC HOMEPAGE PRODUCTS HYDRATION (DELEGATED TO ALTERNATING FLOW)
+// ==========================================
+async function initHomepageProducts() {
+    return initHomepageAlternatingFlow();
+}
+
+// ==========================================
+// 18. DYNAMIC HOMEPAGE HERO BANNER SLIDER (TRACK CAROUSEL & TOUCH/DRAG LOOP)
+// ==========================================
+async function initHomepageHeroSlider() {
+    const bannerCard = document.querySelector('.hero-banner-card');
+    const heroSection = document.querySelector('.hero-carousel-section');
+    if (!bannerCard || !heroSection) return;
+
+    const dotsContainer = heroSection.querySelector('.carousel-dots-container');
+
+    const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+    const prefix = isInsidePages ? '../' : '';
+
+    const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? 'http://localhost:5000/api'
+        : '/api';
+
+    function formatAsset(path) {
+        if (!path) return '';
+        if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+            return path;
+        }
+        let clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
+        if (!clean.startsWith('assets/')) {
+            clean = 'assets/' + clean;
+        }
+        return prefix + clean;
+    }
+
+    function formatRedirect(url) {
+        if (!url) return 'categories.html';
+        if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('#') || url.startsWith('mailto:')) {
+            return url;
+        }
+        let clean = url.replace(/^\.\.\//, '').replace(/^\//, '');
+        if (isInsidePages) {
+            if (clean.startsWith('pages/')) {
+                clean = clean.replace(/^pages\//, '');
+            }
+            return clean;
+        }
+        return clean;
+    }
+
+    try {
+        const res = await fetch(`${API_BASE}/banners?type=homepage-hero`);
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json.success || !Array.isArray(json.data) || json.data.length === 0) return;
+
+        const activeSlides = json.data.filter((s) => s.isActive !== false);
+        if (activeSlides.length === 0) return;
+
+        const N = activeSlides.length;
+
+        function renderSlideItem(slide, trackIdx, isClone = false) {
+            const desktopSrc = formatAsset(slide.desktopImage || 'assets/images/banners/hero-1.png');
+            const mobileSrc = formatAsset(slide.mobileImage || slide.desktopImage || 'assets/images/banners/hero-1.png');
+            const targetUrl = formatRedirect(slide.redirectUrl || 'categories.html');
+
+            return `
+                <a href="${targetUrl}" class="hero-slide-link" data-track-index="${trackIdx}" ${isClone ? 'data-clone="true" aria-hidden="true"' : `aria-label="Hero Banner Slide ${trackIdx}"`} draggable="false">
+                    <picture>
+                        <source media="(min-width: 1024px)" srcset="${desktopSrc}">
+                        <img src="${mobileSrc}" alt="HYPE Promotional Banner" class="hero-banner-img" draggable="false" onerror="this.src='${prefix}assets/images/banners/hero-1.png'">
+                    </picture>
+                </a>
+            `;
+        }
+
+        // Single Slide Case
+        if (N === 1) {
+            bannerCard.innerHTML = `
+                <div class="hero-slider-track" style="transform: translateX(0);">
+                    ${renderSlideItem(activeSlides[0], 1, false)}
+                </div>
+            `;
+            if (dotsContainer) {
+                dotsContainer.innerHTML = '<span class="dot-pill active" data-slide-index="0"></span>';
+            }
+            return;
+        }
+
+        // Multi-Slide Infinite Track with Clones:
+        // [Clone of Last, Slide 0, Slide 1, ... Slide N-1, Clone of First]
+        const slidesMarkup = [
+            renderSlideItem(activeSlides[N - 1], 0, true),
+            ...activeSlides.map((s, i) => renderSlideItem(s, i + 1, false)),
+            renderSlideItem(activeSlides[0], N + 1, true),
+        ].join('\n');
+
+        bannerCard.innerHTML = `<div class="hero-slider-track">${slidesMarkup}</div>`;
+
+        // Render synchronized dots for real slides
+        if (dotsContainer) {
+            dotsContainer.innerHTML = activeSlides.map((_, idx) => `
+                <span class="dot-pill${idx === 0 ? ' active' : ''}" data-slide-index="${idx}" role="button" aria-label="Go to slide ${idx + 1}"></span>
+            `).join('');
+        }
+
+        const track = bannerCard.querySelector('.hero-slider-track');
+        const dots = dotsContainer ? dotsContainer.querySelectorAll('.dot-pill') : [];
+        const slideLinks = bannerCard.querySelectorAll('.hero-slide-link');
+
+        const TRANSITION_DURATION = 550;
+        const TRANSITION_STYLE = `transform ${TRANSITION_DURATION}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+        const AUTO_INTERVAL = 4000; // 4 seconds auto-advance
+
+        let currentTrackIndex = 1; // Start at real first slide (index 1)
+        let isTransitioning = false;
+        let autoPlayTimer = null;
+
+        // Position Track helper
+        function setTrackTransform(index, animate = true) {
+            if (!track) return;
+            track.style.transition = animate ? TRANSITION_STYLE : 'none';
+            track.style.transform = `translateX(-${index * 100}%)`;
+        }
+
+        // Initial track positioning without animation
+        setTrackTransform(currentTrackIndex, false);
+        if (track) void track.offsetHeight; // force reflow
+
+        // Update Dots UI
+        function updateDots(trackIdx) {
+            if (!dots || dots.length === 0) return;
+            let realIdx = 0;
+            if (trackIdx === 0) {
+                realIdx = N - 1;
+            } else if (trackIdx === N + 1) {
+                realIdx = 0;
+            } else {
+                realIdx = trackIdx - 1;
+            }
+            dots.forEach((dot, idx) => {
+                dot.classList.toggle('active', idx === realIdx);
+            });
+        }
+
+        // Move to target slide
+        function moveToSlide(targetIndex) {
+            if (isTransitioning) return;
+            isTransitioning = true;
+            currentTrackIndex = targetIndex;
+            updateDots(currentTrackIndex);
+            setTrackTransform(currentTrackIndex, true);
+        }
+
+        // Silent jump on transition end when landing on clones
+        if (track) {
+            track.addEventListener('transitionend', (e) => {
+                if (e.target !== track) return;
+                isTransitioning = false;
+
+                // Slid right-to-left onto clone of first slide (index N + 1) -> jump to real Slide 1
+                if (currentTrackIndex >= N + 1) {
+                    currentTrackIndex = 1;
+                    setTrackTransform(currentTrackIndex, false);
+                    void track.offsetHeight;
+                }
+                // Slid left-to-right onto clone of last slide (index 0) -> jump to real last Slide N
+                else if (currentTrackIndex <= 0) {
+                    currentTrackIndex = N;
+                    setTrackTransform(currentTrackIndex, false);
+                    void track.offsetHeight;
+                }
+            });
+        }
+
+        // Auto-play timer
+        function startAutoPlay() {
+            stopAutoPlay();
+            if (N > 1) {
+                autoPlayTimer = setInterval(() => {
+                    if (!isDragging && !isTransitioning) {
+                        moveToSlide(currentTrackIndex + 1);
+                    }
+                }, AUTO_INTERVAL);
+            }
+        }
+
+        function stopAutoPlay() {
+            if (autoPlayTimer) {
+                clearInterval(autoPlayTimer);
+                autoPlayTimer = null;
+            }
+        }
+
+        // Dots click navigation
+        dots.forEach((dot, idx) => {
+            dot.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                stopAutoPlay();
+                moveToSlide(idx + 1);
+                startAutoPlay();
+            });
+        });
+
+        // Hover pause
+        heroSection.addEventListener('mouseenter', () => {
+            if (!isDragging) stopAutoPlay();
+        });
+        heroSection.addEventListener('mouseleave', () => {
+            if (!isDragging) startAutoPlay();
+        });
+
+        // ==========================================
+        // TOUCH SWIPE & MOUSE DRAG CONTROLLER
+        // ==========================================
+        let isDragging = false;
+        let startX = 0;
+        let startY = 0;
+        let currentDeltaX = 0;
+        let currentDeltaY = 0;
+        let hasDragged = false;
+        let isHorizontalSwipe = false;
+        let isVerticalScroll = false;
+        let cardWidth = 0;
+        let startTranslatePx = 0;
+
+        // Pointer Down (Mouse & Touch unified)
+        bannerCard.addEventListener('pointerdown', (e) => {
+            if (N <= 1) return;
+            if (e.button !== undefined && e.button !== 0) return; // Primary pointer only
+
+            stopAutoPlay();
+            isTransitioning = false; // Allow grabbing mid-slide
+
+            cardWidth = bannerCard.offsetWidth || 1;
+            startX = e.clientX;
+            startY = e.clientY;
+            currentDeltaX = 0;
+            currentDeltaY = 0;
+            hasDragged = false;
+            isHorizontalSwipe = false;
+            isVerticalScroll = false;
+            isDragging = true;
+
+            startTranslatePx = -currentTrackIndex * cardWidth;
+            bannerCard.classList.add('is-dragging');
+
+            try {
+                bannerCard.setPointerCapture(e.pointerId);
+            } catch (_) {}
+        });
+
+        // Pointer Move
+        bannerCard.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+
+            currentDeltaX = e.clientX - startX;
+            currentDeltaY = e.clientY - startY;
+
+            // Determine gesture intention (vertical scroll vs horizontal swipe)
+            if (!isHorizontalSwipe && !isVerticalScroll) {
+                if (Math.abs(currentDeltaY) > 8 && Math.abs(currentDeltaY) > Math.abs(currentDeltaX)) {
+                    // Vertical page scroll detected -> cancel drag and allow native scroll
+                    isVerticalScroll = true;
+                    isDragging = false;
+                    bannerCard.classList.remove('is-dragging');
+                    try {
+                        bannerCard.releasePointerCapture(e.pointerId);
+                    } catch (_) {}
+                    startAutoPlay();
+                    return;
+                } else if (Math.abs(currentDeltaX) > 8) {
+                    isHorizontalSwipe = true;
+                    hasDragged = true;
+                }
+            }
+
+            // Real-time horizontal track movement
+            if (isHorizontalSwipe) {
+                hasDragged = true;
+                if (track) {
+                    track.style.transition = 'none';
+                    track.style.transform = `translateX(${startTranslatePx + currentDeltaX}px)`;
+                }
+            }
+        });
+
+        // Pointer Up
+        function handlePointerEnd(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            bannerCard.classList.remove('is-dragging');
+
+            try {
+                bannerCard.releasePointerCapture(e.pointerId);
+            } catch (_) {}
+
+            if (!isHorizontalSwipe) {
+                startAutoPlay();
+                return;
+            }
+
+            // Snap threshold: 50px or 15% of width
+            const threshold = Math.min(cardWidth * 0.15, 50);
+
+            if (currentDeltaX < -threshold) {
+                // Swiped left -> advance right-to-left
+                moveToSlide(currentTrackIndex + 1);
+            } else if (currentDeltaX > threshold) {
+                // Swiped right -> advance left-to-right
+                moveToSlide(currentTrackIndex - 1);
+            } else {
+                // Snap back to current slide
+                moveToSlide(currentTrackIndex);
+            }
+
+            startAutoPlay();
+
+            // Reset hasDragged after click event propagation window
+            setTimeout(() => {
+                hasDragged = false;
+            }, 80);
+        }
+
+        bannerCard.addEventListener('pointerup', handlePointerEnd);
+        bannerCard.addEventListener('pointercancel', handlePointerEnd);
+
+        // Prevent Accidental Click Navigation During Drag & Disable Native Image Drag
+        slideLinks.forEach((link) => {
+            link.addEventListener('click', (e) => {
+                if (hasDragged) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            });
+            link.addEventListener('dragstart', (e) => {
+                e.preventDefault();
+            });
+        });
+
+        // Start 4-second initial auto-play
+        startAutoPlay();
+    } catch (err) {
+        console.warn('[HERO SLIDER NOTICE]:', err.message);
+        // Fallback: static slide remains untouched
+    }
+}
+
+// ==========================================
+// 18. DYNAMIC HOMEPAGE ALTERNATING FLOW (ATTENTION BANNERS + 4 PRODUCT SECTIONS)
+// ==========================================
+async function initHomepageAlternatingFlow() {
+    const isCategoryPage = Boolean(document.getElementById('categoryProductsGrid'));
+    const isPDP = Boolean(document.querySelector('.product-page-wrapper'));
+    const heroSection = document.querySelector('.hero-carousel-section');
+    const mainWrapper = document.querySelector('.main-wrapper');
+
+    if (!mainWrapper || !heroSection || isCategoryPage || isPDP) return;
+
+    const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+    const prefix = isInsidePages ? '../' : '';
+    const productsPageUrl = isInsidePages ? 'products.html' : 'products.html';
+
+    const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? 'http://localhost:5000/api'
+        : '/api';
+
+    function formatAsset(path) {
+        if (!path) return prefix + 'assets/images/products/1.png';
+        if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
+            return path;
+        }
+        let clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
+        if (!clean.startsWith('assets/')) {
+            clean = 'assets/' + clean;
+        }
+        return prefix + clean;
+    }
+
+    function formatRedirect(url) {
+        if (!url) return isInsidePages ? 'categories.html' : 'categories.html';
+        if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('#')) {
+            return url;
+        }
+        let clean = url.replace(/^\.\.\//, '').replace(/^\//, '');
+        if (isInsidePages) {
+            if (clean.startsWith('pages/')) {
+                clean = clean.replace(/^pages\//, '');
+            }
+            return clean;
+        }
+        return clean;
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+    }
+
+    function buildAttentionBannerNode(banner) {
+        const section = document.createElement('section');
+        section.className = 'fresh-drops-section has-dynamic-bg';
+        section.setAttribute('data-attention-banner-id', banner._id || '');
+
+        const desktopBg = formatAsset(banner.desktopBgImage || 'assets/images/banners/freshdrop-background.jpg');
+        const mobileBg = formatAsset(banner.mobileBgImage || banner.desktopBgImage || 'assets/images/banners/freshdrop-background.jpg');
+        const titleImg = formatAsset(banner.titleImage || 'assets/images/FRESHDROP.png');
+
+        const cards = (banner.cards || []).slice(0, 4);
+        const cardsHtml = cards
+            .map((card) => {
+                const cardImg = formatAsset(card.image || `assets/images/fd-${card.slot || 1}.png`);
+                const redirect = formatRedirect(card.redirectUrl || 'categories.html');
+                return `
+                    <a href="${redirect}" class="fresh-drop-card" title="${escapeHtml(banner.name)} - Slot ${card.slot}">
+                        <img src="${cardImg}" onerror="this.src='${prefix}assets/images/fd-${card.slot || 1}.png'" alt="${escapeHtml(banner.name)} Card ${card.slot}" class="fresh-drop-img">
+                    </a>
+                `;
+            })
+            .join('');
+
+        section.innerHTML = `
+            <picture class="attention-banner-bg-picture">
+                <source media="(min-width: 1024px)" srcset="${desktopBg}">
+                <img src="${mobileBg}" onerror="this.src='${prefix}assets/images/banners/freshdrop-background.jpg'" alt="${escapeHtml(banner.name)} Background" class="attention-banner-bg-img">
+            </picture>
+            <div class="fresh-drops-header">
+                <img src="${titleImg}" onerror="this.src='${prefix}assets/images/FRESHDROP.png'" alt="${escapeHtml(banner.name)}" class="fresh-drops-title-img">
+            </div>
+            <div class="fresh-drops-grid">
+                ${cardsHtml}
+            </div>
+        `;
+        return section;
+    }
+
+    function buildProductSectionNode(secConfig) {
+        if (!secConfig || secConfig.isActive === false) return null;
+        const products = secConfig.products || [];
+        if (products.length === 0) return null;
+
+        const section = document.createElement('section');
+        section.className = 'products-section';
+        section.setAttribute('data-homepage-slot', secConfig.slotNumber);
+
+        const viewAllTarget = formatRedirect(secConfig.viewAllUrl || 'categories.html');
+        const titleText = escapeHtml(secConfig.title || 'You might also like!');
+
+        const cardsHtml = products.map((p) => {
+            const rawImg = p.image || (Array.isArray(p.images) && p.images[0]) || 'assets/images/products/1.png';
+            const cleanImg = rawImg.startsWith('..') ? rawImg.replace(/^\.\.\//, '') : rawImg;
+            const imgPath = formatAsset(cleanImg);
+            const hasTrending = Boolean(p.isTrending) || (p.badge && /trending/i.test(p.badge));
+            const badgeHtml = hasTrending
+                ? '<span class="product-card-badge">🔥 Trending</span>'
+                : (p.badge ? `<span class="product-card-badge">${escapeHtml(p.badge)}</span>` : '');
+
+            const pSlug = p.slug || '';
+            const pPrice = Number(p.price || 0);
+            const pOrig = Number(p.originalPrice || 0);
+            const pRating = p.ratingAverage !== undefined ? p.ratingAverage : 4.8;
+            const pCount = p.ratingCount !== undefined ? p.ratingCount : 124;
+
+            return `
+                <div class="product-card" data-slug="${pSlug}">
+                    <a href="${productsPageUrl}?slug=${encodeURIComponent(pSlug)}" class="product-image-box" style="position: relative;">
+                        ${badgeHtml}
+                        <img src="${imgPath}" alt="${escapeHtml(p.name)}" onerror="this.src='${prefix}assets/images/products/1.png'">
+                    </a>
+                    <div class="product-details">
+                        <div class="product-name">
+                            <a href="${productsPageUrl}?slug=${encodeURIComponent(pSlug)}">${escapeHtml(p.name)}</a>
+                        </div>
+                        <div class="product-rating-row">
+                            <span class="star-badge"></span>
+                            <span>${pRating}</span>
+                            <span class="rating-count">(${pCount})</span>
+                        </div>
+                        <div class="product-action-row">
+                            <div class="price-box-horizontal">
+                                <span class="price-current">₹${pPrice.toLocaleString('en-IN')}</span>
+                                ${pOrig > pPrice ? `<span class="price-old">₹${pOrig.toLocaleString('en-IN')}</span>` : ''}
+                            </div>
+                            <button class="add-to-cart-btn" title="Add to cart" data-product-id="${p._id || p.id}" aria-label="Add ${escapeHtml(p.name)} to cart">
+                                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M8 3.33334V12.6667" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+                                    <path d="M3.33334 8H12.6667" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        section.innerHTML = `
+            <div class="section-title-bar">
+                <h2>${titleText}</h2>
+                <a href="${viewAllTarget}" class="view-all-link">View All &rarr;</a>
+            </div>
+            <div class="products-grid">
+                ${cardsHtml}
+            </div>
+        `;
+        return section;
+    }
+
+    try {
+        const [attRes, secRes] = await Promise.all([
+            fetch(`${API_BASE}/attention-banners`).catch(() => null),
+            fetch(`${API_BASE}/homepage-sections`).catch(() => null),
+        ]);
+
+        const attentionBanners = (attRes && attRes.ok ? (await attRes.json()).data : []) || [];
+        const productSections = (secRes && secRes.ok ? (await secRes.json()).data : []) || [];
+
+        if (attentionBanners.length === 0 && productSections.length === 0) return;
+
+        const secMap = new Map(productSections.map((s) => [Number(s.slotNumber), s]));
+
+        // Locate existing 4 mini promo banners row (.categories-grid-2x2)
+        const promoRow = mainWrapper.querySelector('.categories-grid-2x2');
+
+        // Restore 4 Mini Promo Banners Row directly below Hero Banner
+        if (promoRow) {
+            heroSection.after(promoRow);
+            initHomepageMiniPromoBanners();
+        }
+
+        // Remove old static or previously hydrated attention and product sections
+        mainWrapper.querySelectorAll('.fresh-drops-section, .products-section').forEach((el) => el.remove());
+
+        // Create fragment for ordered alternating layout directly below the 4 mini promo banners
+        const fragment = document.createDocumentFragment();
+
+        // 1. Attention Banner #1
+        if (attentionBanners[0]) {
+            fragment.appendChild(buildAttentionBannerNode(attentionBanners[0]));
+        }
+
+        // 2. Product Section #1
+        if (secMap.has(1)) {
+            const node = buildProductSectionNode(secMap.get(1));
+            if (node) fragment.appendChild(node);
+        }
+
+        // 3. Attention Banner #2
+        if (attentionBanners[1]) {
+            fragment.appendChild(buildAttentionBannerNode(attentionBanners[1]));
+        }
+
+        // 4. Product Section #2
+        if (secMap.has(2)) {
+            const node = buildProductSectionNode(secMap.get(2));
+            if (node) fragment.appendChild(node);
+        }
+
+        // 5. Attention Banner #3 (if active)
+        if (attentionBanners[2]) {
+            fragment.appendChild(buildAttentionBannerNode(attentionBanners[2]));
+        }
+
+        // 6. Product Section #3
+        if (secMap.has(3)) {
+            const node = buildProductSectionNode(secMap.get(3));
+            if (node) fragment.appendChild(node);
+        }
+
+        // 7. Product Section #4
+        if (secMap.has(4)) {
+            const node = buildProductSectionNode(secMap.get(4));
+            if (node) fragment.appendChild(node);
+        }
+
+        // 8. Any extra attention banners (> 3)
+        if (attentionBanners.length > 3) {
+            attentionBanners.slice(3).forEach((extra) => {
+                fragment.appendChild(buildAttentionBannerNode(extra));
+            });
+        }
+
+        // Insert alternating sections directly after 4 mini promo banners row (or heroSection)
+        const anchorNode = promoRow || heroSection;
+        anchorNode.after(fragment);
+
+        // Wire add-to-cart click handlers across all dynamic product cards
+        mainWrapper.querySelectorAll('.products-section .add-to-cart-btn').forEach((btn) => {
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof openDesktopCart === 'function') openDesktopCart();
+                else if (typeof toggleDesktopCart === 'function') toggleDesktopCart(true);
+            });
+        });
+    } catch (err) {
+        console.warn('[HOMEPAGE ALTERNATING FLOW NOTICE]:', err.message);
+    }
+}
+
+// ==========================================
+// 19. DYNAMIC HOMEPAGE 4 MINI PROMO BANNERS ROW
+// ==========================================
+async function initHomepageMiniPromoBanners() {
+    const promoGrid = document.querySelector('.categories-grid-2x2');
+    if (!promoGrid) return;
+
+    const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+    const prefix = isInsidePages ? '../' : '';
+
+    const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+        ? 'http://localhost:5000/api'
+        : '/api';
+
+    try {
+        const res = await Promise.race([
+            fetch(`${API_BASE}/banners?type=promo-banner`),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
+        ]);
+
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json.success || !Array.isArray(json.data) || json.data.length === 0) return;
+
+        const banners = json.data.filter((b) => b.isActive !== false);
+        if (banners.length === 0) return;
+
+        promoGrid.innerHTML = banners.map((b) => {
+            let deskImg = b.desktopImage || 'assets/images/banners/hero-1.png';
+            let mobImg = b.mobileImage || deskImg;
+            if (deskImg.startsWith('..')) deskImg = deskImg.replace(/^\.\.\//, '');
+            if (mobImg.startsWith('..')) mobImg = mobImg.replace(/^\.\.\//, '');
+            const deskSrc = prefix + deskImg;
+            const mobSrc = prefix + mobImg;
+
+            let redirectUrl = b.redirectUrl || 'categories.html';
+            if (isInsidePages && !redirectUrl.startsWith('http') && !redirectUrl.startsWith('../')) {
+                if (redirectUrl.startsWith('pages/')) {
+                    redirectUrl = redirectUrl.replace(/^pages\//, '');
+                }
+            } else if (!isInsidePages && !redirectUrl.startsWith('http') && redirectUrl.startsWith('../')) {
+                redirectUrl = redirectUrl.replace(/^\.\.\//, '');
+            }
+
+            return `
+                <a href="${redirectUrl}" class="category-banner-link">
+                    <picture>
+                        <source media="(min-width: 1024px)" srcset="${deskSrc}">
+                        <img src="${mobSrc}" class="category-banner-img" alt="HYPE Promo Banner" onerror="this.src='${prefix}assets/images/banners/hero-1.png'">
+                    </picture>
+                </a>
+            `;
+        }).join('\n');
+    } catch (err) {
+        console.warn('[HOMEPAGE MINI PROMO BANNERS ERROR]:', err.message);
+    }
+}
+
+// ==========================================
+// STOREFRONT ACCOUNT SUSPENSION ENFORCEMENT
+// ==========================================
+window.hypeShowSuspendedBanner = function (customMsg) {
+    if (document.getElementById('hypeSuspendedBanner')) return;
+    const banner = document.createElement('div');
+    banner.id = 'hypeSuspendedBanner';
+    banner.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999999;background:rgba(15,23,42,0.96);border-bottom:1px solid rgba(239,68,68,0.45);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);padding:14px 20px;color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;gap:12px;text-align:center;font-size:13.5px;line-height:1.5;';
+    
+    const msg = customMsg || 'Your account has been restricted by HYPE administration. Contact support if you believe this is an error.';
+    banner.innerHTML = `
+        <div style="display:inline-flex;align-items:center;gap:10px;max-width:960px;margin:0 auto;justify-content:center;flex-wrap:wrap;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+            </svg>
+            <span><strong style="color:#FCA5A5;font-weight:600;">Account Suspended</strong> — ${msg}</span>
+            <button type="button" onclick="this.closest('#hypeSuspendedBanner').remove()" style="margin-left:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.15);color:#F8FAFC;padding:4px 12px;border-radius:6px;cursor:pointer;font-size:12px;">Dismiss</button>
+        </div>
+    `;
+    document.body.prepend(banner);
+};
+
+let hypeSuspensionCheckActive = false;
+async function checkStorefrontSuspension() {
+    const token = localStorage.getItem('hype_user_token');
+    if (!token || hypeSuspensionCheckActive) return;
+    hypeSuspensionCheckActive = true;
+    try {
+        const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+        const apiEndpoint = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
+            ? 'http://localhost:5000/api/auth/me'
+            : '/api/auth/me';
+
+        const res = await fetch(apiEndpoint, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (res.status === 403) {
+            const data = await res.json().catch(() => ({}));
+            if (data.code === 'ACCOUNT_BLOCKED' || (data.message && data.message.includes('suspended')) || data.blocked === true) {
+                if (typeof window.hypeRenderLockoutModal === 'function') {
+                    window.hypeRenderLockoutModal(data.message);
+                } else {
+                    localStorage.setItem('hype_blocked_state', 'true');
+                    window.hypeShowSuspendedBanner(data.message);
+                }
+                if (typeof toggleDesktopProfile === 'function') toggleDesktopProfile(false);
+            }
+        } else if (res.status === 401) {
+            localStorage.removeItem('hype_user_token');
+            localStorage.removeItem('hype_user_data');
+        }
+    } catch (_) {
+    } finally {
+        hypeSuspensionCheckActive = false;
+    }
+}
+
+if (typeof window !== 'undefined') {
+    checkStorefrontSuspension();
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkStorefrontSuspension();
+    });
+    window.addEventListener('focus', checkStorefrontSuspension);
+    setInterval(checkStorefrontSuspension, 15000);
+}
+
+
+// ==========================================
+// SIGNATURE HYPE FOOTER CONTROLLER
+// Newsletter Subscriptions, Info Modals & Direct Inquiries
+// ==========================================
+
+(function initHypeFooterController() {
+    function getApiBaseUrl() {
+        if (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+            return 'http://localhost:5000/api';
+        }
+        return '/api';
+    }
+
+    function getRelativePrefix() {
+        const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
+        return isInsidePages ? '../' : '';
+    }
+
+    // 1. Delegated Newsletter Form Submission
+    document.addEventListener('submit', async function (e) {
+        const form = e.target.closest('#footerNewsletterForm, .footer-newsletter-form');
+        if (!form) return;
+        e.preventDefault();
+
+        const emailInput = form.querySelector('.footer-newsletter-input, input[type="email"]');
+        const submitBtn = form.querySelector('.footer-subscribe-btn, button[type="submit"]');
+        const msgEl = form.querySelector('.footer-newsletter-msg') || form.parentElement.querySelector('.footer-newsletter-msg');
+
+        if (!emailInput) return;
+        const email = emailInput.value.trim().toLowerCase();
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+            if (msgEl) {
+                msgEl.className = 'footer-newsletter-msg error';
+                msgEl.textContent = 'Please enter a valid email address.';
+                msgEl.style.display = 'block';
+            }
+            emailInput.focus();
+            return;
+        }
+
+        const originalBtnHtml = submitBtn ? submitBtn.innerHTML : 'SUBSCRIBE';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span>SUBSCRIBING...</span>';
+        }
+        if (msgEl) msgEl.style.display = 'none';
+
+        try {
+            const token = localStorage.getItem('hype_user_token');
+            let userData = null;
+            try {
+                userData = JSON.parse(localStorage.getItem('hype_user_data') || 'null');
+            } catch (_) {}
+
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) {
+                headers['Authorization'] = `Bearer ${token}`;
+            }
+
+            const res = await fetch(`${getApiBaseUrl()}/newsletter/subscribe`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ email, source: 'footer', userData })
+            });
+
+            const data = await res.json().catch(() => ({}));
+
+            if (res.ok && data.success) {
+                if (msgEl) {
+                    msgEl.className = 'footer-newsletter-msg success';
+                    msgEl.textContent = data.message || "Welcome to HYPE! You're subscribed for early drop access.";
+                    msgEl.style.display = 'block';
+                }
+                emailInput.value = '';
+            } else {
+                if (msgEl) {
+                    msgEl.className = 'footer-newsletter-msg error';
+                    msgEl.textContent = data.error || 'Subscription failed. Please try again.';
+                    msgEl.style.display = 'block';
+                }
+            }
+        } catch (err) {
+            if (msgEl) {
+                msgEl.className = 'footer-newsletter-msg error';
+                msgEl.textContent = 'Network error. Please try again.';
+                msgEl.style.display = 'block';
+            }
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+            }
+        }
+    });
+
+    // 2. Track Your Order Router
+    document.addEventListener('click', function (e) {
+        const orderTrigger = e.target.closest('[data-orders-link]');
+        if (orderTrigger) {
+            e.preventDefault();
+            const prefix = getRelativePrefix();
+            const token = localStorage.getItem('hype_user_token');
+            if (token) {
+                window.location.href = `${prefix}profile.html#orders`;
+            } else {
+                window.location.href = `${prefix}login.html?redirect=${encodeURIComponent(prefix + 'profile.html#orders')}`;
+            }
+        }
+    });
+
+    // 3. Info Modals Registry & Controller
+    const MODAL_CONTENT = {
+        contact: {
+            title: 'Contact HYPE Concierge',
+            render: () => `
+                <div style="margin-bottom: 18px;">
+                    <p style="color: #94A3B8; font-size: 13.5px; line-height: 1.5; margin-bottom: 12px;">
+                        Have questions about a drop, custom order, or need personalized sizing advice? Reach our 24/7 dedicated concierge below.
+                    </p>
+                    <div style="display: flex; gap: 16px; margin-bottom: 20px; flex-wrap: wrap;">
+                        <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 10px 14px; border-radius: 8px; flex: 1; min-width: 180px;">
+                            <span style="font-size: 11px; text-transform: uppercase; color: #E8C58E; font-weight: 700; letter-spacing: 0.05em;">VIP Support</span>
+                            <div style="color: #F8FAFC; font-weight: 600; font-size: 13px; margin-top: 2px;">vip@hype-store.com</div>
+                        </div>
+                        <div style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 10px 14px; border-radius: 8px; flex: 1; min-width: 180px;">
+                            <span style="font-size: 11px; text-transform: uppercase; color: #34D399; font-weight: 700; letter-spacing: 0.05em;">Direct WhatsApp</span>
+                            <div style="color: #F8FAFC; font-weight: 600; font-size: 13px; margin-top: 2px;">+91 98200 12345</div>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="footerInquiryForm" style="display: flex; flex-direction: column;">
+                    <div class="inquiry-form-group">
+                        <label class="inquiry-form-label">Full Name *</label>
+                        <input type="text" name="name" class="inquiry-form-input" placeholder="e.g. Aryan Sharma" required>
+                    </div>
+                    <div class="inquiry-form-group">
+                        <label class="inquiry-form-label">Email Address *</label>
+                        <input type="email" name="email" class="inquiry-form-input" placeholder="e.g. aryan@hype.com" required>
+                    </div>
+                    <div class="inquiry-form-group">
+                        <label class="inquiry-form-label">Phone (Optional)</label>
+                        <input type="tel" name="phone" class="inquiry-form-input" placeholder="10-digit mobile number">
+                    </div>
+                    <div class="inquiry-form-group">
+                        <label class="inquiry-form-label">Subject</label>
+                        <input type="text" name="subject" class="inquiry-form-input" placeholder="e.g. Drop Inquiry / Order Assistance" value="Drop Inquiry">
+                    </div>
+                    <div class="inquiry-form-group">
+                        <label class="inquiry-form-label">Your Message *</label>
+                        <textarea name="message" class="inquiry-form-textarea" placeholder="How can our concierge assist your HYPE experience?" required></textarea>
+                    </div>
+                    <button type="submit" class="inquiry-submit-btn" id="footerInquirySubmitBtn">SEND INQUIRY &rarr;</button>
+                    <div class="inquiry-form-msg" id="footerInquiryMsg"></div>
+                </form>
+            `
+        },
+        faqs: {
+            title: 'Frequently Asked Questions',
+            render: () => `
+                <div style="display: flex; flex-direction: column; gap: 14px;">
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 14px 16px; border-radius: 10px;">
+                        <h4 style="font-size: 14px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">When do new drops release?</h4>
+                        <p style="font-size: 13px; color: #94A3B8; margin: 0; line-height: 1.5;">
+                            Fresh Drops occur every Friday at 8:00 PM IST in strictly limited batches. Newsletter subscribers receive priority access 15 minutes before public drop.
+                        </p>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 14px 16px; border-radius: 10px;">
+                        <h4 style="font-size: 14px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">Are all HYPE products authentic?</h4>
+                        <p style="font-size: 13px; color: #94A3B8; margin: 0; line-height: 1.5;">
+                            Every single piece is 100% genuine, certified, and engineered from custom heavyweight combed cottons and verified materials with anti-counterfeit tags.
+                        </p>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 14px 16px; border-radius: 10px;">
+                        <h4 style="font-size: 14px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">How long does shipping take?</h4>
+                        <p style="font-size: 13px; color: #94A3B8; margin: 0; line-height: 1.5;">
+                            Orders are dispatched within 24 hours. Metro deliveries arrive in 2–3 business days; all other pin codes across India arrive in 3–5 business days.
+                        </p>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 14px 16px; border-radius: 10px;">
+                        <h4 style="font-size: 14px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">Can I exchange or return my items?</h4>
+                        <p style="font-size: 13px; color: #94A3B8; margin: 0; line-height: 1.5;">
+                            Yes. We offer a 7-day hassle-free doorstep exchange and return policy for unworn items with original tags and packaging intact.
+                        </p>
+                    </div>
+                    <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 14px 16px; border-radius: 10px;">
+                        <h4 style="font-size: 14px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">What payment methods are supported?</h4>
+                        <p style="font-size: 13px; color: #94A3B8; margin: 0; line-height: 1.5;">
+                            We support instant UPI (Google Pay, PhonePe, Paytm), All Credit & Debit Cards (Visa, Mastercard, RuPay), Net Banking, and Cash on Delivery (COD).
+                        </p>
+                    </div>
+                </div>
+            `
+        },
+        shipping: {
+            title: 'Shipping & Returns Policy',
+            render: () => `
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                    <div>
+                        <h4 style="font-size: 14.5px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">Pan-India Express Dispatch</h4>
+                        <p style="font-size: 13px; color: #94A3B8; line-height: 1.6; margin: 0;">
+                            All orders placed before 3:00 PM IST are processed and handed to our premium air-courier partners (Blue Dart, Delhivery Express) the same business day. You will receive real-time SMS and WhatsApp tracking updates as soon as your shipment takes flight.
+                        </p>
+                    </div>
+                    <div style="background: rgba(232, 197, 142, 0.08); border: 1px solid rgba(232, 197, 142, 0.2); padding: 12px 16px; border-radius: 8px;">
+                        <strong style="color: #E8C58E; font-size: 13px;">Free Express Shipping:</strong>
+                        <span style="color: #E2E8F0; font-size: 12.5px;"> All orders above ₹1,999 enjoy complimentary express delivery across all 28 states and union territories.</span>
+                    </div>
+                    <div>
+                        <h4 style="font-size: 14.5px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">7-Day Seamless Return & Exchange</h4>
+                        <p style="font-size: 13px; color: #94A3B8; line-height: 1.6; margin: 0;">
+                            Need a different size or fit? Request an exchange or return directly from your <a href="profile.html#orders" style="color: #60A5FA; text-decoration: underline;">Customer Profile</a> within 7 days of delivery. Our courier will pick up the package from your doorstep at zero extra charge.
+                        </p>
+                    </div>
+                </div>
+            `
+        },
+        sizeguide: {
+            title: 'HYPE Sizing & Fit Guide',
+            render: () => `
+                <div>
+                    <p style="font-size: 13px; color: #94A3B8; margin-bottom: 16px; line-height: 1.5;">
+                        Most HYPE tees and hoodies feature our signature boxy oversized streetwear silhouette. For a standard relaxed fit, order your regular size. For a fitted look, order one size down.
+                    </p>
+                    <div style="overflow-x: auto; margin-bottom: 18px;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;">
+                            <thead>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.12); color: #E8C58E;">
+                                    <th style="padding: 8px 10px;">Size</th>
+                                    <th style="padding: 8px 10px;">Chest (in)</th>
+                                    <th style="padding: 8px 10px;">Length (in)</th>
+                                    <th style="padding: 8px 10px;">Shoulder (in)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                    <td style="padding: 8px 10px; font-weight: 700; color: #F8FAFC;">S</td>
+                                    <td style="padding: 8px 10px;">40 - 42</td>
+                                    <td style="padding: 8px 10px;">28.5</td>
+                                    <td style="padding: 8px 10px;">20.5</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                    <td style="padding: 8px 10px; font-weight: 700; color: #F8FAFC;">M</td>
+                                    <td style="padding: 8px 10px;">43 - 45</td>
+                                    <td style="padding: 8px 10px;">29.5</td>
+                                    <td style="padding: 8px 10px;">21.5</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                    <td style="padding: 8px 10px; font-weight: 700; color: #F8FAFC;">L</td>
+                                    <td style="padding: 8px 10px;">46 - 48</td>
+                                    <td style="padding: 8px 10px;">30.5</td>
+                                    <td style="padding: 8px 10px;">22.5</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                    <td style="padding: 8px 10px; font-weight: 700; color: #F8FAFC;">XL</td>
+                                    <td style="padding: 8px 10px;">49 - 51</td>
+                                    <td style="padding: 8px 10px;">31.5</td>
+                                    <td style="padding: 8px 10px;">23.5</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 10px; font-weight: 700; color: #F8FAFC;">XXL</td>
+                                    <td style="padding: 8px 10px;">52 - 54</td>
+                                    <td style="padding: 8px 10px;">32.5</td>
+                                    <td style="padding: 8px 10px;">24.5</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `
+        },
+        ourstory: {
+            title: 'Our Story — The HYPE Manifesto',
+            render: () => `
+                <div style="display: flex; flex-direction: column; gap: 14px; font-size: 13.5px; line-height: 1.65; color: #CBD5E1;">
+                    <p style="margin: 0;">
+                        Born at the intersection of underground subcultures and architectural luxury, <strong style="color: #F8FAFC;">HYPE</strong> was created to redefine what modern Indian luxury streetwear represents.
+                    </p>
+                    <p style="margin: 0;">
+                        We believe true luxury isn't about mass logos; it's about uncompromising craft, heavyweight 280+ GSM custom knit fabrics, precision tailoring, and limited drop cadence that honors exclusivity.
+                    </p>
+                    <div style="background: rgba(255,255,255,0.03); border-left: 3px solid #E8C58E; padding: 12px 16px; margin: 4px 0; font-style: italic; color: #E2E8F0;">
+                        "WEAR YOUR OWN HYPE. Every garment is an armor of personal expression, limited to those who know."
+                    </div>
+                    <p style="margin: 0;">
+                        Designed in Mumbai, engineered for the global street.
+                    </p>
+                </div>
+            `
+        },
+        privacy: {
+            title: 'Privacy Policy',
+            render: () => `
+                <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.6; color: #CBD5E1;">
+                    <p style="margin: 0;">
+                        At HYPE, your personal data and privacy are held to sovereign security standards. We collect only what is necessary to fulfill orders, prevent fraud, and deliver drop notifications.
+                    </p>
+                    <h5 style="color: #E8C58E; font-size: 13px; margin: 6px 0 2px;">Data Encryption</h5>
+                    <p style="margin: 0;">
+                        All transactions and customer profiles are secured using 256-bit SSL encryption. We never store raw payment card data on our servers.
+                    </p>
+                    <h5 style="color: #E8C58E; font-size: 13px; margin: 6px 0 2px;">Zero Third-Party Selling</h5>
+                    <p style="margin: 0;">
+                        Your email, phone number, and shipping addresses will never be sold, leased, or shared with third-party advertisers. Ever.
+                    </p>
+                </div>
+            `
+        },
+        terms: {
+            title: 'Terms & Conditions',
+            render: () => `
+                <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.6; color: #CBD5E1;">
+                    <p style="margin: 0;">
+                        By accessing HYPE or placing an order, you agree to our standard terms of service.
+                    </p>
+                    <h5 style="color: #E8C58E; font-size: 13px; margin: 6px 0 2px;">Limited Drop Allocations</h5>
+                    <p style="margin: 0;">
+                        Due to high demand and strict limited batch releases, adding an item to your cart does not reserve it until checkout payment is completed.
+                    </p>
+                    <h5 style="color: #E8C58E; font-size: 13px; margin: 6px 0 2px;">Authenticity & Fair Use</h5>
+                    <p style="margin: 0;">
+                        Automated checkout bots and scalping systems are monitored and permanently barred from future drops to preserve fair access for genuine collectors.
+                    </p>
+                </div>
+            `
+        }
+    };
+
+    function ensureInfoModalContainer() {
+        let backdrop = document.getElementById('hypeFooterInfoModal');
+        if (!backdrop) {
+            backdrop = document.createElement('div');
+            backdrop.id = 'hypeFooterInfoModal';
+            backdrop.className = 'footer-info-modal-backdrop';
+            backdrop.innerHTML = `
+                <div class="footer-info-modal-card">
+                    <div class="footer-info-modal-header">
+                        <h3 class="footer-info-modal-title" id="footerInfoModalTitle">Information</h3>
+                        <button type="button" class="footer-info-modal-close" id="footerInfoModalClose" aria-label="Close modal">&times;</button>
+                    </div>
+                    <div class="footer-info-modal-body" id="footerInfoModalBody"></div>
+                </div>
+            `;
+            document.body.appendChild(backdrop);
+
+            // Wire close button and backdrop click
+            backdrop.addEventListener('click', function (e) {
+                if (e.target === backdrop || e.target.closest('#footerInfoModalClose')) {
+                    closeFooterInfoModal();
+                }
+            });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && backdrop.classList.contains('active')) {
+                    closeFooterInfoModal();
+                }
+            });
+        }
+        return backdrop;
+    }
+
+    function openFooterInfoModal(modalKey) {
+        const item = MODAL_CONTENT[modalKey];
+        if (!item) return;
+
+        const backdrop = ensureInfoModalContainer();
+        const titleEl = document.getElementById('footerInfoModalTitle');
+        const bodyEl = document.getElementById('footerInfoModalBody');
+
+        if (titleEl) titleEl.textContent = item.title;
+        if (bodyEl) bodyEl.innerHTML = item.render();
+
+        backdrop.classList.add('active');
+        document.body.style.overflow = 'hidden';
+
+        // If contact modal, wire quick inquiry submission
+        if (modalKey === 'contact') {
+            const inquiryForm = document.getElementById('footerInquiryForm');
+            if (inquiryForm) {
+                inquiryForm.addEventListener('submit', async function (e) {
+                    e.preventDefault();
+                    const submitBtn = document.getElementById('footerInquirySubmitBtn');
+                    const msgEl = document.getElementById('footerInquiryMsg');
+
+                    const formData = new FormData(inquiryForm);
+                    const token = localStorage.getItem('hype_user_token');
+                    let userData = null;
+                    try {
+                        userData = JSON.parse(localStorage.getItem('hype_user_data') || 'null');
+                    } catch (_) {}
+
+                    const payload = {
+                        name: formData.get('name') || (userData ? userData.name : ''),
+                        email: formData.get('email') || (userData ? userData.email : ''),
+                        phone: formData.get('phone') || (userData ? userData.phone : ''),
+                        subject: formData.get('subject') || 'General Inquiry',
+                        message: formData.get('message') || '',
+                        userData: userData,
+                    };
+
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'SENDING INQUIRY...';
+                    }
+                    if (msgEl) msgEl.style.display = 'none';
+
+                    try {
+                        const headers = { 'Content-Type': 'application/json' };
+                        if (token) {
+                            headers['Authorization'] = `Bearer ${token}`;
+                        }
+
+                        const res = await fetch(`${getApiBaseUrl()}/contact/inquiry`, {
+                            method: 'POST',
+                            headers,
+                            body: JSON.stringify(payload)
+                        });
+                        const data = await res.json().catch(() => ({}));
+                        if (res.ok && data.success) {
+                            if (msgEl) {
+                                msgEl.className = 'inquiry-form-msg success';
+                                msgEl.textContent = data.message || 'Thank you! Your message has been received.';
+                                msgEl.style.display = 'block';
+                            }
+                            inquiryForm.reset();
+                        } else {
+                            if (msgEl) {
+                                msgEl.className = 'inquiry-form-msg error';
+                                msgEl.textContent = data.error || 'Failed to submit inquiry. Please try again.';
+                                msgEl.style.display = 'block';
+                            }
+                        }
+                    } catch (err) {
+                        if (msgEl) {
+                            msgEl.className = 'inquiry-form-msg error';
+                            msgEl.textContent = 'Network error. Please try again.';
+                            msgEl.style.display = 'block';
+                        }
+                    } finally {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = 'SEND INQUIRY &rarr;';
+                        }
+                    }
+                });
+            }
+        }
+    }
+
+    function closeFooterInfoModal() {
+        const backdrop = document.getElementById('hypeFooterInfoModal');
+        if (backdrop && backdrop.classList.contains('active')) {
+            backdrop.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+    }
+
+    // Delegated click listener for [data-footer-modal]
+    document.addEventListener('click', function (e) {
+        const trigger = e.target.closest('[data-footer-modal]');
+        if (trigger) {
+            e.preventDefault();
+            const modalKey = trigger.getAttribute('data-footer-modal');
+            openFooterInfoModal(modalKey);
+        }
+    });
+
+    window.openFooterInfoModal = openFooterInfoModal;
+    window.closeFooterInfoModal = closeFooterInfoModal;
+})();

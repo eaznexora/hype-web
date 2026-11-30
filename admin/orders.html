@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HYPE Admin - Order Management &amp; Fulfillment</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Admin Stylesheet -->
+  <link rel="stylesheet" href="../css/admin.css?v=66">
+  <style>
+    /* Scoped Order Management Enhancements */
+    .order-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      text-transform: capitalize;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .status-pending { background: rgba(245, 158, 11, 0.12); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.25); }
+    .status-pending .status-dot { background: #FBBF24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.6); }
+    .status-confirmed { background: rgba(59, 130, 246, 0.12); color: #60A5FA; border: 1px solid rgba(59, 130, 246, 0.25); }
+    .status-confirmed .status-dot { background: #60A5FA; box-shadow: 0 0 6px rgba(96, 165, 250, 0.6); }
+    .status-processing { background: rgba(168, 85, 247, 0.12); color: #C084FC; border: 1px solid rgba(168, 85, 247, 0.25); }
+    .status-processing .status-dot { background: #C084FC; box-shadow: 0 0 6px rgba(192, 132, 252, 0.6); }
+    .status-shipped { background: rgba(14, 165, 233, 0.12); color: #38BDF8; border: 1px solid rgba(14, 165, 233, 0.25); }
+    .status-shipped .status-dot { background: #38BDF8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.6); }
+    .status-delivered { background: rgba(34, 197, 94, 0.12); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.25); }
+    .status-delivered .status-dot { background: #4ADE80; box-shadow: 0 0 6px rgba(74, 222, 128, 0.6); }
+    .status-cancelled { background: rgba(239, 68, 68, 0.12); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.25); }
+    .status-cancelled .status-dot { background: #F87171; box-shadow: 0 0 6px rgba(248, 113, 113, 0.6); }
+
+    .order-select-wrapper {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .order-status-select {
+      appearance: none !important;
+      -webkit-appearance: none !important;
+      -moz-appearance: none !important;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #E2E8F0;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 26px 5px 22px;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+    .order-status-select::-ms-expand,
+    #modalStatusSelect::-ms-expand {
+      display: none !important;
+    }
+    .order-status-select:hover, .order-status-select:focus {
+      border-color: rgba(99, 102, 241, 0.5);
+      background: rgba(20, 30, 55, 0.95);
+    }
+    .select-dot-indicator {
+      position: absolute;
+      left: 8px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .select-arrow-icon {
+      position: absolute;
+      right: 8px;
+      pointer-events: none;
+      color: #94A3B8;
+    }
+
+    .order-items-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .order-item-thumb {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #0F172A;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+    .order-items-more {
+      font-size: 11px;
+      color: #94A3B8;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .payment-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #94A3B8;
+      margin-left: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      vertical-align: middle;
+    }
+    .payment-pill.upi { color: #60A5FA; background: rgba(59, 130, 246, 0.1); border-color: rgba(59, 130, 246, 0.2); }
+    .payment-pill.card { color: #A78BFA; background: rgba(167, 139, 250, 0.1); border-color: rgba(167, 139, 250, 0.2); }
+    .payment-pill.cod { color: #FBBF24; background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.2); }
+
+    .order-id-badge {
+      font-family: 'JetBrains Mono', monospace, ui-monospace;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #60A5FA;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .order-id-badge:hover {
+      text-decoration: underline;
+      color: #93C5FD;
+    }
+
+    .order-contact-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+    .order-contact-btn.whatsapp {
+      background: rgba(37, 211, 102, 0.14);
+      color: #25D366;
+      border: 1px solid rgba(37, 211, 102, 0.28);
+    }
+    .order-contact-btn.whatsapp:hover {
+      background: rgba(37, 211, 102, 0.25);
+    }
+    .order-contact-btn.phone {
+      background: rgba(59, 130, 246, 0.14);
+      color: #60A5FA;
+      border: 1px solid rgba(59, 130, 246, 0.28);
+    }
+    .order-contact-btn.phone:hover {
+      background: rgba(59, 130, 246, 0.25);
+    }
+
+    .order-modal-section {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .order-modal-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #94A3B8;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .order-modal-item-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .order-modal-item-row:last-child {
+      border-bottom: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="admin-layout">
+    <!-- LEFT SIDEBAR (Managed dynamically by js/admin-sidebar.js) -->
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+
+    <!-- Mobile Overlay Backdrop -->
+    <div class="admin-backdrop" id="adminBackdrop"></div>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="admin-main">
+      <!-- 1. Single-Row Topbar -->
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle Navigation">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-title-box">
+            <h1 class="topbar-title">Orders</h1>
+          </div>
+        </div>
+
+        <div class="topbar-actions" style="display: flex; align-items: center; gap: 12px; flex-wrap: nowrap;">
+          <button class="btn-glass" id="ordersRefreshBtnTop" title="Refresh Live Orders">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="23 4 23 10 17 10"></polyline>
+              <polyline points="1 20 1 14 7 14"></polyline>
+              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+            </svg>
+            <span>Refresh</span>
+          </button>
+
+          <!-- Admin Avatar Pill -->
+          <div class="admin-avatar-pill">
+            <div class="admin-avatar-img">HA</div>
+            <div class="admin-avatar-info">
+              <span class="admin-avatar-name" id="adminUserDisplayName">HYPE Master</span>
+              <span class="admin-avatar-role">Super Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 2. Workspace Area -->
+      <div class="admin-workspace">
+        
+        <!-- 4 KPI Cards (Compact, Clean, Zero Filler) -->
+        <div class="kpi-cards-grid" style="margin-bottom: 20px;">
+          <!-- 1. Total Orders -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Total Orders</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                  <line x1="3" y1="6" x2="21" y2="6"></line>
+                  <path d="M16 10a4 4 0 0 1-8 0"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiTotalOrders">0</div>
+          </div>
+
+          <!-- 2. Pending Orders -->
+          <div class="kpi-card highlight-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Pending</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiPendingOrders" style="color: #FBBF24;">0</div>
+          </div>
+
+          <!-- 3. In Transit / Processing -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">In Transit / Processing</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="1" y="3" width="15" height="13"></rect>
+                  <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                  <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                  <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiActiveFulfillment" style="color: #38BDF8;">0</div>
+          </div>
+
+          <!-- 4. Delivered Revenue -->
+          <div class="kpi-card">
+            <div class="kpi-top-row">
+              <span class="kpi-label">Delivered Revenue</span>
+              <div class="kpi-icon-circle">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="1" x2="12" y2="23"></line>
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="kpi-value" id="kpiDeliveredRevenue" style="color: #4ADE80;">₹0</div>
+          </div>
+        </div>
+
+        <!-- Main Orders Table Card -->
+        <div class="admin-card">
+          <!-- Filter Tabs & Real-Time Search -->
+          <div class="admin-card-header" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; flex-wrap: wrap;">
+            <!-- Filter Pills -->
+            <div class="timeframe-pills" id="orderFilterPills">
+              <button class="timeframe-pill active" data-order-filter="all">All Orders</button>
+              <button class="timeframe-pill" data-order-filter="pending">Pending</button>
+              <button class="timeframe-pill" data-order-filter="confirmed">Confirmed</button>
+              <button class="timeframe-pill" data-order-filter="processing">Processing</button>
+              <button class="timeframe-pill" data-order-filter="shipped">Shipped</button>
+              <button class="timeframe-pill" data-order-filter="delivered">Delivered</button>
+              <button class="timeframe-pill" data-order-filter="cancelled">Cancelled</button>
+            </div>
+            <!-- Live Search -->
+            <div class="cart-search-wrapper" style="position: relative;">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: #94A3B8;">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="orderSearchInput" class="search-input" placeholder="Search Order ID, customer, phone..." autocomplete="off" style="padding-left: 34px;">
+            </div>
+          </div>
+
+          <!-- Table Container -->
+          <div class="table-responsive">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Items</th>
+                  <th>Total</th>
+                  <th>Date</th>
+                  <th>Status</th>
+                  <th style="text-align: right;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTbody">
+                <!-- Dynamically populated by js/orders-admin.js -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Clean Minimal Empty State Container -->
+          <div id="ordersEmptyState" style="display:none; padding: 56px 20px; text-align: center;">
+            <div style="width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: center; color: #94A3B8;">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <path d="M16 10a4 4 0 0 1-8 0"></path>
+              </svg>
+            </div>
+            <h3 style="font-size: 15px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">No Orders Found</h3>
+            <p style="font-size: 12.5px; color: #64748B; max-width: 380px; margin: 0 auto;" id="ordersEmptyMessage">
+              There are currently no orders matching this filter.
+            </p>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- FULL ORDER DETAILS & FULFILLMENT MODAL -->
+  <div class="dossier-modal-backdrop" id="orderDetailsModal" style="display: none;">
+    <div class="dossier-modal-card" style="max-width: 760px;">
+      <!-- Modal Header -->
+      <div class="dossier-modal-header">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <span class="order-id-badge" id="modalOrderId" style="font-size: 16px; font-weight: 700;">#HYP-000000</span>
+          <span id="modalOrderDate" style="font-size: 12px; color: #94A3B8;">-</span>
+          <span id="modalStatusBadge" class="order-status-badge status-pending">
+            <span class="status-dot"></span>
+            <span id="modalStatusText">Pending</span>
+          </span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <a href="#" target="_blank" id="modalWhatsAppBtn" class="order-contact-btn whatsapp" title="Chat on WhatsApp">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.599 2.679-.702c.97.527 1.77.814 2.781.815 3.179 0 5.767-2.587 5.768-5.766 0-3.18-2.587-5.766-5.768-5.766zm9.969 5.766c0 5.505-4.495 10-10 10-1.748 0-3.385-.453-4.819-1.242l-5.181 1.304 1.339-4.896c-.886-1.503-1.339-3.21-1.339-5.166 0-5.505 4.495-10 10-10 5.505 0 10 4.495 10 10z"/>
+            </svg>
+            <span>WhatsApp</span>
+          </a>
+          <a href="#" id="modalCallBtn" class="order-contact-btn phone" title="Call Customer">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+            </svg>
+            <span>Call</span>
+          </a>
+          <button class="btn-glass" id="closeOrderDetailsModalBtn" aria-label="Close Modal" style="padding: 6px 10px; border-radius: 8px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="dossier-modal-body" style="gap: 16px;">
+        <!-- Row 1: Customer & Shipping Details -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+          <!-- Customer Profile -->
+          <div class="order-modal-section">
+            <div class="order-modal-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+              <span>Customer Details</span>
+            </div>
+            <div style="font-size: 14px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;" id="modalCustomerName">-</div>
+            <div style="font-size: 12.5px; color: #94A3B8; margin-bottom: 2px;" id="modalCustomerEmail">-</div>
+            <div style="font-size: 12.5px; color: #94A3B8;" id="modalCustomerPhone">-</div>
+            <div style="margin-top: 10px;">
+              <span style="font-size: 11px; color: #64748B; text-transform: uppercase; font-weight: 600;">Payment:</span>
+              <span id="modalPaymentMethod" class="payment-pill cod">COD</span>
+              <span id="modalPaymentStatus" style="font-size: 11px; margin-left: 6px; font-weight: 600; color: #E2E8F0;">Pending</span>
+            </div>
+          </div>
+
+          <!-- Shipping Address -->
+          <div class="order-modal-section">
+            <div class="order-modal-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+              <span>Delivery Address</span>
+            </div>
+            <div style="font-size: 13px; font-weight: 600; color: #F1F5F9; line-height: 1.5;" id="modalShippingName">-</div>
+            <div style="font-size: 12.5px; color: #94A3B8; line-height: 1.4;" id="modalShippingAddress">-</div>
+            <div style="font-size: 12px; color: #64748B; margin-top: 4px;" id="modalShippingContact">-</div>
+          </div>
+        </div>
+
+        <!-- Row 2: Status & Fulfillment Controls -->
+        <div class="order-modal-section">
+          <div class="order-modal-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            <span>Fulfillment &amp; Tracking</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+            <div>
+              <label style="display: block; font-size: 11.5px; color: #94A3B8; font-weight: 600; margin-bottom: 6px;">Order Status</label>
+              <div style="position: relative; display: flex; align-items: center;">
+                <select id="modalStatusSelect" data-custom-enhanced="true" class="form-select order-status-select" style="width: 100%; padding: 8px 32px 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #F8FAFC; font-size: 12.5px; font-weight: 600; appearance: none !important; -webkit-appearance: none !important; -moz-appearance: none !important; outline: none; cursor: pointer;">
+                  <option value="Pending">Pending</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Processing">Processing</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+                <svg style="position: absolute; right: 12px; pointer-events: none; color: #94A3B8;" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </div>
+            </div>
+            <div>
+              <label style="display: block; font-size: 11.5px; color: #94A3B8; font-weight: 600; margin-bottom: 6px;">Tracking ID / AWB Number</label>
+              <input type="text" id="modalTrackingInput" placeholder="e.g. BLUEDART-987654321" style="width: 100%; padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #F8FAFC; font-size: 12.5px;">
+            </div>
+            <div>
+              <label style="display: block; font-size: 11.5px; color: #94A3B8; font-weight: 600; margin-bottom: 6px;">Admin Note (Internal)</label>
+              <input type="text" id="modalAdminNotesInput" placeholder="e.g. Verified via WhatsApp" style="width: 100%; padding: 8px 12px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; color: #F8FAFC; font-size: 12.5px;">
+            </div>
+            <div>
+              <button class="btn-primary" id="modalSaveFulfillmentBtn" style="width: 100%; justify-content: center; padding: 9px 16px; border-radius: 8px; font-size: 12.5px;">
+                <span>Update Fulfillment</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Itemized Products List -->
+        <div class="order-modal-section">
+          <div class="order-modal-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path></svg>
+            <span>Order Items (<span id="modalItemsCount">0</span>)</span>
+          </div>
+          <div id="modalItemsList" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Dynamically injected -->
+          </div>
+
+          <!-- Price Calculation Strip -->
+          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #94A3B8;">
+              <span>Subtotal</span>
+              <span id="modalSubtotal">₹0</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #34D399;" id="modalDiscountRow">
+              <span>Discount <span id="modalCouponCode" style="font-size: 11px; opacity: 0.8;"></span></span>
+              <span id="modalDiscount">-₹0</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px; color: #94A3B8;">
+              <span>Shipping Fee</span>
+              <span id="modalShippingFee">Free</span>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; color: #F8FAFC; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, 0.1);">
+              <span>Grand Total</span>
+              <span id="modalGrandTotal" style="color: #4ADE80;">₹0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="../js/custom-ui.js?v=66"></script>
+  <script src="../js/admin-sidebar.js?v=66"></script>
+  <script src="../js/orders-admin.js?v=66"></script>
+</body>
+</html>
