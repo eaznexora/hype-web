@@ -10,7 +10,7 @@
     // ---- CONSTANTS ----
     const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? 'http://localhost:5000/api'
-        : '/api';
+        : '/hype/api';
 
     const RECENT_KEY = 'hype_recent_searches';
     const MAX_RECENT = 8;

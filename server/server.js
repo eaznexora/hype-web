@@ -26,10 +26,17 @@ const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
 // CORS Configuration: Allows any localhost or 127.0.0.1 port (e.g., Live Server on :5500, :8000, :3000),
-// file:// origin ('null'), as well as production FRONTEND_URL
-const allowedOrigins = process.env.FRONTEND_URL
+// file:// origin ('null'), as well as production FRONTEND_URL and allowed domains
+const defaultAllowedDomains = [
+  'https://eazprints.in',
+  'https://www.eazprints.in',
+  'https://horologeroyale.com',
+  'https://www.horologeroyale.com'
+];
+const envOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',').map((u) => u.trim())
   : [];
+const allowedOrigins = Array.from(new Set([...defaultAllowedDomains, ...envOrigins]));
 
 const corsOptions = {
   origin: function (origin, callback) {

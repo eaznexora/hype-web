@@ -16,7 +16,7 @@
     if (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return 'http://localhost:5000/api';
     }
-    return '/api';
+    return '/hype/api';
   }
 
   function getFooterHtml(prefix) {
@@ -683,7 +683,7 @@
       const apiBase =
         window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
           ? 'http://localhost:5000/api'
-          : '/api';
+          : '/hype/api';
       fetch(`${apiBase}/public/settings`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {

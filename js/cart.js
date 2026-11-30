@@ -128,7 +128,7 @@
 
         const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
           ? 'http://localhost:5000/api'
-          : '/api';
+          : '/hype/api';
 
         await fetch(`${API_BASE}/cart-activity/sync`, {
           method: 'POST',
@@ -622,7 +622,7 @@
 
     const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? 'http://localhost:5000/api'
-      : '/api';
+      : '/hype/api';
 
     try {
       if (btn) {

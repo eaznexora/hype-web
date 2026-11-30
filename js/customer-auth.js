@@ -12,7 +12,7 @@
   const isLoginPage = window.location.pathname.includes('login.html');
   const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
     ? 'http://localhost:5000/api'
-    : '/api';
+    : '/hype/api';
 
   // ==========================================
   // FULL-SCREEN UNCLOSABLE SUSPENSION MODAL
