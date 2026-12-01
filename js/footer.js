@@ -1,7 +1,7 @@
 /**
  * HYPE Signature Responsive Footer Component (js/footer.js)
  * Pure Vanilla ES6+ - Self-Injecting, Path-Aware, Modal & Newsletter Enabled
- * Tapered Lens Dividers, Transparent Background, Eaz Nexora Credit
+ * Tapered Lens Dividers, Transparent Background
  */
 
 (function () {
@@ -210,13 +210,9 @@
           <!-- Tapered Bottom Horizontal Divider -->
           <div class="tapered-line-horizontal footer-bottom-line"></div>
 
-          <!-- BOTTOM LEGAL & AGENCY CREDIT BAR (No Payment Icons, Includes Eaz Nexora Credit) -->
+          <!-- BOTTOM LEGAL BAR -->
           <div class="footer-bottom-bar">
             <div class="footer-copyright">&copy; 2026 HYPE. ALL RIGHTS RESERVED.</div>
-            <div class="footer-credit-box">
-              <span>CRAFTED BY </span>
-              <a href="https://eaznexora.com" target="_blank" rel="noopener noreferrer" class="footer-credit-link">EAZ NEXORA</a>
-            </div>
           </div>
         </div>
       </footer>

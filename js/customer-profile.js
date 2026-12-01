@@ -615,11 +615,17 @@
 
   // 8. Log Out Handler
   window.handleCustomerLogout = function () {
-    if (confirm('Are you sure you want to log out of your HYPE account?')) {
-      localStorage.removeItem('hype_user_token');
-      localStorage.removeItem('hype_user_data');
-      window.location.href = isPages ? 'index.html' : 'index.html';
+    if (typeof window.hypeCustomerLogout === 'function') {
+      return window.hypeCustomerLogout();
     }
+    try {
+      fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+    } catch (_) {}
+    ['hype_user_token', 'hype_user_data', 'hype_blocked_state', 'hype_pending_wishlist'].forEach((k) => {
+      try { localStorage.removeItem(k); } catch (_) {}
+      try { sessionStorage.removeItem(k); } catch (_) {}
+    });
+    window.location.href = isPages ? '../index.html' : 'index.html';
   };
 
   // Handedness State Management on Profile Page

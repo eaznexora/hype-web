@@ -333,6 +333,21 @@ router.post('/login', async (req, res) => {
 });
 
 /**
+ * POST /api/auth/logout
+ * Clears any auth cookies and acknowledges client session termination
+ */
+router.post('/logout', (req, res) => {
+  res.clearCookie('hype_user_token', { path: '/' });
+  res.clearCookie('hype_user_token', { path: '/hype' });
+  res.clearCookie('token', { path: '/' });
+  res.clearCookie('token', { path: '/hype' });
+  return res.status(200).json({
+    success: true,
+    message: 'Logged out successfully.',
+  });
+});
+
+/**
  * POST /api/auth/google
  * Verify Google Identity Services ID token and authenticate or create user
  */

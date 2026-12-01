@@ -61,14 +61,7 @@
       signoutBtn.onclick = function (e) {
         e.preventDefault();
         e.stopPropagation();
-        localStorage.removeItem('hype_user_token');
-        localStorage.removeItem('hype_user_data');
-        localStorage.removeItem('hype_blocked_state');
-        try {
-          document.body.style.overflow = '';
-        } catch (_) {}
-        const isPages = window.location.pathname.includes('/pages/');
-        window.location.href = isPages ? 'login.html' : 'login.html';
+        performCustomerLogout({ redirectTo: 'login.html' });
       };
     }
   }
@@ -549,6 +542,96 @@
       }
     }
   }
+
+  let isLoggingOut = false;
+  function clearCustomerAuthStorageAndCookies() {
+    const authKeys = [
+      'hype_user_token',
+      'hype_user_data',
+      'hype_blocked_state',
+      'hype_pending_wishlist',
+      'hype_user',
+      'hype_auth_token',
+    ];
+    authKeys.forEach((k) => {
+      try { localStorage.removeItem(k); } catch (_) {}
+      try { sessionStorage.removeItem(k); } catch (_) {}
+    });
+
+    // Expire non-HttpOnly auth cookies across root and /hype subpaths
+    try {
+      const cookieNames = new Set(['hype_user_token', 'hype_token', 'token', 'auth_token']);
+      if (document.cookie) {
+        document.cookie.split(';').forEach((part) => {
+          const eqIdx = part.indexOf('=');
+          const name = (eqIdx > -1 ? part.slice(0, eqIdx) : part).trim();
+          if (name && /^(hype_user|token|auth_token|hype_token)/i.test(name)) {
+            cookieNames.add(name);
+          }
+        });
+      }
+      cookieNames.forEach((name) => {
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/hype`;
+        document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/hype/`;
+      });
+    } catch (_) {}
+  }
+
+  async function performCustomerLogout(options = {}) {
+    if (isLoggingOut) return;
+    isLoggingOut = true;
+
+    const token = localStorage.getItem('hype_user_token');
+    try {
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      await Promise.race([
+        fetch(`${API_BASE}/auth/logout`, {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+        }),
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    } catch (_) {}
+
+    clearCustomerAuthStorageAndCookies();
+    try { document.body.style.overflow = ''; } catch (_) {}
+
+    const targetPage = options.redirectTo || 'index.html';
+    const isPagesDir = window.location.pathname.includes('/pages/');
+    window.location.href = isPagesDir ? `../${targetPage}` : targetPage;
+  }
+
+  window.hypeCustomerLogout = performCustomerLogout;
+
+  // Global capture-phase delegated Log Out listener (bypasses drawer onclick="event.stopPropagation()")
+  document.addEventListener(
+    'click',
+    (e) => {
+      const btn = e.target.closest(
+        '.profile-logout-btn, #customerLogoutBtn, #logoutBtn, [data-action="logout"], [data-action="customer-logout"], .profile-action-btn-item'
+      );
+      if (!btn || btn.id === 'adminLogoutBtn') return;
+
+      const isExplicitLogout =
+        btn.classList.contains('profile-logout-btn') ||
+        btn.id === 'customerLogoutBtn' ||
+        btn.id === 'logoutBtn' ||
+        btn.getAttribute('data-action') === 'logout' ||
+        btn.getAttribute('data-action') === 'customer-logout' ||
+        /\b(log\s*out|sign\s*out)\b/i.test(btn.textContent || '');
+
+      if (!isExplicitLogout) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      performCustomerLogout();
+    },
+    true
+  );
 
   // Initialize
   initGoogleAuth();

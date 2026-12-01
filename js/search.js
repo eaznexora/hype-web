@@ -1275,14 +1275,20 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Profile Drawer Logout Click Handler
-        const logoutBtn = e.target.closest('.profile-action-btn-item');
-        if (logoutBtn && logoutBtn.textContent.toLowerCase().includes('log out')) {
+        // Profile Drawer Logout Click Handler (delegates to shared customer-auth logout)
+        const logoutBtn = e.target.closest('.profile-logout-btn, .profile-action-btn-item');
+        if (logoutBtn && (logoutBtn.classList.contains('profile-logout-btn') || /\b(log\s*out|sign\s*out)\b/i.test(logoutBtn.textContent || ''))) {
             e.preventDefault();
-            localStorage.removeItem('hype_user_token');
-            localStorage.removeItem('hype_user_data');
-            const isPages = window.location.pathname.includes('/pages/');
-            window.location.href = isPages ? 'index.html' : 'index.html';
+            if (typeof window.hypeCustomerLogout === 'function') {
+                window.hypeCustomerLogout();
+            } else {
+                ['hype_user_token', 'hype_user_data', 'hype_blocked_state', 'hype_pending_wishlist'].forEach((k) => {
+                    try { localStorage.removeItem(k); } catch (_) {}
+                    try { sessionStorage.removeItem(k); } catch (_) {}
+                });
+                const isPages = window.location.pathname.includes('/pages/');
+                window.location.href = isPages ? '../index.html' : 'index.html';
+            }
         }
     });
 
