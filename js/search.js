@@ -1825,8 +1825,32 @@ async function initStorefrontCategories() {
         console.warn('[STOREFRONT CATEGORIES API OFFLINE/FALLBACK]:', err.message);
     }
 
+    function clearNavSkeletonsWithFallback() {
+        if (desktopNav) {
+            desktopNav.querySelectorAll('.nav-skeleton').forEach((el) => el.remove());
+            if (desktopNav.querySelectorAll('.desktop-nav-link').length <= 2) {
+                desktopNav.insertAdjacentHTML('beforeend', `
+                    <a href="categories.html?cat=men" class="desktop-nav-link">Men</a>
+                    <a href="categories.html?cat=women" class="desktop-nav-link">Women</a>
+                    <a href="categories.html?cat=sneakers" class="desktop-nav-link">Sneakers</a>
+                    <a href="categories.html?cat=clothing" class="desktop-nav-link">Clothing</a>
+                    <a href="categories.html?cat=accessories" class="desktop-nav-link">Accessories</a>
+                `);
+            }
+        }
+        if (mobileMenuList && mobileMenuList.querySelector('.nav-skeleton')) {
+            mobileMenuList.innerHTML = `
+                <a href="categories.html?cat=whats-new" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>WHAT'S NEW</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories.html?cat=apparel" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>APPAREL</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories.html?cat=sneakers" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>SNEAKERS</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories.html?cat=accessories" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>ACCESSORIES</span></div><span class="mobile-menu-arrow">›</span></a>
+            `;
+        }
+    }
+
     if (!categoriesData || !categoriesData.success || (!categoriesData.all && !categoriesData.data)) {
-        return; // Retain static fallback markup gracefully
+        clearNavSkeletonsWithFallback();
+        return; // Retain fallback markup gracefully
     }
 
     const allCategories = categoriesData.all || categoriesData.data || categoriesData.categories || [];
@@ -2381,14 +2405,37 @@ async function initHomepageHeroSlider() {
         return clean;
     }
 
+    function renderFallbackHeroSlide() {
+        const fallbackImg = `${prefix}assets/images/banners/hero-1.png`;
+        bannerCard.innerHTML = `
+            <div class="hero-slider-track hype-section-fade-in" style="transform: translateX(0);">
+                <a href="categories.html" class="hero-slide-link" aria-label="Featured Collection">
+                    <img src="${fallbackImg}" alt="HYPE Promotional Banner" class="hero-banner-img" draggable="false">
+                </a>
+            </div>
+        `;
+        if (dotsContainer) {
+            dotsContainer.innerHTML = '<span class="dot-pill active" data-slide-index="0"></span>';
+        }
+    }
+
     try {
         const res = await fetch(`${API_BASE}/banners?type=homepage-hero`);
-        if (!res.ok) return;
+        if (!res.ok) {
+            renderFallbackHeroSlide();
+            return;
+        }
         const json = await res.json();
-        if (!json.success || !Array.isArray(json.data) || json.data.length === 0) return;
+        if (!json.success || !Array.isArray(json.data) || json.data.length === 0) {
+            renderFallbackHeroSlide();
+            return;
+        }
 
         const activeSlides = json.data.filter((s) => s.isActive !== false);
-        if (activeSlides.length === 0) return;
+        if (activeSlides.length === 0) {
+            renderFallbackHeroSlide();
+            return;
+        }
 
         const N = activeSlides.length;
 
@@ -2410,7 +2457,7 @@ async function initHomepageHeroSlider() {
         // Single Slide Case
         if (N === 1) {
             bannerCard.innerHTML = `
-                <div class="hero-slider-track" style="transform: translateX(0);">
+                <div class="hero-slider-track hype-section-fade-in" style="transform: translateX(0);">
                     ${renderSlideItem(activeSlides[0], 1, false)}
                 </div>
             `;
@@ -2428,7 +2475,7 @@ async function initHomepageHeroSlider() {
             renderSlideItem(activeSlides[0], N + 1, true),
         ].join('\n');
 
-        bannerCard.innerHTML = `<div class="hero-slider-track">${slidesMarkup}</div>`;
+        bannerCard.innerHTML = `<div class="hero-slider-track hype-section-fade-in">${slidesMarkup}</div>`;
 
         // Render synchronized dots for real slides
         if (dotsContainer) {
@@ -2676,7 +2723,7 @@ async function initHomepageHeroSlider() {
         startAutoPlay();
     } catch (err) {
         console.warn('[HERO SLIDER NOTICE]:', err.message);
-        // Fallback: static slide remains untouched
+        renderFallbackHeroSlide();
     }
 }
 
@@ -2738,7 +2785,7 @@ async function initHomepageAlternatingFlow() {
 
     function buildAttentionBannerNode(banner) {
         const section = document.createElement('section');
-        section.className = 'fresh-drops-section has-dynamic-bg';
+        section.className = 'fresh-drops-section has-dynamic-bg hype-section-fade-in';
         section.setAttribute('data-attention-banner-id', banner._id || '');
 
         const desktopBg = formatAsset(banner.desktopBgImage || 'assets/images/banners/freshdrop-background.jpg');
@@ -2779,7 +2826,7 @@ async function initHomepageAlternatingFlow() {
         if (products.length === 0) return null;
 
         const section = document.createElement('section');
-        section.className = 'products-section';
+        section.className = 'products-section hype-section-fade-in';
         section.setAttribute('data-homepage-slot', secConfig.slotNumber);
 
         const viewAllTarget = formatRedirect(secConfig.viewAllUrl || 'categories.html');
@@ -2801,7 +2848,7 @@ async function initHomepageAlternatingFlow() {
             const pCount = p.ratingCount !== undefined ? p.ratingCount : 124;
 
             return `
-                <div class="product-card" data-slug="${pSlug}">
+                <div class="product-card hype-card-fade-in" data-slug="${pSlug}">
                     <a href="${productsPageUrl}?slug=${encodeURIComponent(pSlug)}" class="product-image-box" style="position: relative;">
                         ${badgeHtml}
                         <img src="${imgPath}" alt="${escapeHtml(p.name)}" onerror="this.src='${prefix}assets/images/products/1.png'">
@@ -2844,6 +2891,14 @@ async function initHomepageAlternatingFlow() {
         return section;
     }
 
+    function clearHomepageSkeletons() {
+        const dynamicFlowEl = document.getElementById('homepageDynamicFlow');
+        if (dynamicFlowEl) {
+            dynamicFlowEl.innerHTML = '';
+        }
+        mainWrapper.querySelectorAll('.hype-homepage-skeleton').forEach((el) => el.remove());
+    }
+
     try {
         const [attRes, secRes] = await Promise.all([
             fetch(`${API_BASE}/attention-banners`).catch(() => null),
@@ -2853,21 +2908,24 @@ async function initHomepageAlternatingFlow() {
         const attentionBanners = (attRes && attRes.ok ? (await attRes.json()).data : []) || [];
         const productSections = (secRes && secRes.ok ? (await secRes.json()).data : []) || [];
 
-        if (attentionBanners.length === 0 && productSections.length === 0) return;
+        if (attentionBanners.length === 0 && productSections.length === 0) {
+            clearHomepageSkeletons();
+            return;
+        }
 
         const secMap = new Map(productSections.map((s) => [Number(s.slotNumber), s]));
 
         // Locate existing 4 mini promo banners row (.categories-grid-2x2)
         const promoRow = mainWrapper.querySelector('.categories-grid-2x2');
+        const dynamicFlowEl = document.getElementById('homepageDynamicFlow');
 
-        // Restore 4 Mini Promo Banners Row directly below Hero Banner
+        // Ensure 4 Mini Promo Banners Row stays positioned directly below Hero Banner
         if (promoRow) {
             heroSection.after(promoRow);
-            initHomepageMiniPromoBanners();
         }
 
-        // Remove old static or previously hydrated attention and product sections
-        mainWrapper.querySelectorAll('.fresh-drops-section, .products-section').forEach((el) => el.remove());
+        // Remove old static, skeleton, or previously hydrated attention and product sections
+        mainWrapper.querySelectorAll('.hype-homepage-skeleton, .fresh-drops-section, .products-section').forEach((el) => el.remove());
 
         // Create fragment for ordered alternating layout directly below the 4 mini promo banners
         const fragment = document.createDocumentFragment();
@@ -2918,9 +2976,14 @@ async function initHomepageAlternatingFlow() {
             });
         }
 
-        // Insert alternating sections directly after 4 mini promo banners row (or heroSection)
-        const anchorNode = promoRow || heroSection;
-        anchorNode.after(fragment);
+        // Insert alternating sections into #homepageDynamicFlow (or directly after promoRow / heroSection)
+        if (dynamicFlowEl) {
+            dynamicFlowEl.innerHTML = '';
+            dynamicFlowEl.appendChild(fragment);
+        } else {
+            const anchorNode = promoRow || heroSection;
+            anchorNode.after(fragment);
+        }
 
         // Wire add-to-cart click handlers across all dynamic product cards
         mainWrapper.querySelectorAll('.products-section .add-to-cart-btn').forEach((btn) => {
@@ -2933,6 +2996,7 @@ async function initHomepageAlternatingFlow() {
         });
     } catch (err) {
         console.warn('[HOMEPAGE ALTERNATING FLOW NOTICE]:', err.message);
+        clearHomepageSkeletons();
     }
 }
 
@@ -2953,16 +3017,29 @@ async function initHomepageMiniPromoBanners() {
     try {
         const res = await Promise.race([
             fetch(`${API_BASE}/banners?type=promo-banner`),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500))
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3500))
         ]);
 
-        if (!res.ok) return;
+        if (!res.ok) {
+            promoGrid.innerHTML = '';
+            promoGrid.style.display = 'none';
+            return;
+        }
         const json = await res.json();
-        if (!json.success || !Array.isArray(json.data) || json.data.length === 0) return;
+        if (!json.success || !Array.isArray(json.data) || json.data.length === 0) {
+            promoGrid.innerHTML = '';
+            promoGrid.style.display = 'none';
+            return;
+        }
 
         const banners = json.data.filter((b) => b.isActive !== false);
-        if (banners.length === 0) return;
+        if (banners.length === 0) {
+            promoGrid.innerHTML = '';
+            promoGrid.style.display = 'none';
+            return;
+        }
 
+        promoGrid.style.display = '';
         promoGrid.innerHTML = banners.map((b) => {
             let deskImg = b.desktopImage || 'assets/images/banners/hero-1.png';
             let mobImg = b.mobileImage || deskImg;
@@ -2981,7 +3058,7 @@ async function initHomepageMiniPromoBanners() {
             }
 
             return `
-                <a href="${redirectUrl}" class="category-banner-link">
+                <a href="${redirectUrl}" class="category-banner-link hype-card-fade-in">
                     <picture>
                         <source media="(min-width: 1024px)" srcset="${deskSrc}">
                         <img src="${mobSrc}" class="category-banner-img" alt="HYPE Promo Banner" onerror="this.src='${prefix}assets/images/banners/hero-1.png'">
@@ -2991,6 +3068,8 @@ async function initHomepageMiniPromoBanners() {
         }).join('\n');
     } catch (err) {
         console.warn('[HOMEPAGE MINI PROMO BANNERS ERROR]:', err.message);
+        promoGrid.innerHTML = '';
+        promoGrid.style.display = 'none';
     }
 }
 

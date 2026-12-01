@@ -8,8 +8,8 @@
 
   // API base URL
   const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000'
-    : '';
+    ? 'http://localhost:5000/api'
+    : '/hype/api';
 
   // Auth token check
   const adminToken = localStorage.getItem('hype_admin_token');
@@ -141,7 +141,7 @@
         btnDownloadTemplate.disabled = true;
         btnDownloadTemplate.style.opacity = '0.6';
 
-        const res = await fetch(`${API_BASE}/api/admin/products/bulk-template`, {
+        const res = await fetch(`${API_BASE}/admin/products/bulk-template`, {
           headers: {
             Authorization: `Bearer ${adminToken}`,
           },
@@ -404,7 +404,7 @@
           }
         }, 500);
 
-        const res = await fetch(`${API_BASE}/api/admin/products/bulk-upload`, {
+        const res = await fetch(`${API_BASE}/admin/products/bulk-upload`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${adminToken}`,

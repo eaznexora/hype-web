@@ -5199,6 +5199,121 @@ form.hype-footer-newsletter {
 }
 
 /* ==========================================================================
+   HOMEPAGE ZERO-CLS DARK SHIMMER SKELETONS & SMOOTH REVEAL
+   ========================================================================== */
+@keyframes hypeSectionFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hype-section-fade-in {
+  animation: hypeSectionFadeIn 0.28s ease-out forwards;
+}
+
+.hype-hero-skeleton,
+.hype-promo-skeleton,
+.hype-attention-title-skeleton,
+.hype-attention-card-skeleton,
+.hype-section-title-skeleton,
+.hype-section-viewall-skeleton,
+.desktop-nav-link.nav-skeleton,
+.mobile-menu-item.nav-skeleton,
+.hype-homepage-skeleton .hype-skeleton-img,
+.hype-homepage-skeleton .hype-skeleton-line {
+  background: linear-gradient(90deg, #121726 25%, #1a2138 50%, #121726 75%) !important;
+  background-size: 200% 100% !important;
+  animation: hypeShimmer 1.4s infinite linear !important;
+}
+
+.hype-hero-skeleton {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 170px;
+  border-radius: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@media (min-width: 768px) {
+  .hype-hero-skeleton {
+    aspect-ratio: 21 / 9;
+    min-height: 260px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hype-hero-skeleton {
+    aspect-ratio: 1288 / 480;
+    min-height: 360px;
+  }
+}
+
+.hype-promo-skeleton {
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+}
+
+.fresh-drops-section.hype-attention-skeleton {
+  background-image: none;
+  background-color: #0d1322;
+  border-color: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.hype-attention-title-skeleton {
+  width: 220px;
+  max-width: 65%;
+  height: 40px;
+  margin: 0 auto 14px;
+  border-radius: 10px;
+}
+
+.hype-attention-card-skeleton {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@media (min-width: 1024px) {
+  .hype-attention-title-skeleton {
+    width: 340px;
+    height: 56px;
+    margin-bottom: 28px;
+  }
+  .hype-attention-card-skeleton {
+    border-radius: 20px;
+  }
+}
+
+.hype-section-title-skeleton {
+  width: 185px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.hype-section-viewall-skeleton {
+  width: 72px;
+  height: 17px;
+  border-radius: 6px;
+}
+
+.desktop-nav-link.nav-skeleton {
+  display: inline-block;
+  width: 74px;
+  height: 32px;
+  padding: 0;
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.mobile-menu-item.nav-skeleton {
+  height: 44px;
+  border-radius: 12px;
+  pointer-events: none;
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+/* ==========================================================================
    PDP MOBILE RAILING CLEAN ANCHOR ABOVE BOTTOM STICKY ACTION BAR
    ========================================================================== */
 @media (max-width: 1023px) {

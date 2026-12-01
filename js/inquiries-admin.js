@@ -143,7 +143,7 @@
     if (emptyEl) emptyEl.style.display = 'none';
 
     try {
-      const url = new URL(`${API_BASE}/admin/inquiries`);
+      const url = new URL(`${API_BASE}/admin/inquiries`, window.location.origin);
       if (state.filter && state.filter !== 'all') {
         url.searchParams.set('filter', state.filter);
       }
