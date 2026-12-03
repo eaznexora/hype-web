@@ -1362,7 +1362,7 @@ function formatColorName(str) {
 function normalizeProductImagePath(path) {
     if (!path) {
         const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
-        return (isPagesDir ? '../' : '') + 'assets/images/products/1.png';
+        return (isPagesDir ? '../' : '') + 'assets/images/logo.png';
     }
     const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
     let clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
@@ -1523,7 +1523,7 @@ async function initProductDetailPage() {
     // 1. Gallery Images (Hero & Thumbnails)
     const rawImages = (product.images && product.images.length > 0)
         ? product.images
-        : (product.image ? [product.image] : ['assets/images/products/1.png']);
+        : (product.image ? [product.image] : ['assets/images/logo.png']);
     const images = rawImages.map(normalizeProductImagePath);
 
     const mainImg = document.querySelector('.pdp-main-img');
@@ -1532,15 +1532,22 @@ async function initProductDetailPage() {
     const galleryContainer = document.querySelector('.pdp-gallery-container');
 
     if (mainImg && images.length > 0) {
+        const logoFallback = normalizeProductImagePath('assets/images/logo.png');
+        mainImg.onerror = () => {
+            mainImg.onerror = null;
+            mainImg.src = logoFallback;
+            mainImg.classList.add('hype-logo-fallback');
+        };
         mainImg.src = images[0];
         mainImg.alt = product.name;
     }
 
     if (images.length > 1) {
+        const logoFallback = normalizeProductImagePath('assets/images/logo.png');
         if (thumbnailsContainer) {
             thumbnailsContainer.style.display = '';
             thumbnailsContainer.innerHTML = images
-                .map((img, i) => `<img src="${img}" class="thumb-img ${i === 0 ? 'active' : ''}" data-index="${i}" alt="Thumbnail ${i + 1}">`)
+                .map((img, i) => `<img src="${img}" class="thumb-img ${i === 0 ? 'active' : ''}" data-index="${i}" alt="Thumbnail ${i + 1}" onerror="this.onerror=null;this.src='${logoFallback}';this.classList.add('hype-logo-fallback-sm');">`)
                 .join('');
         }
         if (dotsContainer) {
@@ -1932,13 +1939,13 @@ async function initStorefrontCategories() {
         // Render Visual Category Cards Grid
         if (categoryCardsGrid && allCategories.length > 0) {
             categoryCardsGrid.innerHTML = allCategories.map((c) => {
-                let img = c.cardImage || c.image || 'assets/images/products/1.png';
+                let img = c.cardImage || c.image || 'assets/images/logo.png';
                 if (img.startsWith('..')) img = img.replace(/^\.\.\//, '');
                 const finalImg = prefix + img;
 
                 return `
                     <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="category-card-item" data-category="${c.slug}" data-name="${c.name.toLowerCase()}">
-                        <img src="${finalImg}" onerror="this.src='${prefix}assets/images/products/1.png'" class="category-card-bg" alt="${c.name}">
+                        <img src="${finalImg}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');" class="category-card-bg" alt="${c.name}">
                         <div class="category-card-overlay"></div>
                         <div class="category-card-content">
                             <span class="category-tag-sub">${c.showInDesktopNav ? 'Featured' : 'Collection'}</span>
@@ -2032,7 +2039,7 @@ async function initStorefrontCategories() {
         }
 
         function buildCatalogCardHtml(p, idx) {
-            const rawImg = p.images && p.images[0] ? p.images[0] : (p.image || 'assets/images/products/1.png');
+            const rawImg = p.images && p.images[0] ? p.images[0] : (p.image || 'assets/images/logo.png');
             const cleanImg = rawImg.startsWith('..') ? rawImg.replace(/^\.\.\//, '') : rawImg;
             const imgPath = prefix + cleanImg;
             const rawHover = p.images && p.images[1] ? p.images[1] : '';
@@ -2050,7 +2057,7 @@ async function initStorefrontCategories() {
                 <div class="product-card hype-card-fade-in" data-slug="${p.slug}">
                     <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}" class="product-image-box" style="position: relative;">
                         ${badgeHtml}
-                        <img src="${imgPath}" ${hoverAttr} ${imgAttrs} alt="${p.name}" onerror="this.src='${prefix}assets/images/products/1.png'">
+                        <img src="${imgPath}" ${hoverAttr} ${imgAttrs} alt="${p.name}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                     </a>
                     <div class="product-details">
                         <div class="product-name">
@@ -2753,7 +2760,7 @@ async function initHomepageAlternatingFlow() {
         : '/hype/api';
 
     function formatAsset(path) {
-        if (!path) return prefix + 'assets/images/products/1.png';
+        if (!path) return prefix + 'assets/images/logo.png';
         if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
             return path;
         }
@@ -2839,7 +2846,7 @@ async function initHomepageAlternatingFlow() {
         const titleText = escapeHtml(secConfig.title || 'You might also like!');
 
         const cardsHtml = products.map((p) => {
-            const rawImg = p.image || (Array.isArray(p.images) && p.images[0]) || 'assets/images/products/1.png';
+            const rawImg = p.image || (Array.isArray(p.images) && p.images[0]) || 'assets/images/logo.png';
             const cleanImg = rawImg.startsWith('..') ? rawImg.replace(/^\.\.\//, '') : rawImg;
             const imgPath = formatAsset(cleanImg);
             const hasTrending = Boolean(p.isTrending) || (p.badge && /trending/i.test(p.badge));
@@ -2857,7 +2864,7 @@ async function initHomepageAlternatingFlow() {
                 <div class="product-card hype-card-fade-in" data-slug="${pSlug}">
                     <a href="${productsPageUrl}?slug=${encodeURIComponent(pSlug)}" class="product-image-box" style="position: relative;">
                         ${badgeHtml}
-                        <img src="${imgPath}" alt="${escapeHtml(p.name)}" onerror="this.src='${prefix}assets/images/products/1.png'">
+                        <img src="${imgPath}" alt="${escapeHtml(p.name)}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                     </a>
                     <div class="product-details">
                         <div class="product-name">

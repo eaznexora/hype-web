@@ -1093,7 +1093,7 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         }
       }
       if (imageList.length === 0) {
-        imageList = ['assets/images/products/1.png'];
+        imageList = ['assets/images/logo.png'];
         usedPlaceholderImage = true;
       }
       imageList = imageList.slice(0, 4);
@@ -1181,7 +1181,7 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
       }
       const seoCanonicalUrl = (record.seo_canonicalUrl || '').trim();
       const seoNoIndex = parseBool(record.seo_noIndex, false);
-      const seoOgImage = imageList[0] || 'assets/images/products/1.png';
+      const seoOgImage = imageList[0] || 'assets/images/logo.png';
 
       const seoPayload = {
         metaTitle: seoMetaTitle,
@@ -1225,7 +1225,15 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         existing.badge = badge;
         existing.isTrending = trendingBool;
         existing.isActive = isActive;
-        if (imageList.length > 0 && !(imageList.length === 1 && imageList[0] === 'assets/images/products/1.png' && existing.images && existing.images.length > 0)) {
+        if (
+          imageList.length > 0 &&
+          !(
+            imageList.length === 1 &&
+            (imageList[0] === 'assets/images/logo.png' || imageList[0] === 'assets/images/products/1.png') &&
+            existing.images &&
+            existing.images.length > 0
+          )
+        ) {
           existing.images = imageList;
         }
         if (colorVariants.length > 0) existing.colorVariants = colorVariants;
@@ -1410,7 +1418,7 @@ router.post('/products', upload.array('images', 4), async (req, res) => {
 
     // Fallback default image
     if (imageList.length === 0) {
-      imageList = ['assets/images/products/1.png'];
+      imageList = ['assets/images/logo.png'];
     }
 
     // Limit to 4 images
@@ -1562,11 +1570,17 @@ router.put('/products/:id', upload.array('images', 4), async (req, res) => {
       existingImages = product.images || [];
     }
 
+    const cleanedExisting = existingImages.filter(
+      (img) => img && img !== 'assets/images/logo.png' && img !== '../assets/images/logo.png'
+    );
+
     if (req.files && req.files.length > 0) {
       const uploadedPaths = req.files.map((f) => `assets/images/products/${f.filename}`);
-      updateData.images = [...existingImages, ...uploadedPaths].slice(0, 4);
-    } else if (existingImages.length > 0) {
-      updateData.images = existingImages.slice(0, 4);
+      updateData.images = [...cleanedExisting, ...uploadedPaths].slice(0, 4);
+    } else if (cleanedExisting.length > 0) {
+      updateData.images = cleanedExisting.slice(0, 4);
+    } else if (updateData.existingImages !== undefined || updateData.images !== undefined) {
+      updateData.images = ['assets/images/logo.png'];
     }
 
     // Trending flag

@@ -656,7 +656,7 @@
             state.products = prodData.products.map((p) => {
               const catName = p.category && typeof p.category === 'object' ? p.category.name : (p.category || 'Apparel');
               const catSlug = p.category && typeof p.category === 'object' ? p.category.slug : 'apparel';
-              const imgPath = p.images && p.images[0] ? (p.images[0].startsWith('..') ? p.images[0] : `../${p.images[0]}`) : '../assets/images/products/1.png';
+              const imgPath = p.images && p.images[0] ? (p.images[0].startsWith('..') ? p.images[0] : `../${p.images[0]}`) : '../assets/images/logo.png';
               return {
                 id: p._id,
                 name: p.name,
@@ -991,7 +991,7 @@
             <tr>
               <td>
                 <div class="prod-thumb-cell">
-                  <img src="${p.image}" alt="${p.name}" class="prod-thumb-img" onerror="this.src='../assets/images/products/1.png'">
+                  <img src="${p.image}" alt="${p.name}" class="prod-thumb-img" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                   <div class="prod-cell-name" title="${p.name}">${p.name}</div>
                 </div>
               </td>
@@ -1070,7 +1070,7 @@
         <tr>
           <td>
             <div class="prod-thumb-cell">
-              <img src="${p.image}" alt="${p.name}" class="prod-thumb-img" onerror="this.src='../assets/images/products/1.png'">
+              <img src="${p.image}" alt="${p.name}" class="prod-thumb-img" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
               <div>
                 <div class="prod-cell-name" title="${p.name}">${p.name}</div>
               </div>
@@ -1178,7 +1178,7 @@
           <td><strong style="color:#94A3B8;">${p.slug}</strong></td>
           <td>
             <div class="prod-thumb-cell">
-              <img src="${p.image}" alt="${p.name}" class="prod-thumb-img" onerror="this.src='../assets/images/products/1.png'">
+              <img src="${p.image}" alt="${p.name}" class="prod-thumb-img" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
               <div class="prod-cell-name">${p.name}</div>
             </div>
           </td>
@@ -1399,7 +1399,7 @@
         // Items Thumbnails & Titles
         const cartItems = Array.isArray(item.items) ? item.items : [];
         const thumbsHtml = cartItems.slice(0, 3).map((it, idx) => `
-          <img src="${it.image || '../assets/images/products/1.png'}" alt="${escapeHtml(it.title || '')}" style="width: 28px; height: 28px; border-radius: 6px; object-fit: cover; border: 1px solid rgba(255,255,255,0.15); margin-left: ${idx > 0 ? '-6px' : '0'}; background: #0F172A;" onerror="this.src='../assets/images/products/1.png'" />
+          <img src="${it.image || '../assets/images/logo.png'}" alt="${escapeHtml(it.title || '')}" class="${!it.image ? 'hype-logo-fallback' : ''}" style="width: 28px; height: 28px; border-radius: 6px; object-fit: cover; border: 1px solid rgba(255,255,255,0.15); margin-left: ${idx > 0 ? '-6px' : '0'}; background: #0d1220;" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');" />
         `).join('');
         const firstTitle = cartItems[0]?.title || 'Items';
         const moreCount = cartItems.length > 1 ? ` +${cartItems.length - 1} more` : '';

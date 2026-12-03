@@ -200,13 +200,13 @@
 
           const itemsHtml = (ord.items || [])
             .map((it) => {
-              const itemImg = it.image || 'assets/images/products/1.png';
+              const itemImg = it.image || 'assets/images/logo.png';
               const cleanImg = itemImg.startsWith('..') ? itemImg.replace(/^\.\.\//, '') : itemImg;
               const finalImg = isPages ? `../${cleanImg}` : cleanImg;
 
               return `
                 <div class="order-item-row">
-                  <img src="${finalImg}" class="order-item-thumb" onerror="this.src='${isPages ? '../' : ''}assets/images/products/1.png'" alt="${it.name}">
+                  <img src="${finalImg}" class="order-item-thumb" onerror="this.onerror=null;this.src='${isPages ? '../' : ''}assets/images/logo.png';this.classList.add('hype-logo-fallback-sm');" alt="${it.name}">
                   <div style="flex: 1; min-width: 0;">
                     <div class="order-item-name">${it.name}</div>
                     <div class="order-item-specs">${it.size ? `Size: ${it.size}` : ''} ${it.color ? `• Colour: ${it.color}` : ''} • Qty: ${it.quantity}</div>
@@ -301,14 +301,14 @@
         <div class="wishlist-grid">
           ${items
             .map((p) => {
-              const rawImg = (Array.isArray(p.images) && p.images[0]) || p.image || 'assets/images/products/1.png';
+              const rawImg = (Array.isArray(p.images) && p.images[0]) || p.image || 'assets/images/logo.png';
               const cleanImg = rawImg.startsWith('..') ? rawImg.replace(/^\.\.\//, '') : rawImg;
               const finalImg = isPages ? `../${cleanImg}` : cleanImg;
 
               return `
                 <div class="wishlist-product-card" id="wishlist-item-${p._id}">
                   <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug || '')}" class="wishlist-img-box">
-                    <img src="${finalImg}" alt="${p.name}" onerror="this.src='${isPages ? '../' : ''}assets/images/products/1.png'">
+                    <img src="${finalImg}" alt="${p.name}" onerror="this.onerror=null;this.src='${isPages ? '../' : ''}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                     ${p.badge ? `<span class="product-card-badge">${p.badge}</span>` : ''}
                   </a>
                   <div class="wishlist-card-details">

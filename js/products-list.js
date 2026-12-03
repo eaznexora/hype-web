@@ -505,7 +505,7 @@
             </td>
             <td>
               <div class="product-info-cell">
-                <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(p.name)}" class="product-info-thumb" loading="lazy" onerror="this.src='../assets/images/logo.png'">
+                <img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(p.name)}" class="product-info-thumb" loading="lazy" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                 <div class="product-info-details">
                   <span class="product-info-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
                   ${

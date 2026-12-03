@@ -583,8 +583,9 @@
     if (trendingToggle) trendingToggle.checked = isTrend;
     if (trendingPill) trendingPill.textContent = isTrend ? 'TRENDING' : 'Standard';
 
-    // 4 Image Slots
-    const imgs = p.images && p.images.length > 0 ? p.images : (p.image ? [p.image] : []);
+    // 4 Image Slots (skip default fallback logo so upload slots remain clean until real images are uploaded)
+    const imgs = (p.images && p.images.length > 0 ? p.images : (p.image ? [p.image] : []))
+      .filter((u) => u && !u.endsWith('assets/images/logo.png'));
     imgs.forEach((imgUrl, i) => {
       if (i < 4 && imgUrl) {
         state.slots[i] = imgUrl;
@@ -592,6 +593,11 @@
         const card = document.getElementById(`slotCard${i}`);
         if (preview) {
           const norm = imgUrl.startsWith('..') ? imgUrl : (imgUrl.startsWith('assets') ? `../${imgUrl}` : imgUrl);
+          preview.onerror = () => {
+            preview.onerror = null;
+            preview.src = '../assets/images/logo.png';
+            preview.classList.add('hype-logo-fallback');
+          };
           preview.src = norm;
         }
         if (card) card.classList.add('has-image');
@@ -753,7 +759,7 @@
     state.slots.forEach((slot) => {
       if (slot instanceof File) {
         formData.append('images', slot);
-      } else if (typeof slot === 'string' && slot.trim()) {
+      } else if (typeof slot === 'string' && slot.trim() && !slot.endsWith('assets/images/logo.png')) {
         existingImages.push(slot);
       }
     });

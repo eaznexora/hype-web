@@ -15,7 +15,7 @@
 
   // Helper: Format asset path based on page folder location
   function formatAsset(path) {
-    if (!path) return isPages ? '../assets/images/products/1.png' : 'assets/images/products/1.png';
+    if (!path) return isPages ? '../assets/images/logo.png' : 'assets/images/logo.png';
     if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
       return path;
     }
@@ -723,7 +723,7 @@
 
         return `
           <div class="summary-item-row">
-            <img src="${imgPath}" alt="${item.title}" class="summary-item-img" onerror="this.src='${formatAsset('assets/images/products/1.png')}'">
+            <img src="${imgPath}" alt="${item.title}" class="summary-item-img" onerror="this.onerror=null;this.src='${formatAsset('assets/images/logo.png')}';this.classList.add('hype-logo-fallback-sm');">
             <div class="summary-item-details">
               <div class="summary-item-title" title="${item.title}">${item.title}</div>
               <div class="summary-item-meta">Size: ${item.size} | Colour: ${item.color}</div>
@@ -1243,7 +1243,7 @@
           return `
             <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
               <div style="display: flex; align-items: center; gap: 10px;">
-                <img src="${img}" style="width: 38px; height: 38px; border-radius: 6px; object-fit: cover;" onerror="this.src='${formatAsset('assets/images/products/1.png')}';">
+                <img src="${img}" style="width: 38px; height: 38px; border-radius: 6px; object-fit: cover;" onerror="this.onerror=null;this.src='${formatAsset('assets/images/logo.png')}';this.classList.add('hype-logo-fallback-sm');">
                 <div>
                   <div style="font-size: 13px; font-weight: 700; color: #FFFFFF;">${item.title}</div>
                   <div style="font-size: 11px; color: #94A3B8;">Size: ${item.size} | Colour: ${item.color} | Qty: ${item.quantity}</div>

@@ -179,7 +179,7 @@
 
     function productImgSrc(product) {
         const imgs = product.images || [];
-        const first = imgs[0] || 'assets/images/products/1.png';
+        const first = imgs[0] || 'assets/images/logo.png';
         // images can be relative or already prefixed
         return first.startsWith('http') ? first : assetUrl(first);
     }
@@ -197,7 +197,7 @@
         return `
         <div class="product-card hype-search-product-card" data-slug="${product.slug || ''}" data-product-id="${productId}" data-category="${catName}">
             <a href="${url}" class="product-image-box" style="display:block;">
-                <img src="${img}" alt="${title}" loading="lazy" onerror="this.src='${assetUrl('assets/images/products/1.png')}'">
+                <img src="${img}" alt="${title}" loading="lazy" onerror="this.onerror=null;this.src='${assetUrl('assets/images/logo.png')}';this.classList.add('hype-logo-fallback');">
             </a>
             <div class="product-details">
                 <div class="product-name"><a href="${url}">${title}</a></div>

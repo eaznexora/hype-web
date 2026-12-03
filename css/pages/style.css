@@ -514,6 +514,30 @@ body::before {
     border-radius: 20px;
 }
 
+/* Official HYPE Logo Product Fallback Styling */
+.product-image-box img[src*="assets/images/logo.png"],
+.pdp-main-image-box img[src*="assets/images/logo.png"],
+.wishlist-img-box img[src*="assets/images/logo.png"],
+.category-card-item img[src*="assets/images/logo.png"],
+img.hype-logo-fallback {
+    object-fit: contain !important;
+    padding: 16px !important;
+    background: #0d1220 !important;
+    box-sizing: border-box !important;
+}
+
+.cart-drawer-img[src*="assets/images/logo.png"],
+.cart-mobile-item-img[src*="assets/images/logo.png"],
+.summary-item-img[src*="assets/images/logo.png"],
+.order-item-thumb[src*="assets/images/logo.png"],
+.thumb-img[src*="assets/images/logo.png"],
+img.hype-logo-fallback-sm {
+    object-fit: contain !important;
+    padding: 6px !important;
+    background: #0d1220 !important;
+    box-sizing: border-box !important;
+}
+
 /* Trending Gold Badge on Product Cards (Matches PDP .trending-pill) */
 .product-card-badge {
     position: absolute;

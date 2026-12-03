@@ -35,7 +35,7 @@
 
   // Helper: Image path resolver for Admin pages
   function resolveAdminAsset(path) {
-    if (!path) return '../assets/images/products/1.png';
+    if (!path) return '../assets/images/logo.png';
     if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
       return path;
     }
@@ -252,7 +252,7 @@
           return `
             <label class="manual-product-item ${isChecked ? 'selected' : ''}" data-product-id="${pId}">
               <input type="checkbox" value="${pId}" ${isChecked ? 'checked' : ''} onchange="window.toggleProductSelection(${slot}, '${pId}', this)" style="accent-color: var(--color-primary); width:15px; height:15px; cursor:pointer;">
-              <img src="${thumbSrc}" alt="${p.name}" class="manual-product-thumb" onerror="this.src='../assets/images/products/1.png'">
+              <img src="${thumbSrc}" alt="${p.name}" class="manual-product-thumb" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
               <div style="flex:1; min-width:0;">
                 <div style="font-size:12.5px; font-weight:600; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name}</div>
                 <div style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:8px;">

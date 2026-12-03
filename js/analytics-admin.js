@@ -250,7 +250,7 @@
       .map((p) => {
         const imgPath = p.image
           ? (p.image.startsWith('..') ? p.image : `../${p.image}`)
-          : '../assets/images/products/1.png';
+          : '../assets/images/logo.png';
 
         const stock = p.currentStock !== undefined ? p.currentStock : 0;
         let stockPill = '<span class="badge-pill badge-in-stock">Optimal</span>';
@@ -264,7 +264,7 @@
           <tr>
             <td>
               <div class="prod-thumb-cell">
-                <img src="${imgPath}" alt="${escapeHtml(p.title)}" class="top-prod-thumb" onerror="this.src='../assets/images/products/1.png'">
+                <img src="${imgPath}" alt="${escapeHtml(p.title)}" class="top-prod-thumb" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                 <div>
                   <div class="prod-cell-name" title="${escapeHtml(p.title)}" style="font-weight:600; color:#F8FAFC;">${escapeHtml(p.title)}</div>
                   <div style="font-size:11px; color:#64748B;">${stock} units available</div>

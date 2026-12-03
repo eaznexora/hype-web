@@ -14,7 +14,7 @@
 
   // Helper: Format asset path based on page folder location
   function formatAsset(path) {
-    if (!path) return isPages ? '../assets/images/products/1.png' : 'assets/images/products/1.png';
+    if (!path) return isPages ? '../assets/images/logo.png' : 'assets/images/logo.png';
     if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
       return path;
     }
@@ -208,7 +208,7 @@
         slug: product.slug || '',
         price,
         mrp,
-        image: product.image || 'assets/images/products/1.png',
+        image: product.image || 'assets/images/logo.png',
         size,
         color,
         quantity: qtyToAdd,
@@ -395,7 +395,7 @@
 
         return `
           <div class="cart-drawer-item" data-index="${index}" data-product-id="${item.productId}" data-size="${item.size}" data-color="${item.color}">
-            <img src="${itemImg}" alt="${item.title}" class="cart-drawer-img" onerror="this.src='${formatAsset('assets/images/products/1.png')}'">
+            <img src="${itemImg}" alt="${item.title}" class="cart-drawer-img" onerror="this.onerror=null;this.src='${formatAsset('assets/images/logo.png')}';this.classList.add('hype-logo-fallback-sm');">
             <div class="cart-drawer-info">
               <a href="${pLink}" class="cart-drawer-item-title" title="${item.title}">${item.title}</a>
               <div class="cart-drawer-price-row">
@@ -528,7 +528,7 @@
 
         return `
           <div class="cart-mobile-item" data-index="${index}" data-product-id="${item.productId}" data-size="${item.size}" data-color="${item.color}">
-            <img src="${itemImg}" alt="${item.title}" class="cart-mobile-item-img" onerror="this.src='${formatAsset('assets/images/products/1.png')}'">
+            <img src="${itemImg}" alt="${item.title}" class="cart-mobile-item-img" onerror="this.onerror=null;this.src='${formatAsset('assets/images/logo.png')}';this.classList.add('hype-logo-fallback-sm');">
             <div class="cart-mobile-item-details">
               <a href="${pLink}" class="cart-mobile-item-name" title="${item.title}">${item.title}</a>
               <div class="cart-mobile-price-row">

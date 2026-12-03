@@ -96,7 +96,7 @@ const productSchema = new mongoose.Schema(
     },
     images: {
       type: [String],
-      default: [],
+      default: () => ['assets/images/logo.png'],
     },
     colorVariants: [
       {
@@ -163,13 +163,16 @@ const productSchema = new mongoose.Schema(
   }
 );
 
-// Pre-validate hook to ensure unique slug fallback
+// Pre-validate hook to ensure unique slug and default HYPE logo image fallback
 productSchema.pre('validate', function (next) {
   if (!this.slug && this.name) {
     this.slug = this.name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
+  }
+  if (!Array.isArray(this.images) || this.images.length === 0) {
+    this.images = ['assets/images/logo.png'];
   }
   next();
 });
