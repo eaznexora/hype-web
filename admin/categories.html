@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap" rel="stylesheet">
   <!-- Admin Stylesheet -->
-  <link rel="stylesheet" href="../css/admin.css?v=83">
+  <link rel="stylesheet" href="../css/admin.css?v=85">
 </head>
 <body>
 
@@ -458,30 +458,35 @@
         </div>
 
         <!-- 3. BOTTOM CARD: HIERARCHICAL CATEGORIES TREE TABLE -->
-        <div class="admin-card">
-          <div class="admin-card-header" style="flex-wrap:wrap; gap:14px;">
+        <div class="admin-card cat-tree-card">
+          <div class="admin-card-header cat-tree-header">
             <div class="card-title-box">
               <h2 class="card-title">Category Hierarchy Tree</h2>
-              <span class="card-subtitle">Nested 3-level structure with rolled-up product counts, subcategory readiness alerts, and quick-add controls</span>
+              <span class="card-subtitle">Expand top-level categories to inspect subcategories &amp; sub-subcategories, or filter by level</span>
             </div>
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-              <input type="text" id="catTreeSearchInput" class="form-input" placeholder="Search tree..." style="width:190px; padding:7px 12px; font-size:12.5px;">
-              <button type="button" class="btn-glass" id="btnExpandAllCats" style="padding:7px 12px; font-size:12px;">Expand All</button>
-              <button type="button" class="btn-glass" id="btnCollapseAllCats" style="padding:7px 12px; font-size:12px;">Collapse All</button>
+            <div class="cat-tree-toolbar">
+              <div class="cat-level-pills" id="catLevelFilterPills" role="tablist" aria-label="Filter by hierarchy level">
+                <button type="button" class="cat-level-pill active" data-level="all">All Levels</button>
+                <button type="button" class="cat-level-pill" data-level="1">L1 Categories</button>
+                <button type="button" class="cat-level-pill" data-level="2">L2 Subcategories</button>
+                <button type="button" class="cat-level-pill" data-level="3">L3 Sub-Subcategories</button>
+              </div>
+              <div class="cat-tree-actions-bar">
+                <input type="text" id="catTreeSearchInput" class="form-input cat-tree-search" placeholder="Search tree...">
+                <button type="button" class="btn-glass cat-tree-util-btn" id="btnExpandAllCats">Expand All</button>
+                <button type="button" class="btn-glass cat-tree-util-btn" id="btnCollapseAllCats">Collapse All</button>
+              </div>
             </div>
           </div>
           <!-- Tree Categories Table -->
-          <div class="table-responsive" style="margin-top: 16px;">
-            <table class="admin-table">
+          <div class="table-responsive" style="margin-top: 18px;">
+            <table class="admin-table cat-tree-table">
               <thead>
                 <tr>
-                  <th>Category Hierarchy</th>
-                  <th>Level</th>
-                  <th>Slug</th>
-                  <th>Products (Direct / Total)</th>
-                  <th>Storefront Nav</th>
-                  <th>Status</th>
-                  <th style="text-align:right;">Actions</th>
+                  <th>Category</th>
+                  <th style="width: 135px;">Products</th>
+                  <th style="width: 175px;">Status &amp; Nav</th>
+                  <th style="text-align:right; width: 235px; min-width: 225px;">Actions</th>
                 </tr>
               </thead>
               <tbody id="categoriesTableTbody">
@@ -498,7 +503,7 @@
   <!-- Dedicated Categories Controller Script -->
   <script src="../js/custom-ui.js?v=76"></script>
   <script src="../js/admin-sidebar.js?v=76"></script>
-  <script src="../js/categories-admin.js?v=83"></script>
+  <script src="../js/categories-admin.js?v=85"></script>
 </body>
 </html>
 

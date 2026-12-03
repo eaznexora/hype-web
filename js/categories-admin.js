@@ -20,6 +20,8 @@
     categories: [],
     editId: null,
     collapsedIds: new Set(),
+    hasInitializedCollapse: false,
+    levelFilter: 'all',
     treeFilterQuery: '',
     adminUser: null,
     allCatHeroData: null,
@@ -249,6 +251,14 @@
         if (data.success && Array.isArray(data.categories)) {
           state.categories = data.categories.map(normalizeCatRecord);
           recomputeLocalHierarchyStats();
+
+          // Default all parent categories to collapsed on initial load
+          if (!state.hasInitializedCollapse) {
+            state.categories.forEach((c) => {
+              if (c.childCount > 0) state.collapsedIds.add(c._id);
+            });
+            state.hasInitializedCollapse = true;
+          }
         }
       }
     } catch (err) {
@@ -866,6 +876,20 @@
         renderCategoriesTable();
       });
     }
+
+    const levelPillsContainer = document.getElementById('catLevelFilterPills');
+    if (levelPillsContainer) {
+      levelPillsContainer.addEventListener('click', (e) => {
+        const pill = e.target.closest('.cat-level-pill[data-level]');
+        if (!pill) return;
+        const chosenLevel = pill.getAttribute('data-level') || 'all';
+        state.levelFilter = chosenLevel;
+        levelPillsContainer.querySelectorAll('.cat-level-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn === pill);
+        });
+        renderCategoriesTable();
+      });
+    }
   }
 
   async function handleFormSubmit(e, addChildAfter = false) {
@@ -928,6 +952,11 @@
 
       const savedCat = normalizeCatRecord(data.category);
       showToast(data.message || `Category "${savedCat.name}" saved successfully!`);
+
+      // Ensure parent branch stays expanded when creating/updating a child
+      if (savedCat.parent) {
+        state.collapsedIds.delete(savedCat.parent);
+      }
 
       // Reload full hierarchy so ancestor propagation and counts stay accurate
       await loadCategories();
@@ -1069,8 +1098,20 @@
     renderCategoriesTable();
   }
 
+  function expandParentAndShow(id) {
+    state.levelFilter = 'all';
+    const levelPillsContainer = document.getElementById('catLevelFilterPills');
+    if (levelPillsContainer) {
+      levelPillsContainer.querySelectorAll('.cat-level-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-level') === 'all');
+      });
+    }
+    state.collapsedIds.delete(id);
+    renderCategoriesTable();
+  }
+
   // ==========================================================================
-  // 9. BOTTOM SECTION: HIERARCHICAL CATEGORIES TREE TABLE
+  // 9. BOTTOM SECTION: HIERARCHICAL CATEGORIES TREE TABLE (4-COLUMN DECLUTTERED)
   // ==========================================================================
   function renderCategoriesTable() {
     const tbody = document.getElementById('categoriesTableTbody');
@@ -1079,7 +1120,7 @@
     if (state.categories.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align:center; padding:32px; color:#64748B;">
+          <td colspan="4" style="text-align:center; padding:36px; color:#64748B;">
             No categories found. Use the form above to add a new category.
           </td>
         </tr>
@@ -1088,6 +1129,8 @@
     }
 
     const q = state.treeFilterQuery;
+    const lvlFilter = state.levelFilter || 'all';
+    const catById = new Map(state.categories.map((c) => [c._id, c]));
     const childrenByParent = new Map();
     state.categories.forEach((c) => {
       const pKey = c.parent || '__root__';
@@ -1096,135 +1139,155 @@
     });
     childrenByParent.forEach((list) => list.sort(sortCatsOrder));
 
-    // When filtering, identify matching rows + their ancestors so tree context stays intact
-    const matchingSet = new Set();
-    if (q) {
-      state.categories.forEach((c) => {
-        if (
-          (c.name || '').toLowerCase().includes(q) ||
-          (c.slug || '').toLowerCase().includes(q)
-        ) {
-          matchingSet.add(c._id);
-          (c.ancestors || []).forEach((aid) => matchingSet.add(aid));
-          if (c.parent) matchingSet.add(c.parent);
-        }
-      });
-    }
+    let orderedRows = [];
+    const isIsolatedLevelView = lvlFilter !== 'all';
 
-    const orderedRows = [];
-    function walk(parentKey) {
-      const kids = childrenByParent.get(parentKey) || [];
-      kids.forEach((cat) => {
-        if (q && !matchingSet.has(cat._id)) return;
-        orderedRows.push(cat);
-        const isCollapsed = !q && state.collapsedIds.has(cat._id);
-        if (!isCollapsed) {
-          walk(cat._id);
-        }
-      });
-    }
-    walk('__root__');
-
-    // Also include any orphaned rows not reached from root walk
-    const visited = new Set(orderedRows.map((r) => r._id));
-    state.categories.forEach((c) => {
-      if (!visited.has(c._id) && (!q || matchingSet.has(c._id))) {
-        orderedRows.push(c);
+    if (isIsolatedLevelView) {
+      const targetLevel = Number(lvlFilter);
+      orderedRows = state.categories
+        .filter((c) => {
+          const cLevel = c.level || (c.parent ? 2 : 1);
+          if (cLevel !== targetLevel) return false;
+          if (!q) return true;
+          return (c.name || '').toLowerCase().includes(q) || (c.slug || '').toLowerCase().includes(q);
+        })
+        .sort(sortCatsOrder);
+    } else {
+      // Tree view: when searching, identify matches + ancestors and temporarily auto-expand matches
+      const matchingSet = new Set();
+      if (q) {
+        state.categories.forEach((c) => {
+          if (
+            (c.name || '').toLowerCase().includes(q) ||
+            (c.slug || '').toLowerCase().includes(q)
+          ) {
+            matchingSet.add(c._id);
+            (c.ancestors || []).forEach((aid) => matchingSet.add(aid));
+            if (c.parent) matchingSet.add(c.parent);
+          }
+        });
       }
-    });
+
+      function walk(parentKey) {
+        const kids = childrenByParent.get(parentKey) || [];
+        kids.forEach((cat) => {
+          if (q && !matchingSet.has(cat._id)) return;
+          orderedRows.push(cat);
+          const isCollapsed = !q && state.collapsedIds.has(cat._id);
+          if (!isCollapsed) {
+            walk(cat._id);
+          }
+        });
+      }
+      walk('__root__');
+
+      // Include any orphaned entries gracefully
+      const visited = new Set(orderedRows.map((r) => r._id));
+      state.categories.forEach((c) => {
+        if (!visited.has(c._id) && (!q || matchingSet.has(c._id))) {
+          orderedRows.push(c);
+        }
+      });
+    }
 
     if (orderedRows.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="text-align:center; padding:32px; color:#64748B;">
-            No categories match "${escapeHtml(state.treeFilterQuery)}".
+          <td colspan="4" style="text-align:center; padding:36px; color:#64748B;">
+            No categories match the current filter${q ? ` ("${escapeHtml(state.treeFilterQuery)}")` : ''}.
           </td>
         </tr>
       `;
       return;
     }
 
+    const TRASH_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+
     tbody.innerHTML = orderedRows
       .map((cat) => {
         const level = cat.level || (cat.parent ? 2 : 1);
-        const hasChildren = (childrenByParent.get(cat._id) || []).length > 0;
-        const isCollapsed = state.collapsedIds.has(cat._id);
+        const childList = childrenByParent.get(cat._id) || [];
+        const hasChildren = childList.length > 0;
+        const isCollapsed = !q && state.collapsedIds.has(cat._id);
+        const rowClass = isIsolatedLevelView ? 'cat-row-l1' : `cat-row-l${level}`;
+        const indentClass = isIsolatedLevelView ? '' : (level === 2 ? 'cat-indent-l2' : level === 3 ? 'cat-indent-l3' : '');
 
-        const navBadge = level > 1
-          ? `<span style="font-size:11.5px; color:#64748B;">Hover Dropdown (L${level})</span>`
-          : cat.showInDesktopNav
-            ? `<span class="badge-pill badge-desktop-nav">Desktop Nav #${cat.desktopNavOrder}</span>`
-            : `<span class="badge-pill badge-mobile-only">Hamburger Menu</span>`;
+        const levelTag = `<span class="cat-level-tag cat-level-tag-l${level}">L${level}</span>`;
 
-        const statusBadge = cat.isActive !== false
-          ? `<span class="badge-pill badge-in-stock">Active</span>`
-          : `<span class="badge-pill badge-low-stock">Inactive</span>`;
+        let childSummaryPill = '';
+        if (hasChildren) {
+          const childNoun = level === 1
+            ? (cat.childCount === 1 ? 'subcategory' : 'subcategories')
+            : (cat.childCount === 1 ? 'sub-sub' : 'sub-subs');
+          childSummaryPill = `<button type="button" class="cat-child-count-pill" onclick="window.CategoriesAdmin.expandParentAndShow('${cat._id}')" title="View child categories">${cat.childCount} ${childNoun}</button>`;
+        } else if (level === 1) {
+          childSummaryPill = `<span class="cat-needs-sub-pill">Needs Subcategory</span>`;
+        }
 
-        const levelBadge = level === 1
-          ? `<span class="badge-pill" style="background:rgba(59,130,246,0.16); color:#60A5FA; border:1px solid rgba(59,130,246,0.3); font-size:11px;">L1 Category</span>`
-          : level === 2
-            ? `<span class="badge-pill" style="background:rgba(139,92,246,0.16); color:#C4B5FD; border:1px solid rgba(139,92,246,0.3); font-size:11px;">L2 Subcategory</span>`
-            : `<span class="badge-pill" style="background:rgba(16,185,129,0.16); color:#6EE7B7; border:1px solid rgba(16,185,129,0.3); font-size:11px;">L3 Sub-Sub</span>`;
-
-        const needsSubBadge = (level === 1 && cat.childCount === 0)
-          ? `<span class="badge-pill" style="background:rgba(245,158,11,0.16); color:#FBBF24; border:1px solid rgba(245,158,11,0.35); font-size:10.5px; padding:2px 7px; margin-left:6px;">Needs Subcategory</span>`
-          : '';
-
-        const indentPx = level === 1 ? 0 : level === 2 ? 26 : 52;
-        const treeConnector = level > 1
-          ? `<span style="color:#475569; font-weight:700; margin-right:4px; font-size:13px;">&#8627;</span>`
-          : '';
-
-        const expandBtn = hasChildren
-          ? `<button type="button" class="btn-glass" onclick="window.CategoriesAdmin.toggleCollapseCategory('${cat._id}')" style="width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; flex-shrink:0;" title="${isCollapsed ? 'Expand' : 'Collapse'}">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transform:rotate(${isCollapsed ? '0deg' : '90deg'}); transition:transform 0.15s ease;"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        const expandBtn = (!isIsolatedLevelView && hasChildren)
+          ? `<button type="button" class="cat-expand-btn ${isCollapsed ? '' : 'is-expanded'}" onclick="window.CategoriesAdmin.toggleCollapseCategory('${cat._id}')" title="${isCollapsed ? 'Expand' : 'Collapse'}" aria-label="${isCollapsed ? 'Expand' : 'Collapse'}">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
             </button>`
-          : `<span style="width:24px; display:inline-block; flex-shrink:0;"></span>`;
+          : (!isIsolatedLevelView ? `<span class="cat-expand-spacer"></span>` : '');
 
         const thumb = cat.cardImage || cat.heroDesktopImage || '';
         const thumbHtml = thumb
-          ? `<img src="${normalizeImgPath(thumb)}" alt="${escapeHtml(cat.name)}" style="width:36px; height:36px; border-radius:8px; object-fit:cover; border:1px solid rgba(255,255,255,0.12); flex-shrink:0;" onerror="this.style.display='none'">`
-          : `<div style="width:36px; height:36px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#64748B;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
+          ? `<img src="${normalizeImgPath(thumb)}" alt="${escapeHtml(cat.name)}" class="cat-row-thumb" onerror="this.style.display='none'">`
+          : `<div class="cat-row-thumb cat-row-thumb-empty"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
 
-        const quickAddBtn = level === 1
-          ? `<button type="button" class="btn-glass" style="padding:4px 9px; font-size:11.5px; color:#93C5FD; border-color:rgba(59,130,246,0.35);" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Subcategory</button>`
-          : level === 2
-            ? `<button type="button" class="btn-glass" style="padding:4px 9px; font-size:11.5px; color:#6EE7B7; border-color:rgba(16,185,129,0.35);" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Sub-Sub</button>`
-            : '';
+        const parentDoc = isIsolatedLevelView && cat.parent ? catById.get(cat.parent) : null;
+        const subtitleHtml = parentDoc
+          ? `<code>/${escapeHtml(cat.slug)}</code> <span class="cat-parent-hint">&middot; in ${escapeHtml(parentDoc.name)}</span>`
+          : `<code>/${escapeHtml(cat.slug)}</code>`;
 
         const totalProd = cat.totalProductCount !== undefined ? cat.totalProductCount : (cat.productCount || 0);
-        const prodCountText = totalProd !== (cat.productCount || 0)
-          ? `<strong>${totalProd}</strong> <span style="font-size:11px; color:#94A3B8;">(${cat.productCount || 0} direct)</span>`
-          : `<strong>${totalProd}</strong>`;
+        const directProd = cat.productCount || 0;
+        const prodPill = totalProd > 0
+          ? `<span class="cat-prod-pill has-items" title="Direct: ${directProd} | Total across descendants: ${totalProd}">${totalProd} item${totalProd === 1 ? '' : 's'}</span>`
+          : `<span class="cat-prod-pill is-zero" title="0 products">0</span>`;
+
+        const statusDot = cat.isActive !== false
+          ? `<span class="cat-status-indicator is-active"><span class="cat-status-dot"></span>Active</span>`
+          : `<span class="cat-status-indicator is-hidden"><span class="cat-status-dot"></span>Hidden</span>`;
+
+        const navBadge = (level === 1 && cat.showInDesktopNav)
+          ? `<span class="cat-nav-badge" title="Pinned to Desktop Navbar Slot #${cat.desktopNavOrder}">Nav #${cat.desktopNavOrder}</span>`
+          : '';
+
+        const quickAddBtn = level === 1
+          ? `<button type="button" class="btn-glass cat-act-btn cat-act-sub" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Subcategory</button>`
+          : level === 2
+            ? `<button type="button" class="btn-glass cat-act-btn cat-act-subsub" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Sub-Sub</button>`
+            : '';
 
         return `
-          <tr>
+          <tr class="${rowClass}">
             <td>
-              <div style="display:flex; align-items:center; gap:8px; padding-left:${indentPx}px;">
+              <div class="cat-tree-cell-wrap ${indentClass}">
                 ${expandBtn}
-                ${treeConnector}
                 ${thumbHtml}
-                <div>
-                  <div style="font-weight:${level === 1 ? '700' : '600'}; color:#F8FAFC; font-size:${level === 1 ? '14px' : '13px'}; display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
-                    <span>${escapeHtml(cat.name)}</span>
-                    ${needsSubBadge}
+                <div class="cat-tree-meta">
+                  <div class="cat-tree-title-row">
+                    <span class="cat-tree-name">${escapeHtml(cat.name)}</span>
+                    ${levelTag}
+                    ${childSummaryPill}
                   </div>
-                  <div style="font-size:11px; color:#64748B; margin-top:2px;">
-                    ${level > 1 ? escapeHtml(getCategoryPathLabel(cat)) : `Order #${cat.displayOrder || 0}${hasChildren ? ` &bull; ${cat.childCount} child` : ''}`}
-                  </div>
+                  <div class="cat-tree-slug-line">${subtitleHtml}</div>
                 </div>
               </div>
             </td>
-            <td>${levelBadge}</td>
-            <td><code style="color:#60A5FA; font-size:12px;">/${escapeHtml(cat.slug)}</code></td>
-            <td>${prodCountText}</td>
-            <td>${navBadge}</td>
-            <td>${statusBadge}</td>
+            <td>${prodPill}</td>
+            <td>
+              <div class="cat-status-nav-cell">
+                ${statusDot}
+                ${navBadge}
+              </div>
+            </td>
             <td style="text-align:right;">
-              <div style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+              <div class="cat-actions-group">
                 ${quickAddBtn}
-                <button type="button" class="btn-glass" style="padding:4px 10px; font-size:12px;" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
-                <button type="button" class="btn-glass" style="padding:4px 10px; font-size:12px; color:#F87171;" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')">Delete</button>
+                <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
+                <button type="button" class="btn-glass btn-icon-danger" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')" title="Delete ${escapeHtml(cat.name)}" aria-label="Delete ${escapeHtml(cat.name)}">${TRASH_SVG}</button>
               </div>
             </td>
           </tr>
@@ -1320,5 +1383,6 @@
     cancelEdit,
     addChildCategory,
     toggleCollapseCategory,
+    expandParentAndShow,
   };
 })();
