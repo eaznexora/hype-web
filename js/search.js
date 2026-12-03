@@ -1011,6 +1011,7 @@ document.addEventListener('DOMContentLoaded', () => {
         desktopSearchBox.addEventListener('click', () => toggleDesktopSearch(true));
         const innerInput = desktopSearchBox.querySelector('input');
         if (innerInput) {
+            innerInput.setAttribute('placeholder', 'Search products...');
             innerInput.addEventListener('focus', (e) => {
                 e.target.blur();
                 toggleDesktopSearch(true);
@@ -2129,10 +2130,32 @@ async function initStorefrontCategories() {
             ${catLinks}
         `;
 
-        // Hover-intent + viewport-edge flyout alignment for desktop dropdowns
+        const pendingCloseTimers = new Set();
+
+        function closeAllCategoryMenus(blurFocused = true) {
+            pendingCloseTimers.forEach((tid) => clearTimeout(tid));
+            pendingCloseTimers.clear();
+            desktopNav.querySelectorAll('.desktop-nav-item.is-open').forEach((el) => el.classList.remove('is-open'));
+            desktopNav.querySelectorAll('.hype-subcat-item.is-flyout-open').forEach((el) => el.classList.remove('is-flyout-open'));
+            if (blurFocused && document.activeElement && desktopNav.contains(document.activeElement)) {
+                try {
+                    document.activeElement.blur();
+                } catch (_) {}
+            }
+        }
+
+        // Hover-intent + strict auto-close for desktop dropdowns & L3 flyouts
         desktopNav.querySelectorAll('.desktop-nav-item').forEach((item) => {
             let closeTimer = null;
             const dropdown = item.querySelector('.hype-cat-dropdown');
+
+            const clearItemTimer = () => {
+                if (closeTimer) {
+                    clearTimeout(closeTimer);
+                    pendingCloseTimers.delete(closeTimer);
+                    closeTimer = null;
+                }
+            };
 
             const positionDropdown = () => {
                 if (!dropdown) return;
@@ -2146,38 +2169,99 @@ async function initStorefrontCategories() {
                 }
             };
 
-            item.addEventListener('mouseenter', () => {
-                if (closeTimer) clearTimeout(closeTimer);
+            const openItem = () => {
+                clearItemTimer();
                 desktopNav.querySelectorAll('.desktop-nav-item.is-open').forEach((other) => {
-                    if (other !== item) other.classList.remove('is-open');
+                    if (other !== item) {
+                        other.classList.remove('is-open');
+                        other.querySelectorAll('.is-flyout-open').forEach((sub) => sub.classList.remove('is-flyout-open'));
+                    }
                 });
                 positionDropdown();
                 item.classList.add('is-open');
-            });
+            };
 
-            item.addEventListener('mouseleave', () => {
+            const scheduleCloseItem = () => {
+                clearItemTimer();
                 closeTimer = setTimeout(() => {
+                    pendingCloseTimers.delete(closeTimer);
+                    closeTimer = null;
                     item.classList.remove('is-open');
                     item.querySelectorAll('.is-flyout-open').forEach((sub) => sub.classList.remove('is-flyout-open'));
-                }, 130);
+                }, 140);
+                pendingCloseTimers.add(closeTimer);
+            };
+
+            item.addEventListener('mouseenter', openItem);
+            item.addEventListener('mouseleave', scheduleCloseItem);
+            item.addEventListener('focusin', openItem);
+            item.addEventListener('focusout', (e) => {
+                if (!e.relatedTarget || !item.contains(e.relatedTarget)) {
+                    scheduleCloseItem();
+                }
             });
 
             item.querySelectorAll('.hype-subcat-item.has-flyout').forEach((subItem) => {
                 let subCloseTimer = null;
-                subItem.addEventListener('mouseenter', () => {
-                    if (subCloseTimer) clearTimeout(subCloseTimer);
+                const openFlyout = () => {
+                    if (subCloseTimer) {
+                        clearTimeout(subCloseTimer);
+                        pendingCloseTimers.delete(subCloseTimer);
+                        subCloseTimer = null;
+                    }
                     item.querySelectorAll('.hype-subcat-item.is-flyout-open').forEach((otherSub) => {
                         if (otherSub !== subItem) otherSub.classList.remove('is-flyout-open');
                     });
                     subItem.classList.add('is-flyout-open');
-                });
-                subItem.addEventListener('mouseleave', () => {
+                };
+                const scheduleCloseFlyout = () => {
+                    if (subCloseTimer) {
+                        clearTimeout(subCloseTimer);
+                        pendingCloseTimers.delete(subCloseTimer);
+                    }
                     subCloseTimer = setTimeout(() => {
+                        pendingCloseTimers.delete(subCloseTimer);
+                        subCloseTimer = null;
                         subItem.classList.remove('is-flyout-open');
-                    }, 90);
-                });
+                    }, 100);
+                    pendingCloseTimers.add(subCloseTimer);
+                };
+
+                subItem.addEventListener('mouseenter', openFlyout);
+                subItem.addEventListener('mouseleave', scheduleCloseFlyout);
+                subItem.addEventListener('focusin', openFlyout);
             });
         });
+
+        // Close immediately on clicking any nav/dropdown link, outside tap/click, or Escape key
+        desktopNav.addEventListener('click', (e) => {
+            if (e.target.closest('a')) {
+                closeAllCategoryMenus(true);
+            }
+        });
+
+        if (!window.__hypeCatNavGlobalListenersBound) {
+            window.__hypeCatNavGlobalListenersBound = true;
+            document.addEventListener('pointerdown', (e) => {
+                const nav = document.querySelector('.desktop-nav');
+                if (nav && !nav.contains(e.target)) {
+                    nav.querySelectorAll('.desktop-nav-item.is-open').forEach((el) => el.classList.remove('is-open'));
+                    nav.querySelectorAll('.hype-subcat-item.is-flyout-open').forEach((el) => el.classList.remove('is-flyout-open'));
+                }
+            }, { passive: true });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    const nav = document.querySelector('.desktop-nav');
+                    if (!nav) return;
+                    nav.querySelectorAll('.desktop-nav-item.is-open').forEach((el) => el.classList.remove('is-open'));
+                    nav.querySelectorAll('.hype-subcat-item.is-flyout-open').forEach((el) => el.classList.remove('is-flyout-open'));
+                    if (document.activeElement && nav.contains(document.activeElement)) {
+                        try { document.activeElement.blur(); } catch (_) {}
+                    }
+                }
+            });
+        }
     }
 
     // 2. Mobile Menu Drawer: Smooth 3-Level Nested Accordion
@@ -2675,6 +2759,42 @@ async function initStorefrontCategories() {
             }
         }
 
+        function upsertHeadTag(selector, tagName, attrs) {
+            let el = document.head.querySelector(selector);
+            if (!el) {
+                el = document.createElement(tagName);
+                document.head.appendChild(el);
+            }
+            Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        }
+
+        function updateCategorySeoMeta(activeSlug) {
+            const slug = (activeSlug || 'all').toLowerCase().trim();
+            const trail = slug !== 'all' ? getCategoryTrail(slug) : [];
+            const activeNode = trail.length > 0 ? trail[trail.length - 1] : null;
+
+            const seoTitle = activeNode
+                ? `${[...trail].reverse().map((c) => c.name).join(' – ')} | HYPE`
+                : 'All Categories | HYPE';
+
+            const seoDesc = activeNode
+                ? (activeNode.description && activeNode.description.trim()
+                    ? activeNode.description.trim()
+                    : `Shop ${activeNode.name} at HYPE — Wear Your Own Hype.`)
+                : 'Explore all curated streetwear categories, drops, and collections at HYPE — Wear Your Own Hype.';
+
+            const cleanCanonical = `${window.location.origin}${window.location.pathname}${
+                activeNode ? `?cat=${encodeURIComponent(activeNode.slug || slug)}` : ''
+            }`;
+
+            document.title = seoTitle;
+            upsertHeadTag('meta[name="description"]', 'meta', { name: 'description', content: seoDesc });
+            upsertHeadTag('meta[property="og:title"]', 'meta', { property: 'og:title', content: seoTitle });
+            upsertHeadTag('meta[property="og:description"]', 'meta', { property: 'og:description', content: seoDesc });
+            upsertHeadTag('meta[property="og:url"]', 'meta', { property: 'og:url', content: cleanCanonical });
+            upsertHeadTag('link[rel="canonical"]', 'link', { rel: 'canonical', href: cleanCanonical });
+        }
+
         // Unified Category Selection Function (SPA-smooth across all 3 levels)
         function selectCategory(slug, shouldScroll = false) {
             const finalSlug = (slug || 'all').toLowerCase().trim();
@@ -2685,10 +2805,11 @@ async function initStorefrontCategories() {
                 : `${categoriesPageUrl}?cat=${encodeURIComponent(finalSlug)}`;
             window.history.pushState({ category: finalSlug }, '', newUrl);
 
-            // Re-render Breadcrumb, Child Filter Deck, and Child Visual Cards
+            // Re-render Breadcrumb, Child Filter Deck, Child Visual Cards & Dynamic SEO Meta
             renderHierarchyView(finalSlug);
+            updateCategorySeoMeta(finalSlug);
 
-            // Update Active Navbar Links & Parent Highlights
+            // Update Active Navbar Links & Parent Highlights + Guarantee All Dropdowns Close
             const trailSet = new Set(getCategoryTrail(finalSlug).map((c) => (c.slug || '').toLowerCase()));
             if (desktopNav) {
                 desktopNav.querySelectorAll('.desktop-nav-link').forEach((link) => {
@@ -2701,6 +2822,10 @@ async function initStorefrontCategories() {
                     }
                 });
                 desktopNav.querySelectorAll('.desktop-nav-item.is-open').forEach((item) => item.classList.remove('is-open'));
+                desktopNav.querySelectorAll('.hype-subcat-item.is-flyout-open').forEach((item) => item.classList.remove('is-flyout-open'));
+                if (document.activeElement && desktopNav.contains(document.activeElement)) {
+                    try { document.activeElement.blur(); } catch (_) {}
+                }
             }
 
             // Load Matching Products (backend aggregates descendants cleanly)
@@ -2718,8 +2843,9 @@ async function initStorefrontCategories() {
             }
         }
 
-        // Initial Render on Page Start
+        // Initial Render & SEO Hydration on Page Start
         renderHierarchyView(currentCatSlug);
+        updateCategorySeoMeta(currentCatSlug);
         loadCategoryProducts(currentCatSlug, searchInput ? searchInput.value : '');
         updateCategoryHeroBanner(currentCatSlug);
 
