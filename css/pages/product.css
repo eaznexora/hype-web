@@ -111,6 +111,22 @@
     object-fit: cover;
 }
 
+.pdp-main-img[src*="assets/images/logo.png"],
+.pdp-main-img.hype-logo-fallback {
+    object-fit: contain !important;
+    padding: 24px !important;
+    background: #0d1220 !important;
+    box-sizing: border-box !important;
+}
+
+.thumb-img[src*="assets/images/logo.png"],
+.thumb-img.hype-logo-fallback-sm {
+    object-fit: contain !important;
+    padding: 8px !important;
+    background: #0d1220 !important;
+    box-sizing: border-box !important;
+}
+
 /* Zoom Icon Button */
 .zoom-btn {
     position: absolute;

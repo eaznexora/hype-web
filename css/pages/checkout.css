@@ -863,6 +863,14 @@ body.checkout-body::before {
   background: #1A2238;
 }
 
+.summary-item-img[src*="assets/images/logo.png"],
+.summary-item-img.hype-logo-fallback-sm {
+  object-fit: contain !important;
+  padding: 6px !important;
+  background: #0d1220 !important;
+  box-sizing: border-box !important;
+}
+
 .summary-item-details {
   flex: 1;
   min-width: 0;
