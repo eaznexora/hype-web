@@ -331,23 +331,43 @@
         </div>
 
         <!-- 3. MIDDLE/INLINE CARD: ADD / EDIT CATEGORY FORM -->
-        <div class="admin-card" style="margin-bottom: 24px;">
-          <div class="admin-card-header">
+        <div class="admin-card" style="margin-bottom: 24px;" id="categoryFormCard">
+          <div class="admin-card-header" style="flex-wrap:wrap; gap:10px;">
             <div class="card-title-box">
-              <h2 class="card-title" id="formCategoryHeading">Add New Category</h2>
-              <span class="card-subtitle">Create or modify a category in the HYPE catalog with optional banners and card artwork</span>
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <h2 class="card-title" id="formCategoryHeading" style="margin:0;">Add New Category</h2>
+                <span class="badge-pill" id="catLevelBadge" style="background:rgba(59,130,246,0.16); color:#60A5FA; border:1px solid rgba(59,130,246,0.35); font-size:11px; padding:3px 10px;">Level 1: Top Category</span>
+              </div>
+              <span class="card-subtitle">Create or edit categories across 3 levels (Category &rarr; Subcategory &rarr; Sub-Subcategory) with banners &amp; directory card artwork</span>
             </div>
           </div>
           <form id="formCategory" style="margin-top: 16px;">
             <input type="hidden" id="catEditId" value="">
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px;">
+              <div class="form-group">
+                <label class="form-label" for="catParentSelect">Parent Category (Hierarchy Placement)</label>
+                <select id="catParentSelect" class="form-select">
+                  <option value="">None (Top-Level Category &bull; L1)</option>
+                </select>
+              </div>
               <div class="form-group">
                 <label class="form-label" for="catNameInput">Category Name *</label>
-                <input type="text" id="catNameInput" class="form-input" placeholder="e.g. Streetwear, Outerwear, Caps" required>
+                <input type="text" id="catNameInput" class="form-input" placeholder="e.g. Men, Topwear, Oversized Tees" required>
               </div>
               <div class="form-group">
                 <label class="form-label" for="catSlugInput">URL Slug (Auto-generated or custom)</label>
-                <input type="text" id="catSlugInput" class="form-input" placeholder="e.g. streetwear">
+                <input type="text" id="catSlugInput" class="form-input" placeholder="e.g. men-topwear-oversized-tees">
+              </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 160px 1fr; gap: 16px; margin-top: 14px;">
+              <div class="form-group">
+                <label class="form-label" for="catDisplayOrderInput">Display Order</label>
+                <input type="number" id="catDisplayOrderInput" class="form-input" value="0" min="0" placeholder="0">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="catDescInput">Collection Subtitle / Description (Optional)</label>
+                <input type="text" id="catDescInput" class="form-input" placeholder="Shown on directory cards &amp; SEO meta (e.g. Heavyweight graphic drops)">
               </div>
             </div>
 
@@ -423,8 +443,12 @@
               </div>
             </div>
 
-            <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.06);">
+            <div style="display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.06); flex-wrap:wrap;">
               <button type="button" class="btn-glass" id="btnCancelEdit" style="display:none;">Cancel Edit</button>
+              <button type="button" class="btn-glass" id="btnSubmitAndAddSub" style="border-color: rgba(59,130,246,0.45); color:#93C5FD;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Save &amp; Add Subcategory</span>
+              </button>
               <button type="submit" class="btn-primary" id="btnSubmitCategory">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 <span>Save Category</span>
@@ -433,22 +457,28 @@
           </form>
         </div>
 
-        <!-- 3. BOTTOM CARD: ALL CATEGORIES TABLE (TEXT-ONLY) -->
+        <!-- 3. BOTTOM CARD: HIERARCHICAL CATEGORIES TREE TABLE -->
         <div class="admin-card">
-          <div class="admin-card-header">
+          <div class="admin-card-header" style="flex-wrap:wrap; gap:14px;">
             <div class="card-title-box">
-              <h2 class="card-title">All Categories</h2>
-              <span class="card-subtitle">All active categories with assigned product counts and storefront navigation placement</span>
+              <h2 class="card-title">Category Hierarchy Tree</h2>
+              <span class="card-subtitle">Nested 3-level structure with rolled-up product counts, subcategory readiness alerts, and quick-add controls</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="catTreeSearchInput" class="form-input" placeholder="Search tree..." style="width:190px; padding:7px 12px; font-size:12.5px;">
+              <button type="button" class="btn-glass" id="btnExpandAllCats" style="padding:7px 12px; font-size:12px;">Expand All</button>
+              <button type="button" class="btn-glass" id="btnCollapseAllCats" style="padding:7px 12px; font-size:12px;">Collapse All</button>
             </div>
           </div>
-          <!-- Text-Only Categories Table -->
+          <!-- Tree Categories Table -->
           <div class="table-responsive" style="margin-top: 16px;">
             <table class="admin-table">
               <thead>
                 <tr>
-                  <th>Category Name</th>
+                  <th>Category Hierarchy</th>
+                  <th>Level</th>
                   <th>Slug</th>
-                  <th>Assigned Products</th>
+                  <th>Products (Direct / Total)</th>
                   <th>Storefront Nav</th>
                   <th>Status</th>
                   <th style="text-align:right;">Actions</th>
@@ -468,7 +498,7 @@
   <!-- Dedicated Categories Controller Script -->
   <script src="../js/custom-ui.js?v=76"></script>
   <script src="../js/admin-sidebar.js?v=76"></script>
-  <script src="../js/categories-admin.js?v=80"></script>
+  <script src="../js/=82"></script>
 </body>
 </html>
 

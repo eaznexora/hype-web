@@ -116,20 +116,24 @@
     return `HYP-${catCode}-${idCode}`;
   }
 
-  // Resolve Category Display Name
+  // Resolve Category Breadcrumb Display Name (L1 › L2 › L3)
+  function resolveCatRefName(refVal) {
+    if (!refVal) return '';
+    if (typeof refVal === 'object' && refVal.name) return refVal.name;
+    const match = state.categories.find(
+      (c) => String(c._id) === String(refVal) || c.slug === refVal || c.name === refVal
+    );
+    return match ? match.name : (typeof refVal === 'string' && !/^[a-f0-9]{24}$/i.test(refVal) ? refVal : '');
+  }
+
   function getCategoryName(p) {
     if (!p) return 'Uncategorized';
-    if (p.category && typeof p.category === 'object' && p.category.name) {
-      return p.category.name;
-    }
-    if (typeof p.category === 'string') {
-      const match = state.categories.find(
-        (c) => c._id === p.category || c.slug === p.category || c.name === p.category
-      );
-      if (match) return match.name;
-      return p.category;
-    }
-    return 'Uncategorized';
+    const parts = [
+      resolveCatRefName(p.category),
+      resolveCatRefName(p.subcategory),
+      resolveCatRefName(p.subSubcategory),
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(' › ') : 'Uncategorized';
   }
 
   // Resolve Primary Thumbnail Image
@@ -209,12 +213,23 @@
       const catSelect = document.getElementById('filterCategory');
       if (catSelect) {
         catSelect.innerHTML = '<option value="all">All Categories</option>';
+        const childrenByParent = new Map();
         cats.forEach((c) => {
-          const opt = document.createElement('option');
-          opt.value = c.slug || c._id;
-          opt.textContent = c.name;
-          catSelect.appendChild(opt);
+          const pKey = c.parent ? String(c.parent) : '__root__';
+          if (!childrenByParent.has(pKey)) childrenByParent.set(pKey, []);
+          childrenByParent.get(pKey).push(c);
         });
+        const appendFilterOpts = (parentKey, prefixText) => {
+          const kids = childrenByParent.get(parentKey) || [];
+          kids.forEach((c) => {
+            const opt = document.createElement('option');
+            opt.value = c.slug || c._id;
+            opt.textContent = `${prefixText}${c.name}`;
+            catSelect.appendChild(opt);
+            appendFilterOpts(String(c._id), `${prefixText}\u00A0\u00A0\u21B3 `);
+          });
+        };
+        appendFilterOpts('__root__', '');
 
         if (window.refreshCustomSelect) {
           window.refreshCustomSelect(catSelect);
@@ -335,15 +350,33 @@
       });
     }
 
-    // 3. Flat Category Filter
+    // 3. Hierarchy-Aware Category Filter (matches category, subcategory, subSubcategory, and descendants)
     if (category && category !== 'all') {
-      result = result.filter((p) => {
-        if (!p.category) return false;
-        if (typeof p.category === 'object') {
-          return p.category.slug === category || p.category._id === category || p.category.name === category;
+      const targetCat = state.categories.find(
+        (c) => c.slug === category || String(c._id) === String(category) || c.name === category
+      );
+      const matchSet = new Set([String(category)]);
+      if (targetCat) {
+        matchSet.add(String(targetCat._id));
+        matchSet.add(String(targetCat.slug));
+        state.categories.forEach((c) => {
+          const ancs = Array.isArray(c.ancestors) ? c.ancestors.map(String) : [];
+          if (ancs.includes(String(targetCat._id)) || String(c.parent || '') === String(targetCat._id)) {
+            matchSet.add(String(c._id));
+            matchSet.add(String(c.slug));
+          }
+        });
+      }
+
+      const refMatches = (ref) => {
+        if (!ref) return false;
+        if (typeof ref === 'object') {
+          return matchSet.has(String(ref._id)) || matchSet.has(String(ref.slug)) || matchSet.has(String(ref.name));
         }
-        return p.category === category;
-      });
+        return matchSet.has(String(ref));
+      };
+
+      result = result.filter((p) => refMatches(p.category) || refMatches(p.subcategory) || refMatches(p.subSubcategory));
     }
 
     // 4. Stock Status Filter

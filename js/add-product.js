@@ -105,18 +105,127 @@
   }
 
   // ==========================================================================
-  // 2. CATEGORIES LOADER
+  // 2. CASCADING CATEGORIES LOADER (L1 -> L2 -> L3)
   // ==========================================================================
+  function sortCatsOrder(a, b) {
+    const oA = Number.isFinite(Number(a.displayOrder)) ? Number(a.displayOrder) : 0;
+    const oB = Number.isFinite(Number(b.displayOrder)) ? Number(b.displayOrder) : 0;
+    if (oA !== oB) return oA - oB;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  }
+
+  function resolveCatId(valOrObj) {
+    if (!valOrObj) return '';
+    if (typeof valOrObj === 'object') {
+      return valOrObj._id ? String(valOrObj._id) : (valOrObj.slug || '');
+    }
+    const str = String(valOrObj);
+    const match = state.categories.find(
+      (c) => String(c._id) === str || c.slug === str || c.name === str
+    );
+    return match ? String(match._id || match.slug) : str;
+  }
+
+  function populateSubcategorySelect(parentId, selectedSubVal = '') {
+    const subSelect = document.getElementById('productSubcategorySelect');
+    const subSubSelect = document.getElementById('productSubSubcategorySelect');
+    if (!subSelect) return;
+
+    const children = parentId
+      ? state.categories
+          .filter((c) => String(c.parent || '') === String(parentId) && c.isActive !== false)
+          .sort(sortCatsOrder)
+      : [];
+
+    if (!parentId) {
+      subSelect.innerHTML = '<option value="">Select Category first...</option>';
+      subSelect.disabled = true;
+    } else if (children.length === 0) {
+      subSelect.innerHTML = '<option value="">-- No Subcategories --</option>';
+      subSelect.disabled = true;
+    } else {
+      subSelect.innerHTML = '<option value="">-- None / Top-Level Only --</option>';
+      children.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c._id || c.slug;
+        opt.textContent = c.name;
+        subSelect.appendChild(opt);
+      });
+      subSelect.disabled = false;
+    }
+
+    const resolvedSub = resolveCatId(selectedSubVal);
+    if (resolvedSub && Array.from(subSelect.options).some((o) => o.value === resolvedSub)) {
+      subSelect.value = resolvedSub;
+    } else {
+      subSelect.value = '';
+    }
+
+    if (window.refreshCustomSelect) window.refreshCustomSelect(subSelect);
+    if (subSubSelect) populateSubSubcategorySelect(subSelect.value, '');
+  }
+
+  function populateSubSubcategorySelect(subId, selectedL3Val = '') {
+    const subSubSelect = document.getElementById('productSubSubcategorySelect');
+    if (!subSubSelect) return;
+
+    const children = subId
+      ? state.categories
+          .filter((c) => String(c.parent || '') === String(subId) && c.isActive !== false)
+          .sort(sortCatsOrder)
+      : [];
+
+    if (!subId) {
+      subSubSelect.innerHTML = '<option value="">Select Subcategory first...</option>';
+      subSubSelect.disabled = true;
+    } else if (children.length === 0) {
+      subSubSelect.innerHTML = '<option value="">-- No Sub-Subcategories --</option>';
+      subSubSelect.disabled = true;
+    } else {
+      subSubSelect.innerHTML = '<option value="">-- None / Subcategory Only --</option>';
+      children.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c._id || c.slug;
+        opt.textContent = c.name;
+        subSubSelect.appendChild(opt);
+      });
+      subSubSelect.disabled = false;
+    }
+
+    const resolvedL3 = resolveCatId(selectedL3Val);
+    if (resolvedL3 && Array.from(subSubSelect.options).some((o) => o.value === resolvedL3)) {
+      subSubSelect.value = resolvedL3;
+    } else {
+      subSubSelect.value = '';
+    }
+
+    if (window.refreshCustomSelect) window.refreshCustomSelect(subSubSelect);
+  }
+
   async function loadCategories() {
     const select = document.getElementById('productCategorySelect');
+    const subSelect = document.getElementById('productSubcategorySelect');
+    const subSubSelect = document.getElementById('productSubSubcategorySelect');
     if (!select) return;
 
     try {
-      const res = await fetch(`${API_BASE}/categories`);
+      const token = getAdminToken();
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${API_BASE}/admin/categories`, { headers });
       if (res.ok) {
         const data = await res.json();
-        if (data.success && Array.isArray(data.data) && data.data.length > 0) {
-          state.categories = data.data;
+        const rawList = data.categories || data.data || [];
+        if (data.success && Array.isArray(rawList) && rawList.length > 0) {
+          state.categories = rawList;
+        }
+      } else {
+        const pubRes = await fetch(`${API_BASE}/categories`);
+        if (pubRes.ok) {
+          const pubData = await pubRes.json();
+          const rawPub = pubData.all || pubData.data || [];
+          if (pubData.success && Array.isArray(rawPub) && rawPub.length > 0) {
+            state.categories = rawPub;
+          }
         }
       }
     } catch (err) {
@@ -124,13 +233,17 @@
     }
 
     if (state.categories.length === 0) {
-      state.categories = DEFAULT_CATEGORIES;
+      state.categories = DEFAULT_CATEGORIES.map((c) => ({ ...c, _id: c.slug, level: 1, parent: null }));
     }
 
+    const level1Cats = state.categories
+      .filter((c) => (Number(c.level) === 1 || !c.parent) && c.isActive !== false)
+      .sort(sortCatsOrder);
+
     select.innerHTML = '<option value="">Select a category...</option>';
-    state.categories.forEach((cat) => {
+    level1Cats.forEach((cat) => {
       const opt = document.createElement('option');
-      opt.value = cat.slug || cat._id;
+      opt.value = cat._id || cat.slug;
       opt.textContent = cat.name;
       select.appendChild(opt);
     });
@@ -138,6 +251,23 @@
     if (window.refreshCustomSelect) {
       window.refreshCustomSelect(select);
     }
+
+    if (!select.dataset.cascadeBound) {
+      select.dataset.cascadeBound = '1';
+      select.addEventListener('change', () => {
+        populateSubcategorySelect(select.value, '');
+      });
+    }
+    if (subSelect && !subSelect.dataset.cascadeBound) {
+      subSelect.dataset.cascadeBound = '1';
+      subSelect.addEventListener('change', () => {
+        populateSubSubcategorySelect(subSelect.value, '');
+      });
+    }
+    if (subSubSelect) {
+      populateSubSubcategorySelect('', '');
+    }
+    populateSubcategorySelect(select.value, '');
   }
 
   // ==========================================================================
@@ -596,10 +726,14 @@
 
     if (nameInput) nameInput.value = p.name || '';
     if (catSelect) {
-      catSelect.value = (p.category && (p.category.slug || p.category._id || p.category.name)) || p.categorySlug || p.category || '';
+      const resolvedL1 = resolveCatId(p.category || p.categorySlug);
+      catSelect.value = resolvedL1 || '';
       if (window.refreshCustomSelect) {
         window.refreshCustomSelect(catSelect);
       }
+      populateSubcategorySelect(catSelect.value, p.subcategory);
+      const subSelect = document.getElementById('productSubcategorySelect');
+      populateSubSubcategorySelect(subSelect ? subSelect.value : '', p.subSubcategory);
     }
     if (stockInput) stockInput.value = p.stock !== undefined ? p.stock : 50;
     if (badgeInput) badgeInput.value = p.badge || '';
@@ -709,7 +843,11 @@
     e.preventDefault();
 
     const title = document.getElementById('prodNameInput').value.trim();
-    const categorySlug = document.getElementById('productCategorySelect').value;
+    const categoryVal = document.getElementById('productCategorySelect').value;
+    const subcategoryEl = document.getElementById('productSubcategorySelect');
+    const subSubcategoryEl = document.getElementById('productSubSubcategorySelect');
+    const subcategoryVal = subcategoryEl ? subcategoryEl.value : '';
+    const subSubcategoryVal = subSubcategoryEl ? subSubcategoryEl.value : '';
     const price = parseFloat(document.getElementById('prodPriceInput').value);
     const originalPrice = parseFloat(document.getElementById('prodOriginalPriceInput').value) || null;
     const stock = parseInt(document.getElementById('prodStockInput').value, 10) || 50;
@@ -748,7 +886,9 @@
 
     const formData = new FormData();
     formData.append('name', title);
-    formData.append('category', categorySlug);
+    formData.append('category', categoryVal);
+    formData.append('subcategory', subcategoryVal || '');
+    formData.append('subSubcategory', subSubcategoryVal || '');
     formData.append('price', price);
     if (originalPrice !== null) formData.append('originalPrice', originalPrice);
     formData.append('stock', stock);

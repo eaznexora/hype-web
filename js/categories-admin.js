@@ -19,6 +19,8 @@
   const state = {
     categories: [],
     editId: null,
+    collapsedIds: new Set(),
+    treeFilterQuery: '',
     adminUser: null,
     allCatHeroData: null,
     selectedAllCatHeroFiles: {
@@ -192,6 +194,48 @@
     }
   }
 
+  function normalizeCatRecord(c) {
+    return {
+      _id: c._id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description || '',
+      parent: c.parent ? String(c.parent) : null,
+      level: Number(c.level) || (c.parent ? 2 : 1),
+      ancestors: Array.isArray(c.ancestors) ? c.ancestors.map(String) : [],
+      displayOrder: Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : 0,
+      showInDesktopNav: Boolean(c.showInDesktopNav) && (Number(c.level || 1) === 1 || !c.parent),
+      desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
+      isActive: c.isActive !== false,
+      heroDesktopImage: c.heroDesktopImage || '',
+      heroMobileImage: c.heroMobileImage || '',
+      cardImage: c.cardImage || c.image || '',
+      productCount: c.productCount || 0,
+      totalProductCount: c.totalProductCount !== undefined ? c.totalProductCount : (c.productCount || 0),
+      childCount: c.childCount || 0,
+    };
+  }
+
+  function recomputeLocalHierarchyStats() {
+    const childCounts = {};
+    state.categories.forEach((c) => {
+      if (c.parent) {
+        childCounts[c.parent] = (childCounts[c.parent] || 0) + 1;
+      }
+    });
+    state.categories.forEach((c) => {
+      c.childCount = childCounts[c._id] || 0;
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   // ==========================================================================
   // 3. CATEGORIES DATA LOADING
   // ==========================================================================
@@ -203,18 +247,8 @@
       if (res.ok) {
         const data = await res.json();
         if (data.success && Array.isArray(data.categories)) {
-          state.categories = data.categories.map((c) => ({
-            _id: c._id,
-            name: c.name,
-            slug: c.slug,
-            showInDesktopNav: Boolean(c.showInDesktopNav),
-            desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
-            isActive: c.isActive !== false,
-            heroDesktopImage: c.heroDesktopImage || '',
-            heroMobileImage: c.heroMobileImage || '',
-            cardImage: c.cardImage || c.image || '',
-            productCount: c.productCount || 0,
-          }));
+          state.categories = data.categories.map(normalizeCatRecord);
+          recomputeLocalHierarchyStats();
         }
       }
     } catch (err) {
@@ -228,19 +262,22 @@
     }
 
     renderDesktopNavbarManager();
+    renderParentSelectorOptions();
     renderCategoriesTable();
   }
 
   // ==========================================================================
-  // 4. TOP SECTION: 6-SLOT DESKTOP HEADER NAVBAR SELECTOR
+  // 4. TOP SECTION: 6-SLOT DESKTOP HEADER NAVBAR SELECTOR (LEVEL 1 ONLY)
   // ==========================================================================
   function renderDesktopNavbarManager() {
     const slotsGrid = document.getElementById('navbarSlotsGrid');
     const pillsContainer = document.getElementById('desktopNavPreviewPills');
     if (!slotsGrid || !pillsContainer) return;
 
-    const activeCats = state.categories.filter((c) => c.isActive !== false);
-    const navCats = state.categories
+    const activeRootCats = state.categories.filter(
+      (c) => c.isActive !== false && (c.level === 1 || !c.parent)
+    );
+    const navCats = activeRootCats
       .filter((c) => c.showInDesktopNav)
       .sort((a, b) => (a.desktopNavOrder || 99) - (b.desktopNavOrder || 99));
 
@@ -257,9 +294,9 @@
           </div>
           <select class="form-select navbar-slot-select" data-slot-index="${i}" style="padding: 8px 10px; font-size: 12px;">
             <option value="">-- Empty Slot --</option>
-            ${activeCats
+            ${activeRootCats
               .map(
-                (c) => `<option value="${c._id}" ${c._id === selectedId ? 'selected' : ''}>${c.name}</option>`
+                (c) => `<option value="${c._id}" ${c._id === selectedId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
               )
               .join('')}
           </select>
@@ -635,30 +672,165 @@
   }
 
   // ==========================================================================
-  // 8. MIDDLE SECTION: ADD / EDIT CATEGORY FORM
+  // 8. MIDDLE SECTION: ADD / EDIT CATEGORY FORM (HIERARCHY-AWARE)
   // ==========================================================================
+  function getCategoryPathLabel(cat) {
+    if (!cat) return '';
+    const byId = new Map(state.categories.map((c) => [c._id, c]));
+    const names = [];
+    let cur = cat;
+    let guard = 0;
+    while (cur && guard < 5) {
+      names.unshift(cur.name);
+      cur = cur.parent ? byId.get(cur.parent) : null;
+      guard++;
+    }
+    return names.join(' › ');
+  }
+
+  function sortCatsOrder(a, b) {
+    const oA = Number.isFinite(Number(a.displayOrder)) ? Number(a.displayOrder) : 0;
+    const oB = Number.isFinite(Number(b.displayOrder)) ? Number(b.displayOrder) : 0;
+    if (oA !== oB) return oA - oB;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  }
+
+  function renderParentSelectorOptions(selectedParentId = '') {
+    const parentSelect = document.getElementById('catParentSelect');
+    if (!parentSelect) return;
+
+    const currentVal = selectedParentId !== undefined && selectedParentId !== null
+      ? selectedParentId
+      : parentSelect.value;
+
+    const editId = state.editId;
+    const editChildCount = editId
+      ? state.categories.filter((c) => c.parent === editId).length
+      : 0;
+
+    // Exclude self, descendants of self, L3 categories, or L2 parents if editing a node with children
+    const invalidIds = new Set();
+    if (editId) {
+      invalidIds.add(editId);
+      state.categories.forEach((c) => {
+        if ((c.ancestors || []).includes(editId) || c.parent === editId) {
+          invalidIds.add(c._id);
+        }
+      });
+    }
+
+    const l1Cats = state.categories.filter((c) => c.level === 1 || !c.parent).sort(sortCatsOrder);
+    let optionsHtml = '<option value="">None (Top-Level Category &bull; L1)</option>';
+
+    l1Cats.forEach((l1) => {
+      if (!invalidIds.has(l1._id)) {
+        optionsHtml += `<option value="${l1._id}">${escapeHtml(l1.name)} (L1 &rarr; creates Subcategory L2)</option>`;
+      }
+      if (editChildCount === 0) {
+        const l2Cats = state.categories.filter((c) => c.parent === l1._id).sort(sortCatsOrder);
+        l2Cats.forEach((l2) => {
+          if (!invalidIds.has(l2._id)) {
+            optionsHtml += `<option value="${l2._id}">&nbsp;&nbsp;&nbsp;&lfloor; ${escapeHtml(l1.name)} &rsaquo; ${escapeHtml(l2.name)} (L2 &rarr; creates L3)</option>`;
+          }
+        });
+      }
+    });
+
+    parentSelect.innerHTML = optionsHtml;
+    if (currentVal && Array.from(parentSelect.options).some((o) => o.value === currentVal)) {
+      parentSelect.value = currentVal;
+    } else {
+      parentSelect.value = '';
+    }
+
+    if (window.refreshCustomSelect) {
+      window.refreshCustomSelect(parentSelect);
+    }
+    updateLevelBadgeUI();
+  }
+
+  function updateLevelBadgeUI() {
+    const parentSelect = document.getElementById('catParentSelect');
+    const badge = document.getElementById('catLevelBadge');
+    const btnAddSub = document.getElementById('btnSubmitAndAddSub');
+    if (!parentSelect || !badge) return;
+
+    const parentId = parentSelect.value;
+    let level = 1;
+    let parentCat = null;
+    if (parentId) {
+      parentCat = state.categories.find((c) => c._id === parentId);
+      level = parentCat ? Math.min(3, (parentCat.level || 1) + 1) : 2;
+    }
+
+    if (level === 1) {
+      badge.textContent = 'Level 1: Top Category';
+      badge.style.background = 'rgba(59,130,246,0.16)';
+      badge.style.color = '#60A5FA';
+      badge.style.borderColor = 'rgba(59,130,246,0.35)';
+    } else if (level === 2) {
+      badge.textContent = `Level 2: Subcategory under ${parentCat ? parentCat.name : 'Parent'}`;
+      badge.style.background = 'rgba(139,92,246,0.16)';
+      badge.style.color = '#C4B5FD';
+      badge.style.borderColor = 'rgba(139,92,246,0.35)';
+    } else {
+      badge.textContent = `Level 3: Sub-Subcategory under ${parentCat ? getCategoryPathLabel(parentCat) : 'Parent'}`;
+      badge.style.background = 'rgba(16,185,129,0.16)';
+      badge.style.color = '#6EE7B7';
+      badge.style.borderColor = 'rgba(16,185,129,0.35)';
+    }
+
+    if (btnAddSub) {
+      btnAddSub.style.display = level < 3 ? 'inline-flex' : 'none';
+      btnAddSub.querySelector('span').textContent = level === 1 ? 'Save & Add Subcategory' : 'Save & Add Sub-Subcategory';
+    }
+  }
+
   function initFormHandlers() {
     const form = document.getElementById('formCategory');
+    const parentSelect = document.getElementById('catParentSelect');
     const nameInput = document.getElementById('catNameInput');
     const slugInput = document.getElementById('catSlugInput');
     const btnCancel = document.getElementById('btnCancelEdit');
     const btnSaveNav = document.getElementById('btnSaveDesktopNav');
+    const btnSaveAndSub = document.getElementById('btnSubmitAndAddSub');
+    const treeSearchInput = document.getElementById('catTreeSearchInput');
+    const btnExpandAll = document.getElementById('btnExpandAllCats');
+    const btnCollapseAll = document.getElementById('btnCollapseAllCats');
+
+    if (parentSelect) {
+      parentSelect.addEventListener('change', () => {
+        updateLevelBadgeUI();
+        if (!state.editId && nameInput && nameInput.value.trim() && slugInput) {
+          const pCat = state.categories.find((c) => c._id === parentSelect.value);
+          const nameSlug = nameInput.value.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+          slugInput.value = pCat && nameSlug ? `${pCat.slug}-${nameSlug}` : nameSlug;
+        }
+      });
+    }
 
     // Auto-slug generation as name is typed
     if (nameInput && slugInput) {
       nameInput.addEventListener('input', () => {
         if (!state.editId) {
-          slugInput.value = nameInput.value
+          const nameSlug = nameInput.value
             .toLowerCase()
             .trim()
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/(^-|-$)/g, '');
+          const parentId = parentSelect ? parentSelect.value : '';
+          const pCat = parentId ? state.categories.find((c) => c._id === parentId) : null;
+          slugInput.value = pCat && nameSlug ? `${pCat.slug}-${nameSlug}` : nameSlug;
         }
       });
     }
 
     if (form) {
-      form.addEventListener('submit', handleFormSubmit);
+      form.addEventListener('submit', (e) => handleFormSubmit(e, false));
+    }
+
+    if (btnSaveAndSub) {
+      btnSaveAndSub.addEventListener('click', (e) => handleFormSubmit(e, true));
     }
 
     if (btnCancel) {
@@ -671,12 +843,38 @@
         handleSaveDesktopNav();
       });
     }
+
+    if (treeSearchInput) {
+      treeSearchInput.addEventListener('input', () => {
+        state.treeFilterQuery = treeSearchInput.value.trim().toLowerCase();
+        renderCategoriesTable();
+      });
+    }
+
+    if (btnExpandAll) {
+      btnExpandAll.addEventListener('click', () => {
+        state.collapsedIds.clear();
+        renderCategoriesTable();
+      });
+    }
+
+    if (btnCollapseAll) {
+      btnCollapseAll.addEventListener('click', () => {
+        state.categories.forEach((c) => {
+          if (c.childCount > 0) state.collapsedIds.add(c._id);
+        });
+        renderCategoriesTable();
+      });
+    }
   }
 
-  async function handleFormSubmit(e) {
-    e.preventDefault();
+  async function handleFormSubmit(e, addChildAfter = false) {
+    if (e && e.preventDefault) e.preventDefault();
     const name = document.getElementById('catNameInput').value.trim();
     const slug = document.getElementById('catSlugInput').value.trim();
+    const parent = document.getElementById('catParentSelect') ? document.getElementById('catParentSelect').value : '';
+    const displayOrder = document.getElementById('catDisplayOrderInput') ? document.getElementById('catDisplayOrderInput').value : '0';
+    const description = document.getElementById('catDescInput') ? document.getElementById('catDescInput').value.trim() : '';
     const submitBtn = document.getElementById('btnSubmitCategory');
 
     if (!name) {
@@ -687,6 +885,9 @@
     const formData = new FormData();
     formData.append('name', name);
     formData.append('slug', slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+    formData.append('parent', parent || '');
+    formData.append('displayOrder', displayOrder || '0');
+    formData.append('description', description);
 
     if (!state.editId) {
       formData.append('isActive', 'true');
@@ -725,35 +926,17 @@
         throw new Error(data.error || 'Failed to save category.');
       }
 
-      const c = data.category;
-      const formattedCat = {
-        _id: c._id,
-        name: c.name,
-        slug: c.slug,
-        showInDesktopNav: Boolean(c.showInDesktopNav),
-        desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
-        isActive: c.isActive !== false,
-        heroDesktopImage: c.heroDesktopImage || '',
-        heroMobileImage: c.heroMobileImage || '',
-        cardImage: c.cardImage || '',
-        productCount: c.productCount || 0,
-      };
+      const savedCat = normalizeCatRecord(data.category);
+      showToast(data.message || `Category "${savedCat.name}" saved successfully!`);
 
-      if (state.editId) {
-        const idx = state.categories.findIndex((item) => item._id === state.editId);
-        if (idx !== -1) {
-          formattedCat.productCount = state.categories[idx].productCount || 0;
-          state.categories[idx] = formattedCat;
-        }
-        showToast(`Category "${formattedCat.name}" updated successfully!`);
+      // Reload full hierarchy so ancestor propagation and counts stay accurate
+      await loadCategories();
+
+      if (addChildAfter && savedCat.level < 3) {
+        addChildCategory(savedCat._id);
       } else {
-        state.categories.push(formattedCat);
-        showToast(`Category "${formattedCat.name}" created successfully!`);
+        cancelEdit();
       }
-
-      cancelEdit();
-      renderDesktopNavbarManager();
-      renderCategoriesTable();
     } catch (err) {
       console.warn('[CATEGORY SAVE ERROR]:', err);
       showToast(err.message || 'Error saving category.', 'error');
@@ -768,6 +951,24 @@
     }
   }
 
+  function addChildCategory(parentId) {
+    cancelEdit();
+    renderParentSelectorOptions(parentId);
+    const parentCat = state.categories.find((c) => c._id === parentId);
+    const heading = document.getElementById('formCategoryHeading');
+    const nameInput = document.getElementById('catNameInput');
+    if (parentCat && heading) {
+      heading.textContent = parentCat.level === 1
+        ? `Add Subcategory under "${parentCat.name}"`
+        : `Add Sub-Subcategory under "${getCategoryPathLabel(parentCat)}"`;
+    }
+    const formCard = document.getElementById('categoryFormCard') || document.getElementById('formCategory');
+    if (formCard) {
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (nameInput) nameInput.focus();
+  }
+
   function editCategory(id) {
     const cat = state.categories.find((c) => c._id === id);
     if (!cat) return;
@@ -777,6 +978,8 @@
     const heading = document.getElementById('formCategoryHeading');
     const nameInput = document.getElementById('catNameInput');
     const slugInput = document.getElementById('catSlugInput');
+    const orderInput = document.getElementById('catDisplayOrderInput');
+    const descInput = document.getElementById('catDescInput');
     const btnCancel = document.getElementById('btnCancelEdit');
     const submitBtn = document.getElementById('btnSubmitCategory');
 
@@ -784,6 +987,8 @@
     if (heading) heading.textContent = `Edit Category: "${cat.name}"`;
     if (nameInput) nameInput.value = cat.name || '';
     if (slugInput) slugInput.value = cat.slug || '';
+    if (orderInput) orderInput.value = cat.displayOrder !== undefined ? cat.displayOrder : 0;
+    if (descInput) descInput.value = cat.description || '';
     if (btnCancel) btnCancel.style.display = 'inline-flex';
     if (submitBtn) {
       submitBtn.innerHTML = `
@@ -791,6 +996,8 @@
         <span>Save Changes</span>
       `;
     }
+
+    renderParentSelectorOptions(cat.parent || '');
 
     // Populate image previews
     resetCategoryDropzones();
@@ -823,7 +1030,7 @@
     }
 
     // Smooth scroll to form
-    const formCard = document.getElementById('formCategory');
+    const formCard = document.getElementById('categoryFormCard') || document.getElementById('formCategory');
     if (formCard) {
       formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -850,10 +1057,20 @@
     }
 
     resetCategoryDropzones();
+    renderParentSelectorOptions('');
+  }
+
+  function toggleCollapseCategory(id) {
+    if (state.collapsedIds.has(id)) {
+      state.collapsedIds.delete(id);
+    } else {
+      state.collapsedIds.add(id);
+    }
+    renderCategoriesTable();
   }
 
   // ==========================================================================
-  // 9. BOTTOM SECTION: ALL CATEGORIES TABLE
+  // 9. BOTTOM SECTION: HIERARCHICAL CATEGORIES TREE TABLE
   // ==========================================================================
   function renderCategoriesTable() {
     const tbody = document.getElementById('categoriesTableTbody');
@@ -862,7 +1079,7 @@
     if (state.categories.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="6" style="text-align:center; padding:32px; color:#64748B;">
+          <td colspan="7" style="text-align:center; padding:32px; color:#64748B;">
             No categories found. Use the form above to add a new category.
           </td>
         </tr>
@@ -870,40 +1087,144 @@
       return;
     }
 
-    tbody.innerHTML = state.categories
+    const q = state.treeFilterQuery;
+    const childrenByParent = new Map();
+    state.categories.forEach((c) => {
+      const pKey = c.parent || '__root__';
+      if (!childrenByParent.has(pKey)) childrenByParent.set(pKey, []);
+      childrenByParent.get(pKey).push(c);
+    });
+    childrenByParent.forEach((list) => list.sort(sortCatsOrder));
+
+    // When filtering, identify matching rows + their ancestors so tree context stays intact
+    const matchingSet = new Set();
+    if (q) {
+      state.categories.forEach((c) => {
+        if (
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.slug || '').toLowerCase().includes(q)
+        ) {
+          matchingSet.add(c._id);
+          (c.ancestors || []).forEach((aid) => matchingSet.add(aid));
+          if (c.parent) matchingSet.add(c.parent);
+        }
+      });
+    }
+
+    const orderedRows = [];
+    function walk(parentKey) {
+      const kids = childrenByParent.get(parentKey) || [];
+      kids.forEach((cat) => {
+        if (q && !matchingSet.has(cat._id)) return;
+        orderedRows.push(cat);
+        const isCollapsed = !q && state.collapsedIds.has(cat._id);
+        if (!isCollapsed) {
+          walk(cat._id);
+        }
+      });
+    }
+    walk('__root__');
+
+    // Also include any orphaned rows not reached from root walk
+    const visited = new Set(orderedRows.map((r) => r._id));
+    state.categories.forEach((c) => {
+      if (!visited.has(c._id) && (!q || matchingSet.has(c._id))) {
+        orderedRows.push(c);
+      }
+    });
+
+    if (orderedRows.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="7" style="text-align:center; padding:32px; color:#64748B;">
+            No categories match "${escapeHtml(state.treeFilterQuery)}".
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    tbody.innerHTML = orderedRows
       .map((cat) => {
-        const navBadge = cat.showInDesktopNav
-          ? `<span class="badge-pill badge-desktop-nav">Desktop Nav #${cat.desktopNavOrder}</span>`
-          : `<span class="badge-pill badge-mobile-only">Hamburger Menu</span>`;
+        const level = cat.level || (cat.parent ? 2 : 1);
+        const hasChildren = (childrenByParent.get(cat._id) || []).length > 0;
+        const isCollapsed = state.collapsedIds.has(cat._id);
+
+        const navBadge = level > 1
+          ? `<span style="font-size:11.5px; color:#64748B;">Hover Dropdown (L${level})</span>`
+          : cat.showInDesktopNav
+            ? `<span class="badge-pill badge-desktop-nav">Desktop Nav #${cat.desktopNavOrder}</span>`
+            : `<span class="badge-pill badge-mobile-only">Hamburger Menu</span>`;
 
         const statusBadge = cat.isActive !== false
           ? `<span class="badge-pill badge-in-stock">Active</span>`
           : `<span class="badge-pill badge-low-stock">Inactive</span>`;
 
+        const levelBadge = level === 1
+          ? `<span class="badge-pill" style="background:rgba(59,130,246,0.16); color:#60A5FA; border:1px solid rgba(59,130,246,0.3); font-size:11px;">L1 Category</span>`
+          : level === 2
+            ? `<span class="badge-pill" style="background:rgba(139,92,246,0.16); color:#C4B5FD; border:1px solid rgba(139,92,246,0.3); font-size:11px;">L2 Subcategory</span>`
+            : `<span class="badge-pill" style="background:rgba(16,185,129,0.16); color:#6EE7B7; border:1px solid rgba(16,185,129,0.3); font-size:11px;">L3 Sub-Sub</span>`;
+
+        const needsSubBadge = (level === 1 && cat.childCount === 0)
+          ? `<span class="badge-pill" style="background:rgba(245,158,11,0.16); color:#FBBF24; border:1px solid rgba(245,158,11,0.35); font-size:10.5px; padding:2px 7px; margin-left:6px;">Needs Subcategory</span>`
+          : '';
+
+        const indentPx = level === 1 ? 0 : level === 2 ? 26 : 52;
+        const treeConnector = level > 1
+          ? `<span style="color:#475569; font-weight:700; margin-right:4px; font-size:13px;">&#8627;</span>`
+          : '';
+
+        const expandBtn = hasChildren
+          ? `<button type="button" class="btn-glass" onclick="window.CategoriesAdmin.toggleCollapseCategory('${cat._id}')" style="width:24px; height:24px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:6px; flex-shrink:0;" title="${isCollapsed ? 'Expand' : 'Collapse'}">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transform:rotate(${isCollapsed ? '0deg' : '90deg'}); transition:transform 0.15s ease;"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>`
+          : `<span style="width:24px; display:inline-block; flex-shrink:0;"></span>`;
+
         const thumb = cat.cardImage || cat.heroDesktopImage || '';
         const thumbHtml = thumb
-          ? `<img src="${normalizeImgPath(thumb)}" alt="${cat.name}" style="width:42px; height:42px; border-radius:8px; object-fit:cover; border:1px solid rgba(255,255,255,0.12); flex-shrink:0;" onerror="this.style.display='none'">`
-          : `<div style="width:42px; height:42px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#64748B;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
+          ? `<img src="${normalizeImgPath(thumb)}" alt="${escapeHtml(cat.name)}" style="width:36px; height:36px; border-radius:8px; object-fit:cover; border:1px solid rgba(255,255,255,0.12); flex-shrink:0;" onerror="this.style.display='none'">`
+          : `<div style="width:36px; height:36px; border-radius:8px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; flex-shrink:0; color:#64748B;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
+
+        const quickAddBtn = level === 1
+          ? `<button type="button" class="btn-glass" style="padding:4px 9px; font-size:11.5px; color:#93C5FD; border-color:rgba(59,130,246,0.35);" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Subcategory</button>`
+          : level === 2
+            ? `<button type="button" class="btn-glass" style="padding:4px 9px; font-size:11.5px; color:#6EE7B7; border-color:rgba(16,185,129,0.35);" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Sub-Sub</button>`
+            : '';
+
+        const totalProd = cat.totalProductCount !== undefined ? cat.totalProductCount : (cat.productCount || 0);
+        const prodCountText = totalProd !== (cat.productCount || 0)
+          ? `<strong>${totalProd}</strong> <span style="font-size:11px; color:#94A3B8;">(${cat.productCount || 0} direct)</span>`
+          : `<strong>${totalProd}</strong>`;
 
         return `
           <tr>
             <td>
-              <div style="display:flex; align-items:center; gap:12px;">
+              <div style="display:flex; align-items:center; gap:8px; padding-left:${indentPx}px;">
+                ${expandBtn}
+                ${treeConnector}
                 ${thumbHtml}
                 <div>
-                  <div style="font-weight:700; color:#F8FAFC; font-size:14px;">${cat.name}</div>
-                  <div style="font-size:11px; color:#64748B; margin-top:2px;">ID: ${cat._id.slice(-6)}</div>
+                  <div style="font-weight:${level === 1 ? '700' : '600'}; color:#F8FAFC; font-size:${level === 1 ? '14px' : '13px'}; display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+                    <span>${escapeHtml(cat.name)}</span>
+                    ${needsSubBadge}
+                  </div>
+                  <div style="font-size:11px; color:#64748B; margin-top:2px;">
+                    ${level > 1 ? escapeHtml(getCategoryPathLabel(cat)) : `Order #${cat.displayOrder || 0}${hasChildren ? ` &bull; ${cat.childCount} child` : ''}`}
+                  </div>
                 </div>
               </div>
             </td>
-            <td><code style="color:#60A5FA; font-size:12px;">/${cat.slug}</code></td>
-            <td><strong>${cat.productCount || 0}</strong> products</td>
+            <td>${levelBadge}</td>
+            <td><code style="color:#60A5FA; font-size:12px;">/${escapeHtml(cat.slug)}</code></td>
+            <td>${prodCountText}</td>
             <td>${navBadge}</td>
             <td>${statusBadge}</td>
             <td style="text-align:right;">
-              <div style="display:inline-flex; gap:8px;">
-                <button class="btn-glass" style="padding:4px 10px; font-size:12px;" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
-                <button class="btn-glass" style="padding:4px 10px; font-size:12px; color:#F87171;" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')">Delete</button>
+              <div style="display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+                ${quickAddBtn}
+                <button type="button" class="btn-glass" style="padding:4px 10px; font-size:12px;" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
+                <button type="button" class="btn-glass" style="padding:4px 10px; font-size:12px; color:#F87171;" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -939,10 +1260,8 @@
         return;
       }
 
-      state.categories = state.categories.filter((c) => c._id !== id);
       if (state.editId === id) cancelEdit();
-      renderDesktopNavbarManager();
-      renderCategoriesTable();
+      await loadCategories();
       showToast(`Category "${cat.name}" deleted successfully.`);
     } catch (err) {
       console.warn('[DELETE CATEGORY ERROR]:', err);
@@ -999,5 +1318,7 @@
     editCategory,
     deleteCategory,
     cancelEdit,
+    addChildCategory,
+    toggleCollapseCategory,
   };
 })();

@@ -79,6 +79,16 @@ const productSchema = new mongoose.Schema(
       ref: 'Category',
       required: [true, 'Product category is required'],
     },
+    subcategory: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      default: null,
+    },
+    subSubcategory: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Category',
+      default: null,
+    },
     price: {
       type: Number,
       required: [true, 'Price is required'],
@@ -191,6 +201,8 @@ productSchema.virtual('discountPercentage').get(function () {
 });
 
 productSchema.index({ category: 1, createdAt: -1 });
+productSchema.index({ subcategory: 1, createdAt: -1 });
+productSchema.index({ subSubcategory: 1, createdAt: -1 });
 productSchema.index({ featured: 1, createdAt: -1 });
 productSchema.index({ slug: 1 });
 productSchema.index({ price: 1 });

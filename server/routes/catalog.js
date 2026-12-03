@@ -6,23 +6,36 @@ const Product = require('../models/Product');
 const Banner = require('../models/Banner');
 const AttentionBanner = require('../models/AttentionBanner');
 const HomepageSection = require('../models/HomepageSection');
+const {
+  buildCategoryTree,
+  collectDescendantIds,
+  buildCategoryBreadcrumbs,
+  compareCategories,
+} = require('../utils/categoryTree');
 
-// GET /api/categories — Returns active categories and the 6 desktop navbar categories
+// GET /api/categories — Returns active categories (flat + nested 3-level tree) and Level-1 desktop navbar items
 router.get('/categories', async (req, res, next) => {
   try {
     const allCategories = await Category.find({ isActive: { $ne: false } })
-      .sort({ desktopNavOrder: 1, name: 1 })
+      .sort({ level: 1, displayOrder: 1, desktopNavOrder: 1, name: 1 })
       .lean();
 
+    const tree = buildCategoryTree(allCategories);
+
     const desktopNav = allCategories
-      .filter((c) => c.showInDesktopNav)
+      .filter((c) => c.showInDesktopNav && (c.level === 1 || !c.parent))
       .sort((a, b) => (a.desktopNavOrder || 99) - (b.desktopNavOrder || 99))
-      .slice(0, 6);
+      .slice(0, 6)
+      .map((navCat) => {
+        const treeNode = tree.find((t) => t._id.toString() === navCat._id.toString());
+        return treeNode || { ...navCat, children: [] };
+      });
 
     res.json({
       success: true,
       count: allCategories.length,
       desktopNav,
+      tree,
       all: allCategories,
       data: allCategories,
       categories: allCategories,
@@ -32,48 +45,177 @@ router.get('/categories', async (req, res, next) => {
   }
 });
 
-// GET /api/products — Supports ?category=<slug>, ?search=<query>, and ?sort=price_asc | price_desc | newest | trending
+// GET /api/categories/tree — Returns explicit 3-level nested tree
+router.get('/categories/tree', async (req, res, next) => {
+  try {
+    const allCategories = await Category.find({ isActive: { $ne: false } })
+      .sort({ level: 1, displayOrder: 1, desktopNavOrder: 1, name: 1 })
+      .lean();
+
+    const tree = buildCategoryTree(allCategories);
+    const desktopNav = tree
+      .filter((c) => c.showInDesktopNav)
+      .sort((a, b) => (a.desktopNavOrder || 99) - (b.desktopNavOrder || 99))
+      .slice(0, 6);
+
+    res.json({
+      success: true,
+      count: tree.length,
+      tree,
+      desktopNav,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/categories/:slug — Returns category details, breadcrumbs, parent, and direct active children
+router.get('/categories/:slug', async (req, res, next) => {
+  try {
+    const rawSlug = String(req.params.slug || '').trim();
+    const isObjectId = mongoose.Types.ObjectId.isValid(rawSlug);
+    const allCategories = await Category.find({ isActive: { $ne: false } })
+      .sort({ level: 1, displayOrder: 1, name: 1 })
+      .lean();
+
+    const catDoc = allCategories.find(
+      (c) =>
+        (c.slug && c.slug.toLowerCase() === rawSlug.toLowerCase()) ||
+        (isObjectId && c._id.toString() === rawSlug)
+    );
+
+    if (!catDoc) {
+      return res.status(404).json({
+        success: false,
+        error: 'Category not found',
+      });
+    }
+
+    const catIdStr = catDoc._id.toString();
+    const parent = catDoc.parent
+      ? allCategories.find((c) => c._id.toString() === catDoc.parent.toString()) || null
+      : null;
+
+    const children = allCategories
+      .filter((c) => c.parent && c.parent.toString() === catIdStr)
+      .sort(compareCategories);
+
+    const breadcrumbs = buildCategoryBreadcrumbs(catDoc, allCategories);
+
+    res.json({
+      success: true,
+      data: catDoc,
+      category: catDoc,
+      parent,
+      children,
+      breadcrumbs,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/products — Supports ?category=<slug> (descendant-aware), ?subcategory=, ?subSubcategory=, ?search=, ?sort=
 router.get('/products', async (req, res, next) => {
   try {
-    const { category, search, sort, featured, page, limit } = req.query;
+    const { category, subcategory, subSubcategory, search, sort, featured, page, limit } = req.query;
     const filter = { isActive: { $ne: false }, isVisible: { $ne: false } };
+    const andClauses = [];
 
     if (featured === 'true' || featured === '1') {
       filter.featured = true;
     }
 
-    // Filter by Category slug
+    const allActiveCats = (category || subcategory || subSubcategory || search)
+      ? await Category.find({ isActive: { $ne: false } }).lean()
+      : [];
+
+    // Filter by Category slug/id across all descendant levels
     if (category) {
-      const catDoc = await Category.findOne({ slug: category.toLowerCase().trim() });
+      const targetSlug = category.toLowerCase().trim();
+      const catDoc = allActiveCats.find(
+        (c) =>
+          (c.slug && c.slug.toLowerCase() === targetSlug) ||
+          (mongoose.Types.ObjectId.isValid(category) && c._id.toString() === category)
+      );
       if (catDoc) {
-        filter.category = catDoc._id;
+        const descendantIds = collectDescendantIds(catDoc, allActiveCats);
+        andClauses.push({
+          $or: [
+            { category: { $in: descendantIds } },
+            { subcategory: { $in: descendantIds } },
+            { subSubcategory: { $in: descendantIds } },
+          ],
+        });
       } else {
         return res.json({
           success: true,
           count: 0,
+          products: [],
           data: [],
         });
       }
     }
 
-    // Deep Multi-Field Keyword Search across products, categories, variants, and SEO
+    // Explicit Subcategory filter (includes its Level-3 descendants)
+    if (subcategory) {
+      const subSlug = subcategory.toLowerCase().trim();
+      const subDoc = allActiveCats.find(
+        (c) =>
+          (c.slug && c.slug.toLowerCase() === subSlug) ||
+          (mongoose.Types.ObjectId.isValid(subcategory) && c._id.toString() === subcategory)
+      );
+      if (!subDoc) {
+        return res.json({ success: true, count: 0, products: [], data: [] });
+      }
+      const subDescIds = collectDescendantIds(subDoc, allActiveCats);
+      andClauses.push({
+        $or: [
+          { subcategory: { $in: subDescIds } },
+          { subSubcategory: { $in: subDescIds } },
+          { category: { $in: subDescIds } },
+        ],
+      });
+    }
+
+    // Explicit Sub-Subcategory filter
+    if (subSubcategory) {
+      const l3Slug = subSubcategory.toLowerCase().trim();
+      const l3Doc = allActiveCats.find(
+        (c) =>
+          (c.slug && c.slug.toLowerCase() === l3Slug) ||
+          (mongoose.Types.ObjectId.isValid(subSubcategory) && c._id.toString() === subSubcategory)
+      );
+      if (!l3Doc) {
+        return res.json({ success: true, count: 0, products: [], data: [] });
+      }
+      andClauses.push({ subSubcategory: l3Doc._id });
+    }
+
+    // Deep Multi-Field Keyword Search across products, categories (all levels), variants, and SEO
     let matchingCategories = [];
     if (search) {
       const q = search.trim();
       const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const regex = new RegExp(escapedQ, 'i');
 
-      // Find matching categories by name or slug
-      const catMatches = await Category.find({
-        isActive: { $ne: false },
-        $or: [
-          { name: regex },
-          { slug: regex },
-        ],
-      }).select('_id name slug image').lean();
+      const catMatches = allActiveCats.filter(
+        (c) => regex.test(c.name || '') || regex.test(c.slug || '')
+      );
 
-      matchingCategories = catMatches;
-      const catIds = catMatches.map((c) => c._id);
+      matchingCategories = catMatches.map((c) => ({
+        _id: c._id,
+        name: c.name,
+        slug: c.slug,
+        level: c.level || 1,
+        cardImage: c.cardImage || '',
+      }));
+
+      const matchedCatIdSet = new Set();
+      catMatches.forEach((m) => {
+        collectDescendantIds(m, allActiveCats).forEach((dId) => matchedCatIdSet.add(dId.toString()));
+      });
+      const catIds = Array.from(matchedCatIdSet).map((id) => new mongoose.Types.ObjectId(id));
 
       const searchConditions = [
         { name: regex },
@@ -89,15 +231,25 @@ router.get('/products', async (req, res, next) => {
       ];
 
       if (catIds.length > 0) {
-        searchConditions.push({ category: { $in: catIds } });
+        searchConditions.push(
+          { category: { $in: catIds } },
+          { subcategory: { $in: catIds } },
+          { subSubcategory: { $in: catIds } }
+        );
       }
 
-      if (filter.category) {
-        filter.$and = [{ category: filter.category }, { $or: searchConditions }];
-        delete filter.category;
+      andClauses.push({ $or: searchConditions });
+    }
+
+    if (andClauses.length === 1) {
+      const single = andClauses[0];
+      if (single.$or) {
+        filter.$or = single.$or;
       } else {
-        filter.$or = searchConditions;
+        Object.assign(filter, single);
       }
+    } else if (andClauses.length > 1) {
+      filter.$and = andClauses;
     }
 
     // Sorting
@@ -112,7 +264,7 @@ router.get('/products', async (req, res, next) => {
       sortOption = { soldCount: -1, ratingAverage: -1 };
     }
 
-    const SLIM_FIELDS = 'name slug price originalPrice mrp discount images sizes sizeVariants colors colorVariants category stock stockStatus badge featured createdAt';
+    const SLIM_FIELDS = 'name slug price originalPrice mrp discount images sizes sizeVariants colors colorVariants category subcategory subSubcategory stock stockStatus badge featured createdAt';
     const hasPagination = page !== undefined || limit !== undefined;
 
     if (hasPagination) {
@@ -124,7 +276,9 @@ router.get('/products', async (req, res, next) => {
         Product.countDocuments(filter),
         Product.find(filter)
           .select(SLIM_FIELDS)
-          .populate('category', 'name slug image')
+          .populate('category', 'name slug level parent cardImage')
+          .populate('subcategory', 'name slug level parent cardImage')
+          .populate('subSubcategory', 'name slug level parent cardImage')
           .sort(sortOption)
           .skip(skip)
           .limit(limitNum)
@@ -150,7 +304,9 @@ router.get('/products', async (req, res, next) => {
 
     const products = await Product.find(filter)
       .select(SLIM_FIELDS)
-      .populate('category', 'name slug image')
+      .populate('category', 'name slug level parent cardImage')
+      .populate('subcategory', 'name slug level parent cardImage')
+      .populate('subSubcategory', 'name slug level parent cardImage')
       .sort(sortOption)
       .lean();
 
@@ -165,7 +321,7 @@ router.get('/products', async (req, res, next) => {
   }
 });
 
-// GET /api/products/:slug — Returns full product details by slug
+// GET /api/products/:slug — Returns full product details with 3-level category refs and prioritized related products
 router.get('/products/:slug', async (req, res, next) => {
   try {
     const { slug } = req.params;
@@ -180,7 +336,9 @@ router.get('/products/:slug', async (req, res, next) => {
     };
 
     const product = await Product.findOne(query)
-      .populate('category', 'name slug image');
+      .populate('category', 'name slug level parent cardImage')
+      .populate('subcategory', 'name slug level parent cardImage')
+      .populate('subSubcategory', 'name slug level parent cardImage');
 
     if (!product) {
       return res.status(404).json({
@@ -189,15 +347,44 @@ router.get('/products/:slug', async (req, res, next) => {
       });
     }
 
-    // Find related products in the same category
-    const related = await Product.find({
-      category: product.category._id,
+    // Prioritize related products: same subSubcategory -> same subcategory -> same category
+    const baseFilter = {
       _id: { $ne: product._id },
       isActive: { $ne: false },
       isVisible: { $ne: false },
-    })
-      .limit(4)
-      .populate('category', 'name slug');
+    };
+    const seenIds = new Set();
+    const related = [];
+
+    const appendRelated = async (matchClause) => {
+      if (related.length >= 4) return;
+      const rows = await Product.find({
+        ...baseFilter,
+        ...matchClause,
+        ...(seenIds.size > 0 ? { _id: { $nin: [product._id, ...Array.from(seenIds)] } } : {}),
+      })
+        .limit(4 - related.length)
+        .populate('category', 'name slug')
+        .populate('subcategory', 'name slug')
+        .populate('subSubcategory', 'name slug');
+      rows.forEach((r) => {
+        const rid = r._id.toString();
+        if (!seenIds.has(rid)) {
+          seenIds.add(rid);
+          related.push(r);
+        }
+      });
+    };
+
+    if (product.subSubcategory && product.subSubcategory._id) {
+      await appendRelated({ subSubcategory: product.subSubcategory._id });
+    }
+    if (product.subcategory && product.subcategory._id) {
+      await appendRelated({ subcategory: product.subcategory._id });
+    }
+    if (product.category && product.category._id) {
+      await appendRelated({ category: product.category._id });
+    }
 
     res.json({
       success: true,

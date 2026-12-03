@@ -20,6 +20,12 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const Admin = require('../models/Admin');
 const SiteSettings = require('../models/SiteSettings');
+const {
+  idToStr,
+  buildCategoryTree,
+  collectDescendantIds,
+  resolveProductCategoryChain,
+} = require('../utils/categoryTree');
 
 const router = express.Router();
 
@@ -650,13 +656,23 @@ router.get('/products', async (req, res) => {
     const filter = {};
 
     if (category && category !== 'all') {
-      const catDoc = await Category.findOne({
-        $or: [
-          { slug: category },
-          mongoose.Types.ObjectId.isValid(category) ? { _id: category } : null,
-        ].filter(Boolean),
-      });
-      if (catDoc) filter.category = catDoc._id;
+      const allCats = await Category.find().lean();
+      const catDoc = allCats.find(
+        (c) =>
+          c.slug === category ||
+          (mongoose.Types.ObjectId.isValid(category) && c._id.toString() === category)
+      );
+      if (catDoc) {
+        const descendantIds = collectDescendantIds(catDoc, allCats);
+        filter.$and = filter.$and || [];
+        filter.$and.push({
+          $or: [
+            { category: { $in: descendantIds } },
+            { subcategory: { $in: descendantIds } },
+            { subSubcategory: { $in: descendantIds } },
+          ],
+        });
+      }
     }
 
     if (status === 'low-stock') {
@@ -669,14 +685,19 @@ router.get('/products', async (req, res) => {
 
     if (search) {
       const searchRegex = new RegExp(search.trim(), 'i');
-      filter.$or = [
-        { name: searchRegex },
-        { slug: searchRegex },
-      ];
+      filter.$and = filter.$and || [];
+      filter.$and.push({
+        $or: [
+          { name: searchRegex },
+          { slug: searchRegex },
+        ],
+      });
     }
 
     const products = await Product.find(filter)
-      .populate('category', 'name slug isFeatured image')
+      .populate('category', 'name slug level parent cardImage')
+      .populate('subcategory', 'name slug level parent cardImage')
+      .populate('subSubcategory', 'name slug level parent cardImage')
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -813,6 +834,8 @@ router.get('/products/bulk-template', (req, res) => {
     'name',
     'slug',
     'category',
+    'subcategory',
+    'subSubcategory',
     'price',
     'originalPrice',
     'stock',
@@ -843,7 +866,9 @@ router.get('/products/bulk-template', (req, res) => {
     [
       'HYPE Heavyweight Oversized Tee',
       'hype-heavyweight-oversized-tee',
-      'T-Shirts',
+      'Men',
+      'Topwear',
+      'Oversized Tees',
       '2499',
       '3499',
       '100',
@@ -872,7 +897,9 @@ router.get('/products/bulk-template', (req, res) => {
     [
       'HYPE Cyberpunk Technical Hoodie',
       'hype-cyberpunk-technical-hoodie',
-      'Hoodies',
+      'Men',
+      'Outerwear',
+      'Heavyweight Hoodies',
       '4999',
       '6499',
       '65',
@@ -1052,46 +1079,106 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
 
       const isActive = record.isActive !== undefined && record.isActive !== '' ? parseBool(record.isActive, true) : true;
 
-      // Resolve Category: find by name/slug/id, or auto-create, or fallback to first active or "General"
+      // Resolve Category Hierarchy (L1 -> L2 -> L3): support explicit columns OR "A > B > C" path syntax
+      await Category.ensureHierarchyIndexes();
       let categoryId = null;
-      const catName = (
+      let subcategoryId = null;
+      let subSubcategoryId = null;
+
+      let rawCat = (
         record.category ||
         record.Category ||
         record['Product Category'] ||
         record.categoryName ||
         ''
       ).trim();
+      let rawSub = (
+        record.subcategory ||
+        record.Subcategory ||
+        record['Product Subcategory'] ||
+        ''
+      ).trim();
+      let rawSubSub = (
+        record.subSubcategory ||
+        record.SubSubcategory ||
+        record['Sub-Subcategory'] ||
+        record.sub_subcategory ||
+        ''
+      ).trim();
 
-      if (catName) {
-        let catDoc = await Category.findOne({
-          $or: [
-            { slug: catName.toLowerCase() },
-            { name: new RegExp(`^${catName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
-            ...(mongoose.Types.ObjectId.isValid(catName) ? [{ _id: catName }] : []),
-          ],
-        });
-        if (!catDoc) {
-          const catSlug = catName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'category';
+      if (rawCat && rawCat.includes('>') && !rawSub && !rawSubSub) {
+        const parts = rawCat.split('>').map((s) => s.trim()).filter(Boolean);
+        rawCat = parts[0] || '';
+        rawSub = parts[1] || '';
+        rawSubSub = parts[2] || '';
+      }
+
+      async function findOrCreateLevelCat(val, parentDoc, level) {
+        if (!val) return null;
+        const parentId = parentDoc ? parentDoc._id : null;
+        const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let doc = null;
+
+        if (mongoose.Types.ObjectId.isValid(val)) {
+          doc = await Category.findById(val);
+        }
+        if (!doc) {
+          doc = await Category.findOne({
+            parent: parentId,
+            $or: [{ slug: val.toLowerCase() }, { name: new RegExp(`^${escaped}$`, 'i') }],
+          });
+        }
+        if (!doc && level === 1) {
+          doc = await Category.findOne({
+            $or: [{ slug: val.toLowerCase() }, { name: new RegExp(`^${escaped}$`, 'i') }],
+          });
+        }
+        if (!doc) {
+          const baseSlug = val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'category';
+          let slugCandidate = parentDoc ? `${parentDoc.slug}-${baseSlug}` : baseSlug;
+          const existingSlug = await Category.findOne({ slug: slugCandidate });
+          if (existingSlug) {
+            slugCandidate = `${slugCandidate}-${Date.now().toString().slice(-4)}`;
+          }
+          const ancestors = parentDoc ? [...(parentDoc.ancestors || []), parentDoc._id] : [];
           try {
-            catDoc = await Category.create({
-              name: catName,
-              slug: catSlug,
-              description: `${catName} collection`,
+            doc = await Category.create({
+              name: val,
+              slug: slugCandidate,
+              parent: parentId,
+              level,
+              ancestors,
+              description: `${val} collection`,
               isActive: true,
             });
           } catch (_) {
-            catDoc = await Category.findOne({ slug: catSlug });
+            doc = await Category.findOne({ parent: parentId, name: new RegExp(`^${escaped}$`, 'i') }) ||
+              await Category.findOne({ slug: slugCandidate });
           }
         }
-        if (catDoc) categoryId = catDoc._id;
+        return doc;
+      }
+
+      let catDoc = rawCat ? await findOrCreateLevelCat(rawCat, null, 1) : null;
+      if (catDoc) {
+        categoryId = catDoc._id;
+        const subDoc = rawSub ? await findOrCreateLevelCat(rawSub, catDoc, 2) : null;
+        if (subDoc) {
+          subcategoryId = subDoc._id;
+          const subSubDoc = rawSubSub ? await findOrCreateLevelCat(rawSubSub, subDoc, 3) : null;
+          if (subSubDoc) subSubcategoryId = subSubDoc._id;
+        }
       }
       if (!categoryId) {
-        let defaultCat = await Category.findOne({ isActive: { $ne: false } }) || await Category.findOne();
+        let defaultCat = await Category.findOne({ level: 1, isActive: { $ne: false } }) || await Category.findOne();
         if (!defaultCat) {
           try {
             defaultCat = await Category.create({
               name: 'General',
               slug: 'general',
+              parent: null,
+              level: 1,
+              ancestors: [],
               description: 'General Collection',
               isActive: true,
             });
@@ -1259,6 +1346,8 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         // Update mode
         existing.name = name;
         if (categoryId) existing.category = categoryId;
+        if (rawSub !== '' || subcategoryId) existing.subcategory = subcategoryId;
+        if (rawSubSub !== '' || subSubcategoryId) existing.subSubcategory = subSubcategoryId;
         existing.price = price;
         existing.originalPrice = originalPrice;
         existing.stock = stock;
@@ -1318,6 +1407,8 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
           name,
           slug: finalSlug,
           category: categoryId,
+          subcategory: subcategoryId || null,
+          subSubcategory: subSubcategoryId || null,
           price,
           originalPrice,
           stock,
@@ -1393,6 +1484,8 @@ router.post('/products', handleProductUpload, async (req, res) => {
       name,
       slug,
       category,
+      subcategory,
+      subSubcategory,
       price,
       originalPrice,
       stock,
@@ -1465,31 +1558,21 @@ router.post('/products', handleProductUpload, async (req, res) => {
     // Limit to 4 images
     imageList = imageList.slice(0, 4);
 
-    // Resolve Category
-    let categoryId = null;
-    if (category) {
-      const catDoc = await Category.findOne({
-        $or: [
-          { slug: category },
-          { name: new RegExp(`^${category}$`, 'i') },
-          mongoose.Types.ObjectId.isValid(category) ? { _id: category } : null,
-        ].filter(Boolean),
-      });
-      if (catDoc) {
-        categoryId = catDoc._id;
-      }
-    }
+    // Resolve Category Hierarchy (Category -> Subcategory -> Sub-Subcategory)
+    const resolvedChain = await resolveProductCategoryChain(Category, {
+      category,
+      subcategory,
+      subSubcategory,
+    });
+    const categoryId = resolvedChain.category;
+    const subcategoryId = resolvedChain.subcategory;
+    const subSubcategoryId = resolvedChain.subSubcategory;
 
-    // If still no category found, pick the first existing category as fallback
     if (!categoryId) {
-      const defaultCat = await Category.findOne();
-      if (!defaultCat) {
-        return res.status(400).json({
-          success: false,
-          error: 'Please create at least one category before adding products.',
-        });
-      }
-      categoryId = defaultCat._id;
+      return res.status(400).json({
+        success: false,
+        error: 'Please create at least one category before adding products.',
+      });
     }
 
     // Generate unique slug
@@ -1513,6 +1596,8 @@ router.post('/products', handleProductUpload, async (req, res) => {
       name: name.trim(),
       slug: finalSlug,
       category: categoryId,
+      subcategory: subcategoryId || null,
+      subSubcategory: subSubcategoryId || null,
       price: Number(price),
       originalPrice: originalPrice ? Number(originalPrice) : null,
       stock: stock !== undefined ? Number(stock) : 50,
@@ -1551,7 +1636,10 @@ router.post('/products', handleProductUpload, async (req, res) => {
       }
     }
 
-    const populated = await Product.findById(newProduct._id).populate('category', 'name slug');
+    const populated = await Product.findById(newProduct._id)
+      .populate('category', 'name slug level parent')
+      .populate('subcategory', 'name slug level parent')
+      .populate('subSubcategory', 'name slug level parent');
 
     return res.status(201).json({
       success: true,
@@ -1645,20 +1733,34 @@ router.put('/products/:id', handleProductUpload, async (req, res) => {
     }
     if (updateData.stock !== undefined) updateData.stock = Number(updateData.stock);
 
-    // Resolve category if provided
-    if (updateData.category) {
-      const catDoc = await Category.findOne({
-        $or: [
-          { slug: updateData.category },
-          { name: new RegExp(`^${updateData.category}$`, 'i') },
-          mongoose.Types.ObjectId.isValid(updateData.category) ? { _id: updateData.category } : null,
-        ].filter(Boolean),
+    // Resolve Category Hierarchy if provided (Category -> Subcategory -> Sub-Subcategory)
+    if (
+      updateData.category !== undefined ||
+      updateData.subcategory !== undefined ||
+      updateData.subSubcategory !== undefined
+    ) {
+      const targetCat = updateData.category !== undefined ? updateData.category : product.category;
+      const targetSub =
+        updateData.subcategory === '' || updateData.subcategory === null || updateData.subcategory === 'null'
+          ? null
+          : (updateData.subcategory !== undefined ? updateData.subcategory : product.subcategory);
+      const targetSubSub =
+        updateData.subSubcategory === '' || updateData.subSubcategory === null || updateData.subSubcategory === 'null'
+          ? null
+          : (updateData.subSubcategory !== undefined ? updateData.subSubcategory : product.subSubcategory);
+
+      const resolvedChain = await resolveProductCategoryChain(Category, {
+        category: targetCat,
+        subcategory: targetSub,
+        subSubcategory: targetSubSub,
       });
-      if (catDoc) {
-        updateData.category = catDoc._id;
+      if (resolvedChain.category) {
+        updateData.category = resolvedChain.category;
       } else {
         delete updateData.category;
       }
+      updateData.subcategory = resolvedChain.subcategory || null;
+      updateData.subSubcategory = resolvedChain.subSubcategory || null;
     }
 
     // Handle slug update if explicitly passed, or if name changed and product has no slug
@@ -1721,7 +1823,10 @@ router.put('/products/:id', handleProductUpload, async (req, res) => {
       }
     }
 
-    const updated = await Product.findById(id).populate('category', 'name slug');
+    const updated = await Product.findById(id)
+      .populate('category', 'name slug level parent')
+      .populate('subcategory', 'name slug level parent')
+      .populate('subSubcategory', 'name slug level parent');
     return res.status(200).json({
       success: true,
       message: `Product "${updated.name}" updated successfully.`,
@@ -1776,7 +1881,10 @@ router.delete('/products/:id', async (req, res) => {
 router.get('/products/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const product = await Product.findById(id).populate('category', 'name slug isFeatured image');
+    const product = await Product.findById(id)
+      .populate('category', 'name slug level parent isFeatured image')
+      .populate('subcategory', 'name slug level parent')
+      .populate('subSubcategory', 'name slug level parent');
     if (!product) {
       return res.status(404).json({
         success: false,
@@ -2088,38 +2196,78 @@ router.post('/products/bulk-delete', async (req, res) => {
 
 /**
  * GET /api/admin/categories
- * List all categories with computed product counts and desktop nav metadata
+ * List all categories in hierarchy with direct + rolled-up product counts and nested tree
  */
 router.get('/categories', async (req, res) => {
   try {
-    const categories = await Category.find().sort({ showInDesktopNav: -1, desktopNavOrder: 1, name: 1 });
-    const productCounts = await Product.aggregate([
-      { $group: { _id: '$category', count: { $sum: 1 } } },
-    ]);
+    await Category.ensureHierarchyIndexes();
+    const categories = await Category.find()
+      .sort({ level: 1, displayOrder: 1, showInDesktopNav: -1, desktopNavOrder: 1, name: 1 })
+      .lean();
 
-    const countMap = {};
-    productCounts.forEach((pc) => {
-      if (pc._id) countMap[pc._id.toString()] = pc.count;
+    // Count unique products per category across category, subcategory, and subSubcategory fields
+    const allProdRefs = await Product.find({}, 'category subcategory subSubcategory').lean();
+    const directSetMap = new Map();
+    const addProdRef = (catId, prodId) => {
+      if (!catId) return;
+      const cid = idToStr(catId);
+      if (!directSetMap.has(cid)) directSetMap.set(cid, new Set());
+      directSetMap.get(cid).add(idToStr(prodId));
+    };
+
+    allProdRefs.forEach((p) => {
+      addProdRef(p.category, p._id);
+      addProdRef(p.subcategory, p._id);
+      addProdRef(p.subSubcategory, p._id);
     });
 
-    const result = categories.map((c) => ({
-      _id: c._id,
-      name: c.name,
-      slug: c.slug,
-      showInDesktopNav: Boolean(c.showInDesktopNav),
-      desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
-      isActive: c.isActive !== false,
-      productCount: countMap[c._id.toString()] || 0,
-      heroDesktopImage: c.heroDesktopImage || '',
-      heroMobileImage: c.heroMobileImage || '',
-      cardImage: c.cardImage || '',
-      createdAt: c.createdAt,
-    }));
+    const childCountMap = {};
+    categories.forEach((c) => {
+      const pid = idToStr(c.parent);
+      if (pid) {
+        childCountMap[pid] = (childCountMap[pid] || 0) + 1;
+      }
+    });
+
+    const result = categories.map((c) => {
+      const cid = idToStr(c._id);
+      const descendantIds = collectDescendantIds(c, categories).map(idToStr);
+      const rolledUpSet = new Set();
+      descendantIds.forEach((dId) => {
+        const set = directSetMap.get(dId);
+        if (set) set.forEach((pid) => rolledUpSet.add(pid));
+      });
+      const directCount = directSetMap.get(cid) ? directSetMap.get(cid).size : 0;
+
+      return {
+        _id: c._id,
+        name: c.name,
+        slug: c.slug,
+        description: c.description || '',
+        parent: c.parent || null,
+        level: c.level || (c.parent ? 2 : 1),
+        ancestors: Array.isArray(c.ancestors) ? c.ancestors : [],
+        displayOrder: Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : 0,
+        showInDesktopNav: Boolean(c.showInDesktopNav) && (c.level === 1 || !c.parent),
+        desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
+        isActive: c.isActive !== false,
+        productCount: directCount,
+        totalProductCount: rolledUpSet.size,
+        childCount: childCountMap[cid] || 0,
+        heroDesktopImage: c.heroDesktopImage || '',
+        heroMobileImage: c.heroMobileImage || '',
+        cardImage: c.cardImage || '',
+        createdAt: c.createdAt,
+      };
+    });
+
+    const tree = buildCategoryTree(result);
 
     return res.status(200).json({
       success: true,
       count: result.length,
       categories: result,
+      tree,
       desktopNavCount: result.filter((c) => c.showInDesktopNav).length,
     });
   } catch (error) {
@@ -2133,7 +2281,7 @@ router.get('/categories', async (req, res) => {
 
 /**
  * PUT /api/admin/categories/desktop-nav
- * Configures the ordered 6 desktop header navbar categories
+ * Configures the ordered 6 Level-1 desktop header navbar categories
  * MUST be defined before /categories/:id
  */
 router.put('/categories/desktop-nav', async (req, res) => {
@@ -2157,14 +2305,14 @@ router.put('/categories/desktop-nav', async (req, res) => {
     // 1. Reset all categories showInDesktopNav to false
     await Category.updateMany({}, { $set: { showInDesktopNav: false, desktopNavOrder: 99 } });
 
-    // 2. Set the 6 selected categories with order 1..N
+    // 2. Set up to 6 selected Level-1 categories with order 1..N
     for (let i = 0; i < categoryIds.length; i++) {
       const catId = categoryIds[i];
       if (catId && mongoose.Types.ObjectId.isValid(catId)) {
-        await Category.findByIdAndUpdate(catId, {
-          showInDesktopNav: true,
-          desktopNavOrder: i + 1,
-        });
+        await Category.findOneAndUpdate(
+          { _id: catId, $or: [{ level: 1 }, { parent: null }] },
+          { showInDesktopNav: true, desktopNavOrder: i + 1 }
+        );
       }
     }
 
@@ -2193,11 +2341,12 @@ const uploadCategoryImages = uploadBanner.fields([
 
 /**
  * POST /api/admin/categories
- * Create a new category with optional hero & directory card banners
+ * Create a new category / subcategory / sub-subcategory with optional hero & card images
  */
 router.post('/categories', uploadCategoryImages, async (req, res) => {
   try {
-    let { name, slug, showInDesktopNav, desktopNavOrder, isActive } = req.body;
+    await Category.ensureHierarchyIndexes();
+    let { name, slug, parent, displayOrder, description, showInDesktopNav, desktopNavOrder, isActive } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({
@@ -2206,11 +2355,40 @@ router.post('/categories', uploadCategoryImages, async (req, res) => {
       });
     }
 
-    let finalSlug = (slug || name)
+    // Resolve parent & level
+    let parentId = null;
+    let level = 1;
+    let ancestors = [];
+    let parentSlug = '';
+
+    if (parent && String(parent).trim() && String(parent).trim() !== 'null') {
+      if (!mongoose.Types.ObjectId.isValid(parent)) {
+        return res.status(400).json({ success: false, error: 'Invalid parent category ID.' });
+      }
+      const parentDoc = await Category.findById(parent);
+      if (!parentDoc) {
+        return res.status(404).json({ success: false, error: 'Parent category not found.' });
+      }
+      const parentLevel = parentDoc.level || (parentDoc.parent ? 2 : 1);
+      if (parentLevel >= 3) {
+        return res.status(400).json({
+          success: false,
+          error: 'Maximum hierarchy depth is 3 levels (Category -> Subcategory -> Sub-Subcategory).',
+        });
+      }
+      parentId = parentDoc._id;
+      level = parentLevel + 1;
+      ancestors = [...(parentDoc.ancestors || []), parentDoc._id];
+      parentSlug = parentDoc.slug || '';
+    }
+
+    let finalSlug = (slug || (parentSlug ? `${parentSlug}-${name}` : name))
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
+
+    if (!finalSlug) finalSlug = `cat-${Date.now().toString().slice(-4)}`;
 
     const existing = await Category.findOne({ slug: finalSlug });
     if (existing) {
@@ -2239,7 +2417,12 @@ router.post('/categories', uploadCategoryImages, async (req, res) => {
     const newCategory = new Category({
       name: name.trim(),
       slug: finalSlug,
-      showInDesktopNav: showInDesktopNav === true || showInDesktopNav === 'true',
+      description: description ? String(description).trim() : '',
+      parent: parentId,
+      level,
+      ancestors,
+      displayOrder: Number.isFinite(Number(displayOrder)) ? Number(displayOrder) : 0,
+      showInDesktopNav: level === 1 && (showInDesktopNav === true || showInDesktopNav === 'true'),
       desktopNavOrder: Number(desktopNavOrder) || 99,
       isActive: isActive !== undefined ? (isActive === true || isActive === 'true') : true,
       heroDesktopImage,
@@ -2251,11 +2434,16 @@ router.post('/categories', uploadCategoryImages, async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: `Category "${newCategory.name}" created successfully.`,
+      message: `${level === 1 ? 'Category' : level === 2 ? 'Subcategory' : 'Sub-Subcategory'} "${newCategory.name}" created successfully.`,
       category: {
         _id: newCategory._id,
         name: newCategory.name,
         slug: newCategory.slug,
+        description: newCategory.description || '',
+        parent: newCategory.parent || null,
+        level: newCategory.level,
+        ancestors: newCategory.ancestors || [],
+        displayOrder: newCategory.displayOrder || 0,
         showInDesktopNav: newCategory.showInDesktopNav,
         desktopNavOrder: newCategory.desktopNavOrder,
         isActive: newCategory.isActive,
@@ -2263,25 +2451,31 @@ router.post('/categories', uploadCategoryImages, async (req, res) => {
         heroMobileImage: newCategory.heroMobileImage || '',
         cardImage: newCategory.cardImage || '',
         productCount: 0,
+        totalProductCount: 0,
+        childCount: 0,
       },
     });
   } catch (error) {
     console.error('[ADMIN CREATE CATEGORY ERROR]:', error);
-    return res.status(500).json({
+    return res.status(error.code === 11000 ? 400 : 500).json({
       success: false,
-      error: error.message || 'Failed to create category.',
+      error:
+        error.code === 11000
+          ? 'A category with this name or slug already exists at this level.'
+          : error.message || 'Failed to create category.',
     });
   }
 });
 
 /**
  * PUT /api/admin/categories/:id
- * Update category details with optional hero & directory card banners
+ * Update category / subcategory / sub-subcategory, reparent safely, and propagate ancestors to children
  */
 router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
   try {
+    await Category.ensureHierarchyIndexes();
     const { id } = req.params;
-    let { name, slug, showInDesktopNav, desktopNavOrder, isActive } = req.body;
+    let { name, slug, parent, displayOrder, description, showInDesktopNav, desktopNavOrder, isActive } = req.body;
 
     const category = await Category.findById(id);
     if (!category) {
@@ -2291,9 +2485,60 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
       });
     }
 
+    const oldParentStr = idToStr(category.parent);
+    if (parent !== undefined) {
+      const normalizedParent = parent && String(parent).trim() !== '' && String(parent).trim() !== 'null'
+        ? String(parent).trim()
+        : '';
+
+      if (normalizedParent !== oldParentStr) {
+        if (!normalizedParent) {
+          category.parent = null;
+          category.level = 1;
+          category.ancestors = [];
+        } else {
+          if (normalizedParent === id) {
+            return res.status(400).json({ success: false, error: 'A category cannot be its own parent.' });
+          }
+          if (!mongoose.Types.ObjectId.isValid(normalizedParent)) {
+            return res.status(400).json({ success: false, error: 'Invalid parent category ID.' });
+          }
+          const parentDoc = await Category.findById(normalizedParent);
+          if (!parentDoc) {
+            return res.status(404).json({ success: false, error: 'Parent category not found.' });
+          }
+          if ((parentDoc.ancestors || []).map(idToStr).includes(id)) {
+            return res.status(400).json({ success: false, error: 'Circular parent reference is not allowed.' });
+          }
+          const parentLevel = parentDoc.level || (parentDoc.parent ? 2 : 1);
+          const hasChildren = await Category.countDocuments({ parent: id });
+          const maxChildDepth = hasChildren > 0 ? 1 : 0;
+          if (parentLevel + 1 + maxChildDepth > 3) {
+            return res.status(400).json({
+              success: false,
+              error: 'Cannot move category here because total depth would exceed 3 levels.',
+            });
+          }
+          category.parent = parentDoc._id;
+          category.level = parentLevel + 1;
+          category.ancestors = [...(parentDoc.ancestors || []), parentDoc._id];
+          if (category.level > 1) {
+            category.showInDesktopNav = false;
+            category.desktopNavOrder = 99;
+          }
+        }
+      }
+    }
+
     if (name && name.trim()) category.name = name.trim();
-    if (slug && slug.trim()) category.slug = slug.toLowerCase().trim();
-    if (showInDesktopNav !== undefined) {
+    if (slug && slug.trim()) {
+      category.slug = slug.toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/(^-|-$)/g, '');
+    }
+    if (description !== undefined) category.description = String(description).trim();
+    if (displayOrder !== undefined && Number.isFinite(Number(displayOrder))) {
+      category.displayOrder = Number(displayOrder);
+    }
+    if (showInDesktopNav !== undefined && (category.level === 1 || !category.parent)) {
       category.showInDesktopNav = showInDesktopNav === true || showInDesktopNav === 'true';
     }
     if (desktopNavOrder !== undefined) {
@@ -2326,6 +2571,17 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
 
     await category.save();
 
+    // Propagate updated ancestors/level to any direct children if hierarchy changed
+    if (parent !== undefined && idToStr(category.parent) !== oldParentStr) {
+      const directChildren = await Category.find({ parent: category._id });
+      for (const child of directChildren) {
+        child.level = Math.min(3, (category.level || 1) + 1);
+        child.ancestors = [...(category.ancestors || []), category._id];
+        child.showInDesktopNav = false;
+        await child.save();
+      }
+    }
+
     return res.status(200).json({
       success: true,
       message: `Category "${category.name}" updated successfully.`,
@@ -2333,6 +2589,11 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
         _id: category._id,
         name: category.name,
         slug: category.slug,
+        description: category.description || '',
+        parent: category.parent || null,
+        level: category.level || 1,
+        ancestors: category.ancestors || [],
+        displayOrder: category.displayOrder || 0,
         showInDesktopNav: category.showInDesktopNav,
         desktopNavOrder: category.desktopNavOrder,
         isActive: category.isActive,
@@ -2343,16 +2604,19 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
     });
   } catch (error) {
     console.error('[ADMIN UPDATE CATEGORY ERROR]:', error);
-    return res.status(500).json({
+    return res.status(error.code === 11000 ? 400 : 500).json({
       success: false,
-      error: error.message || 'Failed to update category.',
+      error:
+        error.code === 11000
+          ? 'A category with this name or slug already exists at this level.'
+          : error.message || 'Failed to update category.',
     });
   }
 });
 
 /**
  * DELETE /api/admin/categories/:id
- * Delete category with product assignment safeguard
+ * Delete category with child category and product assignment safeguards
  */
 router.delete('/categories/:id', async (req, res) => {
   try {
@@ -2366,12 +2630,24 @@ router.delete('/categories/:id', async (req, res) => {
       });
     }
 
-    // Safeguard: Check if products belong to this category
-    const assignedProductsCount = await Product.countDocuments({ category: id });
+    // Safeguard 1: Check child subcategories/sub-subcategories
+    const childCount = await Category.countDocuments({ parent: id });
+    if (childCount > 0) {
+      return res.status(400).json({
+        success: false,
+        error: `Cannot delete "${category.name}". It contains ${childCount} child categor${childCount === 1 ? 'y' : 'ies'}. Please delete or move child categories first.`,
+        childCount,
+      });
+    }
+
+    // Safeguard 2: Check if products reference this category at any level
+    const assignedProductsCount = await Product.countDocuments({
+      $or: [{ category: id }, { subcategory: id }, { subSubcategory: id }],
+    });
     if (assignedProductsCount > 0) {
       return res.status(400).json({
         success: false,
-        error: `Cannot delete category "${category.name}". It currently has ${assignedProductsCount} product(s) assigned. Please reassign or delete these products first.`,
+        error: `Cannot delete "${category.name}". It currently has ${assignedProductsCount} product(s) assigned. Please reassign or delete these products first.`,
         productCount: assignedProductsCount,
       });
     }

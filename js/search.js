@@ -1579,11 +1579,61 @@ async function initProductDetailPage() {
         mobileTrendingPill.style.display = isTrending ? 'inline-flex' : 'none';
     }
 
-    // 3. Product Title & Live SEO Injection
+    // 3. Product Title, Hierarchy Breadcrumb & Live SEO Injection
     const titleEl = document.querySelector('.pdp-title');
     if (titleEl && product.name) {
         titleEl.textContent = product.name;
     }
+
+    const pdpBreadcrumb = document.getElementById('pdpBreadcrumb');
+    if (pdpBreadcrumb) {
+        const isPagesDir = window.location.pathname.indexOf('/pages/') !== -1;
+        const homeHref = isPagesDir ? 'index.html' : 'index.html';
+        const catPageHref = isPagesDir ? 'categories.html' : 'categories.html';
+        const crumbs = [
+            { label: 'Home', href: homeHref },
+            { label: 'All Categories', href: catPageHref },
+        ];
+        if (product.category && product.category.name) {
+            crumbs.push({
+                label: product.category.name,
+                href: `${catPageHref}?cat=${encodeURIComponent(product.category.slug || product.category._id)}`,
+            });
+        }
+        if (product.subcategory && product.subcategory.name) {
+            crumbs.push({
+                label: product.subcategory.name,
+                href: `${catPageHref}?cat=${encodeURIComponent(product.subcategory.slug || product.subcategory._id)}`,
+            });
+        }
+        if (product.subSubcategory && product.subSubcategory.name) {
+            crumbs.push({
+                label: product.subSubcategory.name,
+                href: `${catPageHref}?cat=${encodeURIComponent(product.subSubcategory.slug || product.subSubcategory._id)}`,
+            });
+        }
+        crumbs.push({ label: product.name || 'Product', current: true });
+
+        pdpBreadcrumb.innerHTML = crumbs
+            .map((c, idx) => {
+                const sep = idx > 0 ? '<span class="hype-breadcrumb-sep">/</span>' : '';
+                if (c.current) {
+                    return `${sep}<span class="hype-breadcrumb-current">${escapePdpHtml(c.label)}</span>`;
+                }
+                return `${sep}<a href="${c.href}" class="hype-breadcrumb-link">${escapePdpHtml(c.label)}</a>`;
+            })
+            .join('');
+        pdpBreadcrumb.style.display = 'flex';
+    }
+
+    function escapePdpHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
     injectProductSeo(product);
 
     // 4. Pricing & Savings Tag
@@ -1867,9 +1917,53 @@ async function initStorefrontCategories() {
     }
 
     const allCategories = categoriesData.all || categoriesData.data || categoriesData.categories || [];
+    const catById = new Map(allCategories.map((c) => [String(c._id), c]));
+
+    function buildClientCategoryTree(flatList) {
+        const compare = (a, b) => {
+            const oa = Number.isFinite(Number(a.displayOrder)) ? Number(a.displayOrder) : 0;
+            const ob = Number.isFinite(Number(b.displayOrder)) ? Number(b.displayOrder) : 0;
+            if (oa !== ob) return oa - ob;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+        };
+        const sorted = [...flatList].sort(compare);
+        const map = new Map();
+        sorted.forEach((c) => {
+            map.set(String(c._id), { ...c, level: Number(c.level) || (c.parent ? 2 : 1), children: [] });
+        });
+        const roots = [];
+        sorted.forEach((c) => {
+            const node = map.get(String(c._id));
+            const pid = c.parent ? String(c.parent) : '';
+            if (pid && map.has(pid) && pid !== String(c._id)) {
+                map.get(pid).children.push(node);
+            } else {
+                roots.push(node);
+            }
+        });
+        return roots;
+    }
+
+    const categoryTree = (Array.isArray(categoriesData.tree) && categoriesData.tree.length > 0)
+        ? categoriesData.tree
+        : buildClientCategoryTree(allCategories);
+
+    const treeNodeBySlug = new Map();
+    const treeNodeById = new Map();
+    function indexTreeNodes(nodes) {
+        (nodes || []).forEach((n) => {
+            if (n.slug) treeNodeBySlug.set(n.slug.toLowerCase(), n);
+            if (n._id) treeNodeById.set(String(n._id), n);
+            if (Array.isArray(n.children) && n.children.length > 0) {
+                indexTreeNodes(n.children);
+            }
+        });
+    }
+    indexTreeNodes(categoryTree);
+
     const desktopCategories = (categoriesData.desktopNav && categoriesData.desktopNav.length > 0)
-        ? categoriesData.desktopNav
-        : allCategories.filter((c) => c.showInDesktopNav).slice(0, 6);
+        ? categoriesData.desktopNav.map((c) => treeNodeById.get(String(c._id)) || c)
+        : categoryTree.filter((c) => c.showInDesktopNav).slice(0, 6);
 
     const currentPath = window.location.pathname.toLowerCase();
     const isHome = currentPath.endsWith('index.html') || currentPath.endsWith('/') || currentPath === '' || currentPath.endsWith('/pages/') || currentPath.endsWith('/pages/index.html');
@@ -1877,7 +1971,7 @@ async function initStorefrontCategories() {
 
     function getActiveCategorySlug() {
         const urlParams = new URLSearchParams(window.location.search);
-        const catParam = urlParams.get('cat');
+        const catParam = urlParams.get('cat') || urlParams.get('category');
         if (catParam) return catParam.toLowerCase().trim();
         const hash = (window.location.hash || '').replace('#', '').toLowerCase().trim();
         if (hash) return hash;
@@ -1890,74 +1984,419 @@ async function initStorefrontCategories() {
     const categoriesPageUrl = 'categories.html';
     const productsPageUrl = 'products.html';
 
-    // 1. Desktop Header Navbar: 1. Home, 2. All Categories, 3. The 6 Selected Categories
-    if (desktopNav && desktopCategories.length > 0) {
+    function escCatHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function getCategoryTrail(slug) {
+        const node = slug && slug !== 'all' ? treeNodeBySlug.get(slug.toLowerCase()) : null;
+        if (!node) return [];
+        const trail = [];
+        const seen = new Set();
+        if (Array.isArray(node.ancestors) && node.ancestors.length > 0) {
+            node.ancestors.forEach((aid) => {
+                const anc = treeNodeById.get(String(aid)) || catById.get(String(aid));
+                if (anc && !seen.has(String(anc._id))) {
+                    seen.add(String(anc._id));
+                    trail.push(anc);
+                }
+            });
+        } else {
+            const stack = [];
+            let curPid = node.parent ? String(node.parent) : '';
+            while (curPid && !seen.has(curPid)) {
+                seen.add(curPid);
+                const p = treeNodeById.get(curPid) || catById.get(curPid);
+                if (!p) break;
+                stack.unshift(p);
+                curPid = p.parent ? String(p.parent) : '';
+            }
+            trail.push(...stack);
+        }
+        trail.push(node);
+        return trail;
+    }
+
+    const activeTrailSlugs = new Set(getCategoryTrail(currentCatSlug).map((c) => (c.slug || '').toLowerCase()));
+
+    // 1. Desktop Header Navbar: Home + All Categories + 6 Selected L1 Categories (21st.dev Cascading Dropdown + L3 Flyouts)
+    const CHEVRON_DOWN_SVG = `<svg class="desktop-nav-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+    const CHEVRON_RIGHT_SVG = `<svg class="hype-subcat-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+
+    if (desktopNav && (desktopCategories.length > 0 || categoryTree.length > 0)) {
         const isAllCategoriesActive = isCategoriesPage && (!currentCatSlug || currentCatSlug === 'all');
 
-        const catLinks = desktopCategories.map((c) => {
-            const isActive = isCategoriesPage && currentCatSlug === c.slug.toLowerCase();
-            return `<a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="desktop-nav-link ${isActive ? 'active' : ''}">${c.name}</a>`;
-        }).join('\n');
+        const buildAllCatsMegaDropdown = () => {
+            if (categoryTree.length === 0) return '';
+            const itemsHtml = categoryTree.map((l1) => {
+                const l2Kids = Array.isArray(l1.children) ? l1.children : [];
+                const flyoutHtml = l2Kids.length > 0
+                    ? `<div class="hype-flyout-panel">
+                        <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l1.slug)}" class="hype-dropdown-all-link" data-nav-cat="${escCatHtml(l1.slug)}">
+                            <span>All ${escCatHtml(l1.name)}</span><span>&rsaquo;</span>
+                        </a>
+                        <div class="hype-subcat-list">
+                            ${l2Kids.map((l2) => `<a href="${categoriesPageUrl}?cat=${encodeURIComponent(l2.slug)}" class="hype-subcat-link" data-nav-cat="${escCatHtml(l2.slug)}"><span>${escCatHtml(l2.name)}</span></a>`).join('')}
+                        </div>
+                    </div>`
+                    : '';
+                return `
+                    <div class="hype-subcat-item ${l2Kids.length > 0 ? 'has-flyout' : ''}">
+                        <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l1.slug)}" class="hype-subcat-link" data-nav-cat="${escCatHtml(l1.slug)}">
+                            <span>${escCatHtml(l1.name)}</span>
+                            ${l2Kids.length > 0 ? CHEVRON_RIGHT_SVG : ''}
+                        </a>
+                        ${flyoutHtml}
+                    </div>
+                `;
+            }).join('');
+            return `
+                <div class="hype-cat-dropdown" role="menu">
+                    <a href="${categoriesPageUrl}" class="hype-dropdown-all-link" data-nav-cat="all">
+                        <span>ALL PRODUCTS</span><span>&rsaquo;</span>
+                    </a>
+                    <div class="hype-subcat-list">${itemsHtml}</div>
+                </div>
+            `;
+        };
+
+        const buildDesktopCatItem = (c) => {
+            const slug = (c.slug || '').toLowerCase();
+            const isActive = isCategoriesPage && (currentCatSlug === slug || activeTrailSlugs.has(slug));
+            const l2Children = Array.isArray(c.children) ? c.children : [];
+
+            if (l2Children.length === 0) {
+                return `<a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="desktop-nav-link ${isActive ? 'active' : ''}" data-nav-cat="${escCatHtml(c.slug)}">${escCatHtml(c.name)}</a>`;
+            }
+
+            const l2RowsHtml = l2Children.map((l2) => {
+                const l3Children = Array.isArray(l2.children) ? l2.children : [];
+                const flyoutHtml = l3Children.length > 0
+                    ? `<div class="hype-flyout-panel" role="menu">
+                        <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l2.slug)}" class="hype-dropdown-all-link" data-nav-cat="${escCatHtml(l2.slug)}">
+                            <span>ALL PRODUCTS</span><span>&rsaquo;</span>
+                        </a>
+                        <div class="hype-subcat-list">
+                            ${l3Children.map((l3) => `
+                                <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l3.slug)}" class="hype-subcat-link" data-nav-cat="${escCatHtml(l3.slug)}">
+                                    <span>${escCatHtml(l3.name)}</span>
+                                </a>
+                            `).join('')}
+                        </div>
+                    </div>`
+                    : '';
+
+                return `
+                    <div class="hype-subcat-item ${l3Children.length > 0 ? 'has-flyout' : ''}">
+                        <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l2.slug)}" class="hype-subcat-link" data-nav-cat="${escCatHtml(l2.slug)}">
+                            <span>${escCatHtml(l2.name)}</span>
+                            ${l3Children.length > 0 ? CHEVRON_RIGHT_SVG : ''}
+                        </a>
+                        ${flyoutHtml}
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="desktop-nav-item has-dropdown" data-nav-item-slug="${escCatHtml(c.slug)}">
+                    <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="desktop-nav-link ${isActive ? 'active' : ''}" data-nav-cat="${escCatHtml(c.slug)}">
+                        <span>${escCatHtml(c.name)}</span>${CHEVRON_DOWN_SVG}
+                    </a>
+                    <div class="hype-cat-dropdown" role="menu">
+                        <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="hype-dropdown-all-link" data-nav-cat="${escCatHtml(c.slug)}">
+                            <span>ALL PRODUCTS</span><span>&rsaquo;</span>
+                        </a>
+                        <div class="hype-subcat-list">${l2RowsHtml}</div>
+                    </div>
+                </div>
+            `;
+        };
+
+        const catLinks = desktopCategories.map(buildDesktopCatItem).join('\n');
 
         desktopNav.innerHTML = `
             <a href="${homeUrl}" class="desktop-nav-link ${isHome ? 'active' : ''}">Home</a>
-            <a href="${categoriesPageUrl}" class="desktop-nav-link ${isAllCategoriesActive ? 'active' : ''}">All Categories</a>
+            <div class="desktop-nav-item has-dropdown">
+                <a href="${categoriesPageUrl}" class="desktop-nav-link ${isAllCategoriesActive ? 'active' : ''}" data-nav-cat="all">
+                    <span>All Categories</span>${categoryTree.length > 0 ? CHEVRON_DOWN_SVG : ''}
+                </a>
+                ${buildAllCatsMegaDropdown()}
+            </div>
             ${catLinks}
         `;
+
+        // Hover-intent + viewport-edge flyout alignment for desktop dropdowns
+        desktopNav.querySelectorAll('.desktop-nav-item').forEach((item) => {
+            let closeTimer = null;
+            const dropdown = item.querySelector('.hype-cat-dropdown');
+
+            const positionDropdown = () => {
+                if (!dropdown) return;
+                dropdown.classList.remove('align-right', 'flip-flyout-left');
+                const rect = item.getBoundingClientRect();
+                const vw = window.innerWidth || 1280;
+                if (rect.left + 270 > vw) {
+                    dropdown.classList.add('align-right', 'flip-flyout-left');
+                } else if (rect.left + 515 > vw) {
+                    dropdown.classList.add('flip-flyout-left');
+                }
+            };
+
+            item.addEventListener('mouseenter', () => {
+                if (closeTimer) clearTimeout(closeTimer);
+                desktopNav.querySelectorAll('.desktop-nav-item.is-open').forEach((other) => {
+                    if (other !== item) other.classList.remove('is-open');
+                });
+                positionDropdown();
+                item.classList.add('is-open');
+            });
+
+            item.addEventListener('mouseleave', () => {
+                closeTimer = setTimeout(() => {
+                    item.classList.remove('is-open');
+                    item.querySelectorAll('.is-flyout-open').forEach((sub) => sub.classList.remove('is-flyout-open'));
+                }, 130);
+            });
+
+            item.querySelectorAll('.hype-subcat-item.has-flyout').forEach((subItem) => {
+                let subCloseTimer = null;
+                subItem.addEventListener('mouseenter', () => {
+                    if (subCloseTimer) clearTimeout(subCloseTimer);
+                    item.querySelectorAll('.hype-subcat-item.is-flyout-open').forEach((otherSub) => {
+                        if (otherSub !== subItem) otherSub.classList.remove('is-flyout-open');
+                    });
+                    subItem.classList.add('is-flyout-open');
+                });
+                subItem.addEventListener('mouseleave', () => {
+                    subCloseTimer = setTimeout(() => {
+                        subItem.classList.remove('is-flyout-open');
+                    }, 90);
+                });
+            });
+        });
     }
 
-    // 2. Mobile Menu Drawer: Render Every Active Category
-    if (mobileMenuList && allCategories.length > 0) {
-        mobileMenuList.innerHTML = allCategories.map((c) => `
-            <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="mobile-menu-item">
-                <div class="mobile-menu-item-left">
-                    <span class="menu-item-dot"></span>
-                    <span>${c.name.toUpperCase()}</span>
+    // 2. Mobile Menu Drawer: Smooth 3-Level Nested Accordion
+    const ACCORDION_CHEVRON_SVG = `<svg class="mobile-acc-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+
+    if (mobileMenuList && categoryTree.length > 0) {
+        mobileMenuList.innerHTML = categoryTree.map((l1) => {
+            const l2Children = Array.isArray(l1.children) ? l1.children : [];
+            if (l2Children.length === 0) {
+                return `
+                    <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l1.slug)}" class="mobile-menu-item" data-nav-cat="${escCatHtml(l1.slug)}">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>${escCatHtml(l1.name.toUpperCase())}</span>
+                        </div>
+                        <span class="mobile-menu-arrow">&rsaquo;</span>
+                    </a>
+                `;
+            }
+
+            const l2Html = l2Children.map((l2) => {
+                const l3Children = Array.isArray(l2.children) ? l2.children : [];
+                if (l3Children.length === 0) {
+                    return `
+                        <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l2.slug)}" class="mobile-acc-leaf-link" data-nav-cat="${escCatHtml(l2.slug)}">
+                            <span>${escCatHtml(l2.name)}</span>
+                            <span style="color:#64748B;">&rsaquo;</span>
+                        </a>
+                    `;
+                }
+
+                const l3Html = l3Children.map((l3) => `
+                    <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l3.slug)}" class="mobile-acc-leaf-link" data-nav-cat="${escCatHtml(l3.slug)}">
+                        <span>${escCatHtml(l3.name)}</span>
+                        <span style="color:#64748B;">&rsaquo;</span>
+                    </a>
+                `).join('');
+
+                return `
+                    <div class="mobile-acc-group level-2">
+                        <button type="button" class="mobile-acc-trigger" aria-expanded="false">
+                            <span>${escCatHtml(l2.name)}</span>
+                            ${ACCORDION_CHEVRON_SVG}
+                        </button>
+                        <div class="mobile-acc-panel">
+                            <div class="mobile-acc-inner level-3">
+                                <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l2.slug)}" class="mobile-acc-all-link" data-nav-cat="${escCatHtml(l2.slug)}">
+                                    <span>View All ${escCatHtml(l2.name)}</span><span>&rarr;</span>
+                                </a>
+                                ${l3Html}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <div class="mobile-acc-group level-1">
+                    <button type="button" class="mobile-acc-trigger" aria-expanded="false">
+                        <div class="mobile-menu-item-left">
+                            <span class="menu-item-dot"></span>
+                            <span>${escCatHtml(l1.name.toUpperCase())}</span>
+                        </div>
+                        ${ACCORDION_CHEVRON_SVG}
+                    </button>
+                    <div class="mobile-acc-panel">
+                        <div class="mobile-acc-inner">
+                            <a href="${categoriesPageUrl}?cat=${encodeURIComponent(l1.slug)}" class="mobile-acc-all-link" data-nav-cat="${escCatHtml(l1.slug)}">
+                                <span>View All ${escCatHtml(l1.name)}</span><span>&rarr;</span>
+                            </a>
+                            ${l2Html}
+                        </div>
+                    </div>
                 </div>
-                <span class="mobile-menu-arrow">›</span>
-            </a>
-        `).join('\n');
+            `;
+        }).join('\n');
+
+        // Bind accordion toggle handlers cleanly
+        mobileMenuList.querySelectorAll('.mobile-acc-trigger').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const group = btn.closest('.mobile-acc-group');
+                if (!group) return;
+                const willOpen = !group.classList.contains('open');
+                // Close sibling groups at the same level
+                const parentContainer = group.parentElement;
+                if (parentContainer) {
+                    Array.from(parentContainer.children).forEach((sib) => {
+                        if (sib !== group && sib.classList && sib.classList.contains('mobile-acc-group')) {
+                            sib.classList.remove('open');
+                            const sibBtn = sib.querySelector(':scope > .mobile-acc-trigger');
+                            if (sibBtn) sibBtn.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
+                group.classList.toggle('open', willOpen);
+                btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            });
+        });
     }
 
-    // 3. Category Product Listing View on categories.html
+    // 3. Hierarchical Category Product & Collection View on categories.html
     const categoryProductsGrid = document.getElementById('categoryProductsGrid');
     const categoryProductsHeading = document.getElementById('categoryProductsHeading');
     const categoryProductsCount = document.getElementById('categoryProductsCount');
+    const breadcrumbEl = document.getElementById('categoryBreadcrumb');
     const searchInput = document.getElementById('categoriesSearchInput');
 
     if (isCategoriesPage || categoryCardsGrid || categoryProductsGrid) {
-        // Render Category Filter Deck Chips
-        if (filterDeck && allCategories.length > 0) {
-            filterDeck.innerHTML = `
-                <button class="deck-chip ${currentCatSlug === 'all' ? 'active' : ''}" data-cat="all">All</button>
-                ${allCategories.map((c) => `
-                    <button class="deck-chip ${currentCatSlug === c.slug.toLowerCase() ? 'active' : ''}" data-cat="${c.slug}">${c.name}</button>
-                `).join('\n')}
-            `;
+        function renderHierarchyView(activeSlug) {
+            const slug = (activeSlug || 'all').toLowerCase();
+            const activeNode = slug !== 'all' ? treeNodeBySlug.get(slug) : null;
+            const trail = getCategoryTrail(slug);
+
+            // A. Render Breadcrumb Trail
+            if (breadcrumbEl) {
+                if (!activeNode) {
+                    breadcrumbEl.style.display = 'none';
+                    breadcrumbEl.innerHTML = '';
+                } else {
+                    const crumbs = [
+                        { label: 'Home', href: homeUrl, navSlug: null },
+                        { label: 'All Categories', href: categoriesPageUrl, navSlug: 'all' },
+                        ...trail.map((item, idx) => ({
+                            label: item.name,
+                            href: `${categoriesPageUrl}?cat=${encodeURIComponent(item.slug)}`,
+                            navSlug: item.slug,
+                            current: idx === trail.length - 1,
+                        })),
+                    ];
+                    breadcrumbEl.innerHTML = crumbs.map((cr, idx) => {
+                        const sep = idx > 0 ? '<span class="hype-breadcrumb-sep">/</span>' : '';
+                        if (cr.current) {
+                            return `${sep}<span class="hype-breadcrumb-current">${escCatHtml(cr.label)}</span>`;
+                        }
+                        const dataAttr = cr.navSlug ? `data-nav-cat="${escCatHtml(cr.navSlug)}"` : '';
+                        return `${sep}<a href="${cr.href}" class="hype-breadcrumb-link" ${dataAttr}>${escCatHtml(cr.label)}</a>`;
+                    }).join('');
+                    breadcrumbEl.style.display = 'flex';
+                }
+            }
+
+            // B. Contextual Filter Deck Chips
+            if (filterDeck) {
+                if (!activeNode) {
+                    filterDeck.innerHTML = `
+                        <button class="deck-chip active" data-cat="all">All</button>
+                        ${categoryTree.map((c) => `
+                            <button class="deck-chip" data-cat="${escCatHtml(c.slug)}">${escCatHtml(c.name)}</button>
+                        `).join('\n')}
+                    `;
+                } else {
+                    const children = Array.isArray(activeNode.children) ? activeNode.children : [];
+                    const parentNode = activeNode.parent ? (treeNodeById.get(String(activeNode.parent)) || catById.get(String(activeNode.parent))) : null;
+
+                    if (children.length > 0) {
+                        const backChip = parentNode
+                            ? `<button class="deck-chip deck-chip-back" data-cat="${escCatHtml(parentNode.slug)}">&larr; ${escCatHtml(parentNode.name)}</button>`
+                            : `<button class="deck-chip deck-chip-back" data-cat="all">&larr; All Categories</button>`;
+                        filterDeck.innerHTML = `
+                            ${backChip}
+                            <button class="deck-chip active" data-cat="${escCatHtml(activeNode.slug)}">All ${escCatHtml(activeNode.name)}</button>
+                            ${children.map((ch) => `
+                                <button class="deck-chip" data-cat="${escCatHtml(ch.slug)}">${escCatHtml(ch.name)}</button>
+                            `).join('\n')}
+                        `;
+                    } else if (parentNode) {
+                        const siblings = Array.isArray(parentNode.children) ? parentNode.children : [];
+                        filterDeck.innerHTML = `
+                            <button class="deck-chip deck-chip-back" data-cat="${escCatHtml(parentNode.slug)}">&larr; All ${escCatHtml(parentNode.name)}</button>
+                            ${siblings.map((sib) => `
+                                <button class="deck-chip ${sib.slug.toLowerCase() === slug ? 'active' : ''}" data-cat="${escCatHtml(sib.slug)}">${escCatHtml(sib.name)}</button>
+                            `).join('\n')}
+                        `;
+                    } else {
+                        filterDeck.innerHTML = `
+                            <button class="deck-chip deck-chip-back" data-cat="all">&larr; All Categories</button>
+                            <button class="deck-chip active" data-cat="${escCatHtml(activeNode.slug)}">${escCatHtml(activeNode.name)}</button>
+                        `;
+                    }
+                }
+            }
+
+            // C. Visual Category Cards Grid (Shows Level 1 on All, or Direct Children when browsing L1/L2)
+            if (categoryCardsGrid) {
+                const cardsToShow = !activeNode
+                    ? categoryTree
+                    : (Array.isArray(activeNode.children) ? activeNode.children : []);
+
+                if (cardsToShow.length === 0) {
+                    categoryCardsGrid.style.display = 'none';
+                    categoryCardsGrid.innerHTML = '';
+                } else {
+                    categoryCardsGrid.style.display = '';
+                    categoryCardsGrid.innerHTML = cardsToShow.map((c) => {
+                        let img = c.cardImage || c.image || (activeNode ? activeNode.cardImage : '') || 'assets/images/logo.png';
+                        if (img.startsWith('..')) img = img.replace(/^\.\.\//, '');
+                        const finalImg = prefix + img;
+                        const subCount = Array.isArray(c.children) ? c.children.length : 0;
+                        const subLabel = c.description
+                            ? c.description
+                            : (subCount > 0 ? `${subCount} Subcollections` : (c.showInDesktopNav ? 'Featured' : 'Collection'));
+
+                        return `
+                            <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="category-card-item" data-category="${escCatHtml(c.slug)}" data-name="${escCatHtml((c.name || '').toLowerCase())}">
+                                <img src="${finalImg}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');" class="category-card-bg" alt="${escCatHtml(c.name)}">
+                                <div class="category-card-overlay"></div>
+                                <div class="category-card-content">
+                                    <span class="category-tag-sub">${escCatHtml(subLabel)}</span>
+                                    <h2 class="category-title">${escCatHtml(c.name)}</h2>
+                                    <span class="category-explore-link">Explore Now &rarr;</span>
+                                </div>
+                            </a>
+                        `;
+                    }).join('\n');
+                }
+            }
         }
 
-        // Render Visual Category Cards Grid
-        if (categoryCardsGrid && allCategories.length > 0) {
-            categoryCardsGrid.innerHTML = allCategories.map((c) => {
-                let img = c.cardImage || c.image || 'assets/images/logo.png';
-                if (img.startsWith('..')) img = img.replace(/^\.\.\//, '');
-                const finalImg = prefix + img;
-
-                return `
-                    <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="category-card-item" data-category="${c.slug}" data-name="${c.name.toLowerCase()}">
-                        <img src="${finalImg}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');" class="category-card-bg" alt="${c.name}">
-                        <div class="category-card-overlay"></div>
-                        <div class="category-card-content">
-                            <span class="category-tag-sub">${c.showInDesktopNav ? 'Featured' : 'Collection'}</span>
-                            <h2 class="category-title">${c.name}</h2>
-                            <span class="category-explore-link">Explore Now →</span>
-                        </div>
-                    </a>
-                `;
-            }).join('\n');
-        }
-
-        // Top Category Hero Banner Dynamic Hydration
+        // Top Category Hero Banner Dynamic Hydration (walks own hero -> ancestor hero -> all-categories hero)
         function updateCategoryHeroBanner(catSlug) {
             const heroContainer = document.querySelector('.category-hero-banner');
             if (!heroContainer) return;
@@ -1982,11 +2421,14 @@ async function initStorefrontCategories() {
                 }
                 altText = 'All Categories Feature Banner';
             } else {
-                const foundCat = allCategories.find((c) => c.slug.toLowerCase() === catSlug.toLowerCase());
-                if (foundCat && (foundCat.heroDesktopImage || foundCat.heroMobileImage)) {
-                    deskImg = foundCat.heroDesktopImage || foundCat.heroMobileImage;
-                    mobImg = foundCat.heroMobileImage || foundCat.heroDesktopImage;
-                    altText = `${foundCat.name} Collection Banner`;
+                const trail = getCategoryTrail(catSlug);
+                const heroOwner = [...trail].reverse().find((c) => c.heroDesktopImage || c.heroMobileImage);
+                const foundCat = trail[trail.length - 1] || allCategories.find((c) => c.slug.toLowerCase() === catSlug.toLowerCase());
+
+                if (heroOwner) {
+                    deskImg = heroOwner.heroDesktopImage || heroOwner.heroMobileImage;
+                    mobImg = heroOwner.heroMobileImage || heroOwner.heroDesktopImage;
+                    altText = `${foundCat ? foundCat.name : heroOwner.name} Collection Banner`;
                 } else if (allCatHeroBanner && allCatHeroBanner.isActive !== false) {
                     deskImg = allCatHeroBanner.desktopImage || 'assets/images/banners/hero.png';
                     mobImg = allCatHeroBanner.mobileImage || deskImg;
@@ -2008,7 +2450,7 @@ async function initStorefrontCategories() {
             const pictureHtml = `
                 <picture>
                     <source media="(min-width: 1024px)" srcset="${finalDesk}">
-                    <img src="${finalMob}" onerror="this.src='${prefix}assets/images/banners/hero-1.png'" class="category-hero-img" alt="${altText}">
+                    <img src="${finalMob}" onerror="this.src='${prefix}assets/images/banners/hero-1.png'" class="category-hero-img" alt="${escCatHtml(altText)}">
                 </picture>
             `;
 
@@ -2057,11 +2499,11 @@ async function initStorefrontCategories() {
                 <div class="product-card hype-card-fade-in" data-slug="${p.slug}">
                     <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}" class="product-image-box" style="position: relative;">
                         ${badgeHtml}
-                        <img src="${imgPath}" ${hoverAttr} ${imgAttrs} alt="${p.name}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
+                        <img src="${imgPath}" ${hoverAttr} ${imgAttrs} alt="${escCatHtml(p.name)}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
                     </a>
                     <div class="product-details">
                         <div class="product-name">
-                            <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}">${p.name}</a>
+                            <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}">${escCatHtml(p.name)}</a>
                         </div>
                         <div class="product-rating-row">
                             <span class="star-badge"></span>
@@ -2118,7 +2560,7 @@ async function initStorefrontCategories() {
             const params = new URLSearchParams({ page: String(page), limit: '12' });
             if (catSlug && catSlug !== 'all') params.set('category', catSlug);
             if (query && query.trim()) params.set('search', query.trim());
-            const cacheKey = `hype_cat_cache_${params.toString()}`;
+            const cacheKey = `hype_cat_cache_v2_${params.toString()}`;
 
             // Stale-while-revalidate 60s sessionStorage cache for page 1
             let usedCache = false;
@@ -2166,7 +2608,8 @@ async function initStorefrontCategories() {
                 if (!catSlug || catSlug === 'all') {
                     categoryProductsHeading.textContent = query ? `Search: "${query}"` : 'All Products';
                 } else {
-                    const foundCat = allCategories.find((c) => c.slug.toLowerCase() === catSlug.toLowerCase());
+                    const trail = getCategoryTrail(catSlug);
+                    const foundCat = trail[trail.length - 1] || allCategories.find((c) => c.slug.toLowerCase() === catSlug.toLowerCase());
                     const catName = foundCat ? foundCat.name : catSlug.charAt(0).toUpperCase() + catSlug.slice(1);
                     categoryProductsHeading.textContent = `${catName} Collection`;
                 }
@@ -2232,7 +2675,7 @@ async function initStorefrontCategories() {
             }
         }
 
-        // Unified Category Selection Function
+        // Unified Category Selection Function (SPA-smooth across all 3 levels)
         function selectCategory(slug, shouldScroll = false) {
             const finalSlug = (slug || 'all').toLowerCase().trim();
 
@@ -2242,55 +2685,29 @@ async function initStorefrontCategories() {
                 : `${categoriesPageUrl}?cat=${encodeURIComponent(finalSlug)}`;
             window.history.pushState({ category: finalSlug }, '', newUrl);
 
-            // Update Active Filter Chip
-            if (filterDeck) {
-                filterDeck.querySelectorAll('.deck-chip, .filter-chip').forEach((chip) => {
-                    const chipCat = (chip.getAttribute('data-cat') || chip.getAttribute('data-filter') || '').toLowerCase();
-                    if (chipCat === finalSlug) {
-                        chip.classList.add('active');
-                    } else {
-                        chip.classList.remove('active');
-                    }
-                });
-            }
+            // Re-render Breadcrumb, Child Filter Deck, and Child Visual Cards
+            renderHierarchyView(finalSlug);
 
-            // Update Active Navbar Link
+            // Update Active Navbar Links & Parent Highlights
+            const trailSet = new Set(getCategoryTrail(finalSlug).map((c) => (c.slug || '').toLowerCase()));
             if (desktopNav) {
                 desktopNav.querySelectorAll('.desktop-nav-link').forEach((link) => {
-                    const href = link.getAttribute('href') || '';
+                    const navCat = (link.getAttribute('data-nav-cat') || '').toLowerCase();
+                    if (!navCat) return;
                     if (finalSlug === 'all') {
-                        if (href === categoriesPageUrl || href.endsWith('/categories.html')) {
-                            link.classList.add('active');
-                        } else {
-                            link.classList.remove('active');
-                        }
+                        link.classList.toggle('active', navCat === 'all');
                     } else {
-                        if (href.includes(`cat=${finalSlug}`)) {
-                            link.classList.add('active');
-                        } else {
-                            link.classList.remove('active');
-                        }
+                        link.classList.toggle('active', navCat === finalSlug || trailSet.has(navCat));
                     }
                 });
+                desktopNav.querySelectorAll('.desktop-nav-item.is-open').forEach((item) => item.classList.remove('is-open'));
             }
 
-            // Filter Visual Category Cards if needed
-            if (categoryCardsGrid) {
-                categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
-                    if (finalSlug === 'all') {
-                        card.style.display = 'flex';
-                    } else {
-                        const cardCat = (card.getAttribute('data-category') || '').toLowerCase();
-                        card.style.display = (cardCat === finalSlug) ? 'flex' : 'none';
-                    }
-                });
-            }
-
-            // Load Matching Products
+            // Load Matching Products (backend aggregates descendants cleanly)
             const query = searchInput ? searchInput.value : '';
             loadCategoryProducts(finalSlug, query);
 
-            // Dynamically update Top Category Hero Banner
+            // Dynamically update Top Category Hero Banner (with ancestor fallback)
             updateCategoryHeroBanner(finalSlug);
 
             if (shouldScroll) {
@@ -2301,39 +2718,49 @@ async function initStorefrontCategories() {
             }
         }
 
-        // Initial Product Load on Page Start
+        // Initial Render on Page Start
+        renderHierarchyView(currentCatSlug);
         loadCategoryProducts(currentCatSlug, searchInput ? searchInput.value : '');
-
-        // Initial Top Category Hero Banner Hydration
         updateCategoryHeroBanner(currentCatSlug);
 
-        // Re-filter category cards visually on start
-        if (categoryCardsGrid && currentCatSlug !== 'all') {
-            categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
-                const cardCat = (card.getAttribute('data-category') || '').toLowerCase();
-                card.style.display = (cardCat === currentCatSlug) ? 'flex' : 'none';
-            });
-        }
-
-        // Event: Filter Chip Click
+        // Delegated Click Events for Filter Deck Chips, Child Cards, Breadcrumbs, & Nav Links on categories.html
         if (filterDeck) {
-            filterDeck.querySelectorAll('.deck-chip, .filter-chip').forEach((chip) => {
-                chip.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const slug = chip.getAttribute('data-cat') || chip.getAttribute('data-filter') || 'all';
-                    selectCategory(slug, false);
-                });
+            filterDeck.addEventListener('click', (e) => {
+                const chip = e.target.closest('.deck-chip, .filter-chip');
+                if (!chip) return;
+                e.preventDefault();
+                const slug = chip.getAttribute('data-cat') || chip.getAttribute('data-filter') || 'all';
+                selectCategory(slug, false);
             });
         }
 
-        // Event: Category Card Click
         if (categoryCardsGrid) {
-            categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
-                card.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const slug = card.getAttribute('data-category') || 'all';
-                    selectCategory(slug, true);
-                });
+            categoryCardsGrid.addEventListener('click', (e) => {
+                const card = e.target.closest('.category-card-item');
+                if (!card) return;
+                e.preventDefault();
+                const slug = card.getAttribute('data-category') || 'all';
+                selectCategory(slug, true);
+            });
+        }
+
+        if (breadcrumbEl) {
+            breadcrumbEl.addEventListener('click', (e) => {
+                const link = e.target.closest('a[data-nav-cat]');
+                if (!link) return;
+                e.preventDefault();
+                const slug = link.getAttribute('data-nav-cat') || 'all';
+                selectCategory(slug, false);
+            });
+        }
+
+        if (isCategoriesPage && desktopNav) {
+            desktopNav.addEventListener('click', (e) => {
+                const link = e.target.closest('a[data-nav-cat]');
+                if (!link) return;
+                e.preventDefault();
+                const slug = link.getAttribute('data-nav-cat') || 'all';
+                selectCategory(slug, true);
             });
         }
 
@@ -2344,16 +2771,11 @@ async function initStorefrontCategories() {
                 const activeSlug = getActiveCategorySlug();
                 loadCategoryProducts(activeSlug, query);
 
-                // Also filter category cards if on 'all'
                 if (categoryCardsGrid) {
                     categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
                         const name = (card.getAttribute('data-name') || '').toLowerCase();
                         const cat = (card.getAttribute('data-category') || '').toLowerCase();
-                        if (!query || name.includes(query) || cat.includes(query)) {
-                            card.style.display = 'flex';
-                        } else {
-                            card.style.display = 'none';
-                        }
+                        card.style.display = (!query || name.includes(query) || cat.includes(query)) ? 'flex' : 'none';
                     });
                 }
             });

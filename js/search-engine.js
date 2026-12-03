@@ -32,7 +32,7 @@
     }
 
     function categoryUrl(slug) {
-        return (isPages() ? '../' : '') + 'categories.html' + (slug ? '?category=' + encodeURIComponent(slug) : '');
+        return (isPages() ? '../' : '') + 'categories.html' + (slug ? '?cat=' + encodeURIComponent(slug) : '');
     }
 
     function assetUrl(path) {
@@ -112,12 +112,20 @@
 
         const catName = (product.category?.name || categoryMap[product.category] || '').toLowerCase();
         const catSlug = (product.category?.slug || '').toLowerCase();
+        const subName = (product.subcategory?.name || categoryMap[product.subcategory] || '').toLowerCase();
+        const subSlug = (product.subcategory?.slug || '').toLowerCase();
+        const subSubName = (product.subSubcategory?.name || categoryMap[product.subSubcategory] || '').toLowerCase();
+        const subSubSlug = (product.subSubcategory?.slug || '').toLowerCase();
 
         const fields = [
             { text: product.name || '', weight: 100 },
             { text: product.slug || '', weight: 90 },
             { text: catName, weight: 70 },
             { text: catSlug, weight: 65 },
+            { text: subName, weight: 75 },
+            { text: subSlug, weight: 65 },
+            { text: subSubName, weight: 80 },
+            { text: subSubSlug, weight: 70 },
             { text: (product.seo?.keywords || []).join(' '), weight: 60 },
             { text: product.badge || '', weight: 50 },
             { text: product.seo?.metaTitle || '', weight: 45 },

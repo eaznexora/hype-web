@@ -393,7 +393,7 @@
 
                 <div class="form-row-2">
                   <div class="form-group">
-                    <label class="form-label" for="productCategorySelect">Category *</label>
+                    <label class="form-label" for="productCategorySelect">Category (Level 1) *</label>
                     <select id="productCategorySelect" class="form-select" required>
                       <option value="">Loading categories...</option>
                     </select>
@@ -401,6 +401,21 @@
                   <div class="form-group">
                     <label class="form-label" for="prodStockInput">Stock Inventory Count *</label>
                     <input type="number" id="prodStockInput" class="form-input" value="50" min="0" required>
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label class="form-label" for="productSubcategorySelect">Subcategory (Level 2 &mdash; Optional)</label>
+                    <select id="productSubcategorySelect" class="form-select" disabled>
+                      <option value="">Select Category first...</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="productSubSubcategorySelect">Sub-Subcategory (Level 3 &mdash; Optional)</label>
+                    <select id="productSubSubcategorySelect" class="form-select" disabled>
+                      <option value="">Select Subcategory first...</option>
+                    </select>
                   </div>
                 </div>
 
@@ -708,7 +723,7 @@
   <!-- Dedicated Controller Script -->
   <script src="../js/custom-ui.js?v=76"></script>
   <script src="../js/admin-sidebar.js?v=76"></script>
-  <script src="../js/add-product.js?v=81"></script>
+  <script src="../js/=82"></script>
 </body>
 </html>
 
