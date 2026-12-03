@@ -258,9 +258,37 @@
     if (input) input.click();
   }
 
+  function showErrorToast(message) {
+    if (window.HypeUI && typeof window.HypeUI.toast === 'function') {
+      window.HypeUI.toast(message, 'error');
+      return;
+    }
+    const existing = document.getElementById('addProductErrorToast');
+    if (existing) existing.remove();
+    const toast = document.createElement('div');
+    toast.id = 'addProductErrorToast';
+    toast.style.cssText = 'position:fixed;bottom:24px;right:24px;max-width:420px;padding:14px 18px;background:rgba(127,29,29,0.96);border:1px solid rgba(248,113,113,0.55);color:#FEF2F2;font-size:13.5px;font-weight:600;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,0.55);z-index:999999;line-height:1.45;';
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 5500);
+  }
+
+  function isAcceptedImageFile(file) {
+    if (!file) return false;
+    const mime = String(file.type || '').toLowerCase();
+    if (mime.startsWith('image/')) return true;
+    return /\.(jpg|jpeg|jfif|png|webp|svg|avif|heic|heif|gif)$/i.test(file.name || '');
+  }
+
   function handleSlotFile(slotIndex, file) {
-    if (!file || !file.type.startsWith('image/')) {
-      window.hypeAlert({ title: 'Invalid File', message: 'Please select a valid image file (PNG, JPG, WEBP).' });
+    if (!isAcceptedImageFile(file)) {
+      const msg = 'Please select a valid image file (JPG, PNG, WEBP, AVIF, HEIC, JFIF, SVG, GIF).';
+      showErrorToast(msg);
+      if (window.hypeAlert) {
+        window.hypeAlert({ title: 'Invalid File', message: msg });
+      } else {
+        alert(msg);
+      }
       return;
     }
 
@@ -779,9 +807,19 @@
         body: formData,
       });
 
-      const data = await res.json();
+      let data = {};
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = {};
+      }
+
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to save product.');
+        const errMsg =
+          res.status === 413
+            ? 'Image file is too large (max 10MB).'
+            : (data.message || data.error || `Failed to save product (HTTP ${res.status}).`);
+        throw new Error(errMsg);
       }
 
       const flashMsg = state.editId
@@ -791,13 +829,12 @@
 
       window.location.href = 'products.html';
     } catch (err) {
-      console.warn('[ADD PRODUCT SERVER BLIP]:', err.message);
-      // Fallback redirect with note
-      const fallbackMsg = state.editId
-        ? `Product "${title}" updated locally.`
-        : `Product "${title}" created locally.`;
-      localStorage.setItem('hype_admin_flash_toast', fallbackMsg);
-      window.location.href = 'products.html';
+      const errMsg = err && err.message ? err.message : 'Failed to publish product. Please try again.';
+      console.error('[ADD PRODUCT SUBMIT ERROR]:', errMsg);
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalBtnText;
+      showErrorToast(errMsg);
+      alert(errMsg);
     }
   }
 

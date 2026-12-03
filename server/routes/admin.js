@@ -41,19 +41,64 @@ const storage = multer.diskStorage({
   },
 });
 
+const ALLOWED_IMAGE_MIMES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/pjpeg',
+  'image/png',
+  'image/webp',
+  'image/svg+xml',
+  'image/avif',
+  'image/heic',
+  'image/heif',
+  'image/gif',
+]);
+
+const ALLOWED_IMAGE_EXTS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.jfif',
+  '.png',
+  '.webp',
+  '.svg',
+  '.avif',
+  '.heic',
+  '.heif',
+  '.gif',
+]);
+
+function imageFileFilter(req, file, cb) {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const mime = String(file.mimetype || '').toLowerCase();
+  if (mime.startsWith('image/') || ALLOWED_IMAGE_MIMES.has(mime) || ALLOWED_IMAGE_EXTS.has(ext)) {
+    return cb(null, true);
+  }
+  cb(new Error('Only image files (JPG, JPEG, JFIF, PNG, WEBP, AVIF, HEIC, HEIF, SVG, GIF) are allowed.'));
+}
+
 const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB per file
-  fileFilter: function (req, file, cb) {
-    const allowedTypes = /jpeg|jpg|png|webp|svg/;
-    const ext = path.extname(file.originalname).toLowerCase();
-    const mime = file.mimetype;
-    if (allowedTypes.test(ext) || allowedTypes.test(mime)) {
-      return cb(null, true);
-    }
-    cb(new Error('Only image files (JPG, PNG, WEBP, SVG) are allowed'));
-  },
+  fileFilter: imageFileFilter,
 });
+
+const handleProductUpload = (req, res, next) => {
+  upload.array('images', 4)(req, res, (err) => {
+    if (err) {
+      const status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+      const msg =
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'Image file is too large (max 10MB).'
+          : err.message || 'Image upload failed.';
+      return res.status(status).json({
+        success: false,
+        message: msg,
+        error: msg,
+      });
+    }
+    next();
+  });
+};
 
 // Multer Storage Configuration for Homepage Hero & Showcase Banners
 const bannerUploadDir = path.join(__dirname, '../../assets/images/banners');
@@ -78,15 +123,7 @@ const bannerStorage = multer.diskStorage({
 const uploadBanner = multer({
   storage: bannerStorage,
   limits: { fileSize: 15 * 1024 * 1024 }, // 15MB
-  fileFilter: function (req, file, cb) {
-    const allowedTypes = /jpeg|jpg|png|webp|svg/;
-    const ext = path.extname(file.originalname).toLowerCase();
-    const mime = file.mimetype;
-    if (allowedTypes.test(ext) || allowedTypes.test(mime)) {
-      return cb(null, true);
-    }
-    cb(new Error('Only image files (JPG, PNG, WEBP, SVG) are allowed'));
-  },
+  fileFilter: imageFileFilter,
 });
 
 const ALL_ADMIN_SECTIONS = [
@@ -677,7 +714,11 @@ async function generateUniqueSlug(baseName, existingId = null) {
     }
     const existing = await Product.findOne(query);
     if (!existing) break;
-    uniqueSlug = `${baseSlug}-${counter}`;
+    if (counter === 1) {
+      uniqueSlug = `${baseSlug}-${Date.now().toString().slice(-4)}`;
+    } else {
+      uniqueSlug = `${baseSlug}-${Date.now().toString().slice(-4)}-${counter}`;
+    }
     counter += 1;
   }
 
@@ -734,9 +775,9 @@ function parseSeoPayload(body, fallbackTitle = '', fallbackDesc = '', fallbackIm
  * POST /api/admin/upload
  * Standalone multi-image upload endpoint
  */
-router.post('/upload', upload.array('images', 4), (req, res) => {
+router.post('/upload', handleProductUpload, (req, res) => {
   if (!req.files || req.files.length === 0) {
-    return res.status(400).json({ success: false, error: 'No files were uploaded.' });
+    return res.status(400).json({ success: false, message: 'No files were uploaded.', error: 'No files were uploaded.' });
   }
   const paths = req.files.map((f) => `assets/images/products/${f.filename}`);
   return res.status(200).json({ success: true, paths });
@@ -1346,7 +1387,7 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
  * POST /api/admin/products
  * Create a new product with multipart file upload support & auto-slug generation
  */
-router.post('/products', upload.array('images', 4), async (req, res) => {
+router.post('/products', handleProductUpload, async (req, res) => {
   try {
     let {
       name,
@@ -1467,6 +1508,7 @@ router.post('/products', upload.array('images', 4), async (req, res) => {
     ];
     const finalFeatures = Array.isArray(features) && features.length > 0 ? features : defaultFeatures;
 
+    const isActiveVal = isActive !== undefined ? (isActive !== 'false' && isActive !== false) : true;
     const newProduct = new Product({
       name: name.trim(),
       slug: finalSlug,
@@ -1482,7 +1524,8 @@ router.post('/products', upload.array('images', 4), async (req, res) => {
       sizeVariants: Array.isArray(sizeVariants) ? sizeVariants : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
       features: finalFeatures,
       seo: parseSeoPayload(req.body, name.trim(), description ? description.trim() : '', imageList[0] || ''),
-      isActive: isActive !== undefined ? Boolean(isActive) : true,
+      status: req.body.status || 'active',
+      isActive: isActiveVal,
     });
 
     await newProduct.save();
@@ -1517,9 +1560,11 @@ router.post('/products', upload.array('images', 4), async (req, res) => {
     });
   } catch (error) {
     console.error('[ADMIN CREATE PRODUCT ERROR]:', error);
+    const errMsg = error.message || 'Failed to create product.';
     return res.status(500).json({
       success: false,
-      error: error.message || 'Failed to create product.',
+      message: errMsg,
+      error: errMsg,
     });
   }
 });
@@ -1528,7 +1573,7 @@ router.post('/products', upload.array('images', 4), async (req, res) => {
  * PUT /api/admin/products/:id
  * Update product with image upload and multipart support
  */
-router.put('/products/:id', upload.array('images', 4), async (req, res) => {
+router.put('/products/:id', handleProductUpload, async (req, res) => {
   try {
     const { id } = req.params;
     const product = await Product.findById(id);
@@ -4225,6 +4270,19 @@ router.put('/settings', async (req, res) => {
     console.error('[Admin Settings PUT Error]:', err);
     return res.status(500).json({ success: false, error: 'Failed to save settings.' });
   }
+});
+
+// Router-level upload & validation error handler (always returns clean JSON)
+router.use((err, req, res, next) => {
+  if (!err) return next();
+  const isSizeErr = err.code === 'LIMIT_FILE_SIZE';
+  const status = err.status || (isSizeErr ? 413 : (err.name === 'MulterError' || /image/i.test(err.message) ? 400 : 500));
+  const msg = isSizeErr ? 'Image file is too large (max limit exceeded).' : (err.message || 'Admin request failed.');
+  return res.status(status).json({
+    success: false,
+    message: msg,
+    error: msg,
+  });
 });
 
 module.exports = router;

@@ -149,6 +149,11 @@ const productSchema = new mongoose.Schema(
       default: 50,
       min: 0,
     },
+    status: {
+      type: String,
+      default: 'active',
+      trim: true,
+    },
     isActive: {
       type: Boolean,
       default: true,
