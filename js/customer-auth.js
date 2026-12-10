@@ -456,8 +456,66 @@
     });
   });
 
-  // 6. Google Identity Services Setup & Graceful Fallback
+  // 6. Google Identity Services Setup (FedCM-immune official renderButton + non-FedCM fallback)
   let googleConfig = { googleClientId: '' };
+  let googleGsiInitialized = false;
+
+  function renderGoogleOverlayButton() {
+    const overlayEl = document.getElementById('googleRenderBtnOverlay');
+    const wrapEl = document.getElementById('googleBtnWrap') || googleBtn;
+    if (!overlayEl || !wrapEl) return;
+    if (!(window.google && window.google.accounts && window.google.accounts.id)) return;
+
+    const measured = Math.round(wrapEl.getBoundingClientRect().width || wrapEl.offsetWidth || 356);
+    const btnWidth = Math.min(400, Math.max(240, measured));
+
+    overlayEl.innerHTML = '';
+    window.google.accounts.id.renderButton(overlayEl, {
+      type: 'standard',
+      theme: 'outline',
+      size: 'large',
+      shape: 'rectangular',
+      text: 'continue_with',
+      width: btnWidth,
+    });
+    overlayEl.style.pointerEvents = 'auto';
+  }
+
+  function mountGoogleIdentity() {
+    if (!(window.google && window.google.accounts && window.google.accounts.id)) return false;
+    const clientId = (googleConfig && googleConfig.googleClientId || '').trim();
+    if (!clientId) return false;
+
+    if (!googleGsiInitialized) {
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleResponse,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        use_fedcm_for_prompt: false,
+        itp_support: true,
+      });
+      googleGsiInitialized = true;
+    }
+
+    renderGoogleOverlayButton();
+    return true;
+  }
+
+  function setGoogleBtnBusy(isBusy) {
+    const wrapEl = document.getElementById('googleBtnWrap');
+    const overlayEl = document.getElementById('googleRenderBtnOverlay');
+    if (googleBtn) {
+      googleBtn.style.opacity = isBusy ? '0.7' : '1';
+      googleBtn.style.pointerEvents = isBusy ? 'none' : 'auto';
+    }
+    if (wrapEl) {
+      wrapEl.style.opacity = isBusy ? '0.7' : '1';
+    }
+    if (overlayEl && googleGsiInitialized) {
+      overlayEl.style.pointerEvents = isBusy ? 'none' : 'auto';
+    }
+  }
 
   async function initGoogleAuth() {
     try {
@@ -467,44 +525,65 @@
       }
     } catch (_) { }
 
-    if (googleBtn) {
-      if (googleConfig && googleConfig.googleClientId && googleConfig.googleClientId.trim()) {
-        // Load GIS script dynamically
-        if (!document.getElementById('google-gsi-script')) {
-          const script = document.createElement('script');
+    if (!googleBtn) return;
+
+    if (googleConfig && googleConfig.googleClientId && googleConfig.googleClientId.trim()) {
+      // Secondary fallback click handler (in case overlay hasn't mounted or iframe is blocked)
+      if (!googleBtn.dataset.gisFallbackBound) {
+        googleBtn.dataset.gisFallbackBound = '1';
+        googleBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (mountGoogleIdentity() && window.google && window.google.accounts && window.google.accounts.id) {
+            try {
+              window.google.accounts.id.prompt((notification) => {
+                if (notification && (notification.isNotDisplayed() || notification.isSkippedMoment())) {
+                  const overlayEl = document.getElementById('googleRenderBtnOverlay');
+                  if (!overlayEl || overlayEl.childElementCount === 0) {
+                    showAlert('Google Sign-In prompt could not open. Please allow popups or sign in with email below.');
+                  }
+                }
+              });
+            } catch (_) {
+              showAlert('Google Sign-In prompt was blocked by browser settings. Please try email sign-in below.');
+            }
+          }
+        });
+      }
+
+      if (!mountGoogleIdentity()) {
+        let script = document.getElementById('google-gsi-script');
+        if (!script) {
+          script = document.createElement('script');
           script.id = 'google-gsi-script';
           script.src = 'https://accounts.google.com/gsi/client';
           script.async = true;
           script.defer = true;
-          script.onload = () => {
-            if (window.google && window.google.accounts && window.google.accounts.id) {
-              window.google.accounts.id.initialize({
-                client_id: googleConfig.googleClientId,
-                callback: handleGoogleResponse,
-              });
-              // Custom trigger on button click
-              googleBtn.addEventListener('click', (e) => {
-                e.preventDefault();
-                window.google.accounts.id.prompt();
-              });
-            }
-          };
+          script.onload = () => mountGoogleIdentity();
           document.head.appendChild(script);
+        } else {
+          script.addEventListener('load', () => mountGoogleIdentity(), { once: true });
         }
-      } else {
-        // Graceful Fallback: GOOGLE_CLIENT_ID not configured
-        googleBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          if (window.hypeAlert) {
-            window.hypeAlert(
-              'Google Sign-In Notice',
-              'Google Sign-In is configured for live domains. To enable local Google Sign-In, please set GOOGLE_CLIENT_ID in server/.env.\n\nYou can sign in or create an account right now with Email & Mobile Number below!'
-            );
-          } else {
-            alert('To enable Google Sign-In, please set GOOGLE_CLIENT_ID in server/.env. You can sign in with Email & Mobile Number.');
-          }
-        });
       }
+
+      let resizeTimer = null;
+      window.addEventListener('resize', () => {
+        if (!googleGsiInitialized) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(renderGoogleOverlayButton, 200);
+      });
+    } else {
+      // Graceful Fallback: GOOGLE_CLIENT_ID not configured
+      googleBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        if (window.hypeAlert) {
+          window.hypeAlert(
+            'Google Sign-In Notice',
+            'Google Sign-In is configured for live domains. To enable local Google Sign-In, please set GOOGLE_CLIENT_ID in server/.env.\n\nYou can sign in or create an account right now with Email & Mobile Number below!'
+          );
+        } else {
+          alert('To enable Google Sign-In, please set GOOGLE_CLIENT_ID in server/.env. You can sign in with Email & Mobile Number.');
+        }
+      });
     }
   }
 
@@ -512,10 +591,7 @@
     if (!response || !response.credential) return;
 
     clearAlerts();
-    if (googleBtn) {
-      googleBtn.style.opacity = '0.7';
-      googleBtn.style.pointerEvents = 'none';
-    }
+    setGoogleBtnBusy(true);
 
     try {
       const res = await fetch(`${API_BASE}/auth/google`, {
@@ -527,6 +603,7 @@
       const data = await res.json();
       if (!res.ok || !data.success) {
         if (res.status === 403 && (data.code === 'ACCOUNT_BLOCKED' || data.blocked === true || (data.message && data.message.includes('suspended')))) {
+          setGoogleBtnBusy(false);
           renderLockoutModal(data.message || data.error);
           return;
         }
@@ -536,10 +613,7 @@
       await completeAuth(data.token, data.user, data.needsPhone);
     } catch (err) {
       showAlert(err.message || 'Google Sign-In error.');
-      if (googleBtn) {
-        googleBtn.style.opacity = '1';
-        googleBtn.style.pointerEvents = 'auto';
-      }
+      setGoogleBtnBusy(false);
     }
   }
 
