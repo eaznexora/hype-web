@@ -1874,12 +1874,14 @@ let pdpGalleryAutoCycleController = null;
 function stopPdpGalleryAutoCycle() {
     if (!pdpGalleryAutoCycleController) return;
     const ctrl = pdpGalleryAutoCycleController;
+    ctrl.swapToken = (ctrl.swapToken || 0) + 1;
     if (ctrl.intervalId) clearInterval(ctrl.intervalId);
     if (ctrl.resumeTimeoutId) clearTimeout(ctrl.resumeTimeoutId);
     if (ctrl.swapTimeoutId) clearTimeout(ctrl.swapTimeoutId);
     if (ctrl.onVisibilityChange) {
         document.removeEventListener('visibilitychange', ctrl.onVisibilityChange);
     }
+    document.querySelectorAll('.pdp-crossfade-underlay').forEach((el) => el.remove());
     pdpGalleryAutoCycleController = null;
 }
 
@@ -1887,6 +1889,7 @@ function wirePdpInteractions() {
     stopPdpGalleryAutoCycle();
 
     const galleryContainer = document.querySelector('.pdp-gallery-container');
+    const mainImageBox = document.querySelector('.pdp-main-image-box');
     const mainImg = document.querySelector('.pdp-main-img');
     const thumbnails = Array.from(document.querySelectorAll('.thumb-img'));
     const dots = Array.from(document.querySelectorAll('.carousel-dots .dot'));
@@ -1895,6 +1898,7 @@ function wirePdpInteractions() {
         intervalId: null,
         resumeTimeoutId: null,
         swapTimeoutId: null,
+        swapToken: 0,
         currentIndex: Math.max(0, thumbnails.findIndex((t) => t.classList.contains('active'))),
         isHovered: false,
         manualPauseUntil: 0,
@@ -1907,26 +1911,88 @@ function wirePdpInteractions() {
         return Boolean(modal && modal.classList.contains('active'));
     }
 
+    function preloadAndDecodeImage(src) {
+        return new Promise((resolve) => {
+            const loader = new Image();
+            loader.onload = () => {
+                if (typeof loader.decode === 'function') {
+                    loader.decode().catch(() => {}).finally(resolve);
+                } else {
+                    resolve();
+                }
+            };
+            loader.onerror = () => resolve();
+            loader.src = src;
+        });
+    }
+
+    async function crossfadeMainImage(targetSrc, isLogoFallback) {
+        if (!mainImg || !targetSrc) return;
+        const token = ++ctrl.swapToken;
+
+        if (mainImg.src === targetSrc) {
+            mainImg.classList.toggle('hype-logo-fallback', Boolean(isLogoFallback));
+            return;
+        }
+
+        await preloadAndDecodeImage(targetSrc);
+        if (token !== ctrl.swapToken || !mainImg.isConnected) return;
+
+        const oldSrc = mainImg.src;
+        const oldWasLogo = mainImg.classList.contains('hype-logo-fallback');
+
+        if (ctrl.swapTimeoutId) clearTimeout(ctrl.swapTimeoutId);
+        if (mainImageBox) {
+            mainImageBox.querySelectorAll('.pdp-crossfade-underlay').forEach((el) => el.remove());
+            if (oldSrc) {
+                const underlay = document.createElement('img');
+                underlay.className = `pdp-crossfade-underlay${oldWasLogo ? ' hype-logo-fallback' : ''}`;
+                underlay.alt = '';
+                underlay.setAttribute('aria-hidden', 'true');
+                underlay.src = oldSrc;
+                mainImageBox.insertBefore(underlay, mainImg);
+                requestAnimationFrame(() => underlay.classList.add('is-fading-out'));
+            }
+        }
+
+        mainImg.classList.add('is-entering');
+        mainImg.classList.toggle('hype-logo-fallback', Boolean(isLogoFallback));
+        mainImg.src = targetSrc;
+        void mainImg.offsetWidth;
+
+        requestAnimationFrame(() => {
+            if (token !== ctrl.swapToken) return;
+            mainImg.classList.remove('is-entering');
+        });
+
+        ctrl.swapTimeoutId = setTimeout(() => {
+            if (mainImageBox) {
+                mainImageBox.querySelectorAll('.pdp-crossfade-underlay').forEach((el) => el.remove());
+            }
+        }, 380);
+    }
+
     function applySlideIndex(rawIdx) {
         if (!mainImg || thumbnails.length === 0) return;
         const idx = ((rawIdx % thumbnails.length) + thumbnails.length) % thumbnails.length;
         const thumb = thumbnails[idx];
         ctrl.currentIndex = idx;
 
-        if (thumb && mainImg.src !== thumb.src) {
-            if (ctrl.swapTimeoutId) clearTimeout(ctrl.swapTimeoutId);
-            mainImg.classList.add('is-swapping');
-            mainImg.classList.toggle('hype-logo-fallback', thumb.classList.contains('hype-logo-fallback-sm'));
-            mainImg.src = thumb.src;
-            ctrl.swapTimeoutId = setTimeout(() => {
-                mainImg.classList.remove('is-swapping');
-            }, 130);
-        } else if (thumb) {
-            mainImg.classList.toggle('hype-logo-fallback', thumb.classList.contains('hype-logo-fallback-sm'));
-        }
-
         thumbnails.forEach((t, i) => t.classList.toggle('active', i === idx));
         dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+
+        if (thumb) {
+            crossfadeMainImage(thumb.src, thumb.classList.contains('hype-logo-fallback-sm'));
+        }
+
+        // Warm next slide in browser cache for instant subsequent crossfade
+        if (thumbnails.length > 1) {
+            const nextThumb = thumbnails[(idx + 1) % thumbnails.length];
+            if (nextThumb && nextThumb.src) {
+                const prefetch = new Image();
+                prefetch.src = nextThumb.src;
+            }
+        }
     }
 
     function clearCycleInterval() {
@@ -1956,10 +2022,10 @@ function wirePdpInteractions() {
                 return;
             }
             applySlideIndex(ctrl.currentIndex + 1);
-        }, 900);
+        }, 2200);
     }
 
-    function pauseForUserInteraction(ms = 4000) {
+    function pauseForUserInteraction(ms = 4500) {
         ctrl.manualPauseUntil = Date.now() + ms;
         clearCycleInterval();
         if (ctrl.resumeTimeoutId) clearTimeout(ctrl.resumeTimeoutId);
@@ -1972,21 +2038,21 @@ function wirePdpInteractions() {
     ctrl.startIfReady = startCycleInterval;
     ctrl.pauseNow = clearCycleInterval;
 
-    // Thumbnail click to swap image, update dots, and pause auto-cycle for 4s
+    // Thumbnail click to swap image, update dots, and pause auto-cycle for 4.5s
     thumbnails.forEach((thumb, idx) => {
         thumb.addEventListener('click', () => {
             const parsedIdx = parseInt(thumb.getAttribute('data-index') || String(idx), 10);
             applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
-            pauseForUserInteraction(4000);
+            pauseForUserInteraction(4500);
         });
     });
 
-    // Mobile carousel dots click to jump image and pause auto-cycle for 4s
+    // Mobile carousel dots click to jump image and pause auto-cycle for 4.5s
     dots.forEach((dot, idx) => {
         dot.addEventListener('click', () => {
             const parsedIdx = parseInt(dot.getAttribute('data-index') || String(idx), 10);
             applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
-            pauseForUserInteraction(4000);
+            pauseForUserInteraction(4500);
         });
     });
 
@@ -2000,7 +2066,7 @@ function wirePdpInteractions() {
             startCycleInterval();
         });
         galleryContainer.addEventListener('touchstart', () => {
-            pauseForUserInteraction(4000);
+            pauseForUserInteraction(4500);
         }, { passive: true });
     }
 
@@ -2027,16 +2093,14 @@ function wirePdpInteractions() {
             }
             const varImg = btn.getAttribute('data-variant-img');
             if (mainImg && varImg && !varImg.includes('assets/images/logo.png')) {
-                mainImg.classList.remove('hype-logo-fallback');
-                mainImg.src = varImg;
-                const matchIdx = thumbnails.findIndex((t) => t.src === mainImg.src);
+                const matchIdx = thumbnails.findIndex((t) => t.src === varImg);
                 if (matchIdx >= 0) {
-                    ctrl.currentIndex = matchIdx;
-                    thumbnails.forEach((t, i) => t.classList.toggle('active', i === matchIdx));
-                    dots.forEach((d, i) => d.classList.toggle('active', i === matchIdx));
+                    applySlideIndex(matchIdx);
+                } else {
+                    crossfadeMainImage(varImg, false);
                 }
             }
-            pauseForUserInteraction(4000);
+            pauseForUserInteraction(4500);
         });
     });
 
