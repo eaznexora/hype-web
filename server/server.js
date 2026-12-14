@@ -23,6 +23,13 @@ const cartActivityRoutes = require('./routes/cartActivity');
 const publicRoutes = require('./routes/public');
 const Product = require('./models/Product');
 
+let sharpLib = null;
+try {
+  sharpLib = require('sharp');
+} catch (_) {
+  sharpLib = null;
+}
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -113,10 +120,15 @@ app.use('/api/cart-activity', cartActivityRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api', publicRoutes);
 
-// Server-Side Open Graph / Social Link Preview Injection for shared PDP links
+// Server-Side Open Graph / Social Link Preview Injection & Cached OG Image Endpoint
 // Crawlers (WhatsApp, Instagram, Telegram, iMessage, X) do not run client JS, so we inject
-// product OG meta tags into products.html / pages/products.html before express.static serves them.
+// product OG meta tags at the very top of <head> and serve compressed same-origin OG images.
 const pdpTemplateCache = new Map();
+const ogImageCache = new Map();
+const OG_IMAGE_CACHE_MAX = 150;
+const OG_IMAGE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const PROJECT_ROOT_DIR = path.resolve(__dirname, '..');
+const FALLBACK_LOGO_PATH = path.join(PROJECT_ROOT_DIR, 'assets', 'images', 'logo.png');
 
 function escapeHtmlAttr(str) {
   return String(str || '')
@@ -135,68 +147,240 @@ function encodeUrlSegmentSafe(seg) {
   return encodeURIComponent(decoded).replace(/'/g, '%27').replace(/"/g, '%22');
 }
 
-function resolveAbsoluteOgImageUrl(rawImg, baseUrl) {
-  const cleanBase = String(baseUrl || 'https://horologeroyale.com/hype').replace(/\/+$/, '');
-  const fallbackUrl = `${cleanBase}/assets/images/logo.png`;
-  let raw = '';
-  if (typeof rawImg === 'string') raw = rawImg.trim();
-  else if (rawImg && typeof rawImg === 'object' && rawImg.url) raw = String(rawImg.url).trim();
-  if (!raw) return fallbackUrl;
+function extractPrimaryProductImage(product) {
+  if (!product) return '';
+  const candidates = [
+    product.seo && product.seo.ogImage,
+    Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : '',
+    product.image,
+    Array.isArray(product.variants) && product.variants[0] && Array.isArray(product.variants[0].images)
+      ? product.variants[0].images[0]
+      : '',
+  ];
+  for (const item of candidates) {
+    if (typeof item === 'string' && item.trim()) return item.trim();
+    if (item && typeof item === 'object' && typeof item.url === 'string' && item.url.trim()) {
+      return item.url.trim();
+    }
+  }
+  return '';
+}
 
-  if (/^https?:\/\//i.test(raw)) {
+function getCachedOgImage(key) {
+  const entry = ogImageCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    ogImageCache.delete(key);
+    return null;
+  }
+  // Refresh LRU recency
+  ogImageCache.delete(key);
+  ogImageCache.set(key, entry);
+  return entry;
+}
+
+function setCachedOgImage(key, value) {
+  if (ogImageCache.has(key)) {
+    ogImageCache.delete(key);
+  }
+  ogImageCache.set(key, {
+    buffer: value.buffer,
+    contentType: value.contentType,
+    expiresAt: Date.now() + OG_IMAGE_CACHE_TTL_MS,
+  });
+  while (ogImageCache.size > OG_IMAGE_CACHE_MAX) {
+    const oldestKey = ogImageCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    ogImageCache.delete(oldestKey);
+  }
+}
+
+function detectImageMime(hintPathOrUrl, headerMime, buf) {
+  if (buf && buf.length >= 12) {
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+    if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';
+    if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+    if (buf.subarray(0, 4).toString('ascii') === 'GIF8') return 'image/gif';
+    if (buf.subarray(4, 12).toString('ascii') === 'ftypavif') return 'image/avif';
+    const headTxt = buf.subarray(0, 128).toString('utf8').trimStart();
+    if (headTxt.startsWith('<svg') || headTxt.startsWith('<?xml')) return 'image/svg+xml';
+  }
+  if (headerMime && String(headerMime).toLowerCase().startsWith('image/')) {
+    return String(headerMime).split(';')[0].trim().toLowerCase();
+  }
+  const clean = String(hintPathOrUrl || '').split('?')[0].toLowerCase();
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg') || clean.endsWith('.jfif')) return 'image/jpeg';
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.avif')) return 'image/avif';
+  if (clean.endsWith('.svg')) return 'image/svg+xml';
+  return 'image/png';
+}
+
+function resolveLocalAssetPath(rawPath) {
+  let cleaned = String(rawPath || '').trim().split('?')[0].split('#')[0];
+  if (!cleaned) return null;
+
+  if (/^https?:\/\//i.test(cleaned)) {
     try {
-      const u = new URL(raw);
-      u.pathname = u.pathname
-        .split('/')
-        .map((seg) => (seg ? encodeUrlSegmentSafe(seg) : ''))
-        .join('/');
-      if (u.hostname.includes('horologeroyale.com')) u.protocol = 'https:';
-      return u.toString();
+      const parsed = new URL(cleaned);
+      if (
+        !parsed.hostname.includes('horologeroyale.com') &&
+        !parsed.hostname.includes('localhost') &&
+        !parsed.hostname.includes('127.0.0.1')
+      ) {
+        return null;
+      }
+      cleaned = parsed.pathname || '';
     } catch (_) {
-      return raw.replace(/ /g, '%20').replace(/'/g, '%27').replace(/"/g, '%22');
+      return null;
     }
   }
 
-  let cleaned = raw.replace(/^(\.\.\/|\.\/)+/, '').replace(/^\/+/, '');
+  cleaned = cleaned.replace(/^(\.\.\/|\.\/)+/, '').replace(/^\/+/, '');
   if (cleaned.startsWith('hype/')) {
     cleaned = cleaned.slice('hype/'.length);
   }
-  if (!cleaned) return fallbackUrl;
 
-  const encodedPath = cleaned
-    .split('/')
-    .filter(Boolean)
-    .map(encodeUrlSegmentSafe)
-    .join('/');
+  const attempts = [cleaned];
+  try {
+    const decoded = decodeURIComponent(cleaned);
+    if (decoded !== cleaned) attempts.push(decoded);
+  } catch (_) {}
 
-  return `${cleanBase}/${encodedPath}`;
+  for (const rel of attempts) {
+    const absPath = path.resolve(PROJECT_ROOT_DIR, rel);
+    if (!absPath.startsWith(PROJECT_ROOT_DIR + path.sep)) continue;
+    if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
+      return absPath;
+    }
+  }
+  return null;
+}
+
+async function fetchRemoteImageBuffer(urlStr) {
+  let targetUrl = urlStr;
+  try {
+    const u = new URL(urlStr);
+    u.pathname = u.pathname
+      .split('/')
+      .map((seg) => (seg ? encodeUrlSegmentSafe(seg) : ''))
+      .join('/');
+    targetUrl = u.toString();
+  } catch (_) {
+    targetUrl = urlStr.replace(/ /g, '%20').replace(/'/g, '%27').replace(/"/g, '%22');
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(targetUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; HypeOgImageFetcher/1.0)',
+        Accept: 'image/*,*/*;q=0.8',
+      },
+    });
+    if (!res.ok) return null;
+    const cType = String(res.headers.get('content-type') || '').toLowerCase();
+    if (cType && !cType.startsWith('image/') && !cType.includes('octet-stream')) {
+      return null;
+    }
+    const arrBuf = await res.arrayBuffer();
+    const buf = Buffer.from(arrBuf);
+    if (!buf.length) return null;
+    return {
+      buffer: buf,
+      contentType: detectImageMime(targetUrl, cType, buf),
+    };
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function buildProcessedOgImage(rawImg) {
+  let loaded = null;
+
+  if (rawImg) {
+    const localFile = resolveLocalAssetPath(rawImg);
+    if (localFile) {
+      const buf = await fs.promises.readFile(localFile);
+      loaded = {
+        buffer: buf,
+        contentType: detectImageMime(localFile, '', buf),
+      };
+    } else if (/^https?:\/\//i.test(rawImg)) {
+      loaded = await fetchRemoteImageBuffer(rawImg);
+    }
+  }
+
+  if (!loaded) {
+    const logoBuf = await fs.promises.readFile(FALLBACK_LOGO_PATH);
+    loaded = {
+      buffer: logoBuf,
+      contentType: detectImageMime(FALLBACK_LOGO_PATH, 'image/png', logoBuf),
+    };
+  }
+
+  if (sharpLib) {
+    try {
+      const jpegBuf = await sharpLib(loaded.buffer)
+        .rotate()
+        .resize(800, 800, {
+          fit: 'contain',
+          background: { r: 255, g: 255, b: 255, alpha: 1 },
+        })
+        .flatten({ background: { r: 255, g: 255, b: 255 } })
+        .jpeg({ quality: 80 })
+        .toBuffer();
+      return { buffer: jpegBuf, contentType: 'image/jpeg' };
+    } catch (sharpErr) {
+      console.warn('[OG IMAGE SHARP FALLBACK]:', sharpErr.message);
+    }
+  }
+
+  return loaded;
+}
+
+function resolvePublicStorefrontBase(req) {
+  const rawHost = String(req.get('x-forwarded-host') || req.get('host') || 'horologeroyale.com')
+    .split(',')[0]
+    .trim();
+  const isLocalHost = rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1');
+  if (process.env.PUBLIC_STOREFRONT_URL) {
+    return process.env.PUBLIC_STOREFRONT_URL.replace(/\/+$/, '');
+  }
+  if (isLocalHost || rawHost.includes('horologeroyale.com')) {
+    return 'https://horologeroyale.com/hype';
+  }
+  return `https://${rawHost}`;
 }
 
 function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
   const cleanBase = String(baseUrl || 'https://horologeroyale.com/hype').replace(/\/+$/, '');
-  const slugVal = String((product && product.slug) || '').trim();
+  const slugVal = String((product && (product.slug || product._id)) || '').trim();
   const pageRelPath = String(reqPath || '').includes('/pages/') ? 'pages/products.html' : 'products.html';
   const shareUrl = slugVal
     ? `${cleanBase}/${pageRelPath}?slug=${encodeURIComponent(slugVal)}`
     : `${cleanBase}/${pageRelPath}`;
 
-  const rawPrimaryImg =
-    (product.seo && product.seo.ogImage) ||
-    (Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : '') ||
-    product.image ||
-    (Array.isArray(product.variants) && product.variants[0] && Array.isArray(product.variants[0].images) ? product.variants[0].images[0] : '');
+  const ogImageUrl = slugVal
+    ? `${cleanBase}/api/og-image?slug=${encodeURIComponent(slugVal)}`
+    : `${cleanBase}/api/og-image`;
 
-  const ogImageUrl = resolveAbsoluteOgImageUrl(rawPrimaryImg, cleanBase);
-  const productName = String(product.name || 'HYPE Product').trim();
-  const titleText = (product.seo && product.seo.metaTitle && product.seo.metaTitle.trim())
+  const productName = String((product && product.name) || 'HYPE Product').trim();
+  const titleText = (product && product.seo && product.seo.metaTitle && product.seo.metaTitle.trim())
     ? product.seo.metaTitle.trim()
     : `${productName} | HYPE`;
 
-  const priceNum = Number(product.price);
+  const priceNum = Number(product && product.price);
   const priceLabel = Number.isFinite(priceNum) && priceNum > 0
     ? `₹${priceNum.toLocaleString('en-IN')}`
     : '';
-  const rawDesc = String((product.seo && product.seo.metaDescription) || product.description || '')
+  const rawDesc = String((product && product.seo && product.seo.metaDescription) || (product && product.description) || '')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -204,7 +388,7 @@ function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
     ? `Shop ${productName} at HYPE — ${priceLabel}. Wear Your Own Hype.`
     : `Shop ${productName} at HYPE — Wear Your Own Hype.`;
   let descText = rawDesc
-    ? (priceLabel && !(product.seo && product.seo.metaDescription) ? `${priceLabel} — ${rawDesc}` : rawDesc)
+    ? (priceLabel && !(product && product.seo && product.seo.metaDescription) ? `${priceLabel} — ${rawDesc}` : rawDesc)
     : fallbackDesc;
   if (descText.length > 180) {
     descText = `${descText.slice(0, 177).trim()}...`;
@@ -220,8 +404,9 @@ function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
     `<meta property="og:url" content="${escapeHtmlAttr(shareUrl)}">`,
     `<meta property="og:image" content="${escapeHtmlAttr(ogImageUrl)}">`,
     `<meta property="og:image:secure_url" content="${escapeHtmlAttr(ogImageUrl)}">`,
-    `<meta property="og:image:width" content="1200">`,
-    `<meta property="og:image:height" content="1200">`,
+    `<meta property="og:image:type" content="image/jpeg">`,
+    `<meta property="og:image:width" content="800">`,
+    `<meta property="og:image:height" content="800">`,
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(titleText)}">`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(descText)}">`,
@@ -229,15 +414,61 @@ function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
   ].join('\n    ');
 
   let out = htmlTemplate
-    .replace(/<title>[\s\S]*?<\/title>/i, '')
+    .replace(/<title>[\s\S]*?<\/title>/gi, '')
     .replace(/<meta\s+(?:name|property)=["'](?:description|og:[^"']+|twitter:[^"']+)["'][^>]*>\s*/gi, '');
 
-  if (/<\/head>/i.test(out)) {
+  if (/<head[^>]*>/i.test(out)) {
+    out = out.replace(/<head([^>]*)>/i, `<head$1>\n    ${ogBlock}`);
+  } else if (/<\/head>/i.test(out)) {
     out = out.replace(/<\/head>/i, `    ${ogBlock}\n</head>`);
   } else {
     out = `${ogBlock}\n${out}`;
   }
   return out;
+}
+
+async function handleOgImage(req, res) {
+  try {
+    const slug = String((req.query && req.query.slug) || '').trim();
+    const cacheKey = slug ? slug.toLowerCase() : '__default_logo__';
+
+    const cached = getCachedOgImage(cacheKey);
+    if (cached) {
+      res.set('Cache-Control', 'public, max-age=21600');
+      res.set('Content-Type', cached.contentType);
+      return res.send(cached.buffer);
+    }
+
+    let rawPrimaryImg = '';
+    if (slug && mongoose.connection.readyState === 1) {
+      const slugLower = slug.toLowerCase();
+      const filter = mongoose.Types.ObjectId.isValid(slug)
+        ? { $or: [{ slug: slugLower }, { _id: slug }], isActive: { $ne: false }, isVisible: { $ne: false } }
+        : { slug: slugLower, isActive: { $ne: false }, isVisible: { $ne: false } };
+
+      const product = await Product.findOne(filter)
+        .select('slug images image variants seo')
+        .lean();
+      rawPrimaryImg = extractPrimaryProductImage(product);
+    }
+
+    const processed = await buildProcessedOgImage(rawPrimaryImg);
+    setCachedOgImage(cacheKey, processed);
+
+    res.set('Cache-Control', 'public, max-age=21600');
+    res.set('Content-Type', processed.contentType);
+    return res.send(processed.buffer);
+  } catch (err) {
+    console.warn('[OG IMAGE ERROR]:', err.message);
+    try {
+      const logoBuf = await fs.promises.readFile(FALLBACK_LOGO_PATH);
+      res.set('Cache-Control', 'public, max-age=300');
+      res.set('Content-Type', 'image/png');
+      return res.send(logoBuf);
+    } catch (_) {
+      return res.status(404).end();
+    }
+  }
 }
 
 async function handlePdpOpenGraph(req, res, next) {
@@ -262,8 +493,8 @@ async function handlePdpOpenGraph(req, res, next) {
 
     const isPagesRoute = req.path.includes('/pages/');
     const htmlPath = isPagesRoute
-      ? path.join(__dirname, '..', 'pages', 'products.html')
-      : path.join(__dirname, '..', 'products.html');
+      ? path.join(PROJECT_ROOT_DIR, 'pages', 'products.html')
+      : path.join(PROJECT_ROOT_DIR, 'products.html');
 
     const stat = await fs.promises.stat(htmlPath);
     let cached = pdpTemplateCache.get(htmlPath);
@@ -273,16 +504,7 @@ async function handlePdpOpenGraph(req, res, next) {
       pdpTemplateCache.set(htmlPath, cached);
     }
 
-    const rawHost = String(req.get('x-forwarded-host') || req.get('host') || 'horologeroyale.com')
-      .split(',')[0]
-      .trim();
-    const isLocalHost = rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1');
-    const baseUrl = process.env.PUBLIC_STOREFRONT_URL
-      ? process.env.PUBLIC_STOREFRONT_URL.replace(/\/+$/, '')
-      : (isLocalHost || rawHost.includes('horologeroyale.com')
-          ? 'https://horologeroyale.com/hype'
-          : `https://${rawHost}`);
-
+    const baseUrl = resolvePublicStorefrontBase(req);
     const html = injectPdpOgTags(cached.content, product, req.path, baseUrl);
     res.set('Cache-Control', 'public, max-age=60');
     return res.type('html').send(html);
@@ -292,6 +514,7 @@ async function handlePdpOpenGraph(req, res, next) {
   }
 }
 
+app.get(['/api/og-image', '/hype/api/og-image'], handleOgImage);
 app.get(['/products.html', '/pages/products.html', '/hype/products.html', '/hype/pages/products.html'], handlePdpOpenGraph);
 
 // Static Frontend & Admin Files
