@@ -1360,18 +1360,37 @@ function formatColorName(str) {
         .join(' ');
 }
 
-function resolveProductImageUrl(path) {
+function extractRawImagePath(entry) {
+    if (!entry) return '';
+    if (typeof entry === 'string') return entry.trim();
+    if (typeof entry === 'object') {
+        const candidate = entry.url || entry.src || entry.path || entry.image || '';
+        return typeof candidate === 'string' ? candidate.trim() : '';
+    }
+    return '';
+}
+
+function encodeSpecialPathChars(str) {
+    if (!str || typeof str !== 'string') return '';
+    // Avoid double-encoding strings that already carry percent-escapes
+    if (/%[0-9A-Fa-f]{2}/.test(str)) {
+        return str.replace(/ /g, '%20').replace(/'/g, '%27').replace(/"/g, '%22');
+    }
+    return str.replace(/ /g, '%20').replace(/'/g, '%27').replace(/"/g, '%22');
+}
+
+function resolveProductImageUrl(entry) {
     const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
     const prefix = isPagesDir ? '../' : '';
-    if (!path || typeof path !== 'string') {
-        return prefix + 'assets/images/logo.png';
-    }
-    const trimmed = path.trim();
+    const trimmed = extractRawImagePath(entry);
     if (!trimmed) {
         return prefix + 'assets/images/logo.png';
     }
+    if (trimmed.startsWith('//')) {
+        return 'https:' + encodeSpecialPathChars(trimmed);
+    }
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
-        return trimmed;
+        return encodeSpecialPathChars(trimmed);
     }
     let clean = trimmed
         .replace(/^\/hype\//i, '')
@@ -1379,9 +1398,12 @@ function resolveProductImageUrl(path) {
         .replace(/^\/+/, '');
 
     if (!clean.startsWith('assets/') && !clean.startsWith('uploads/')) {
-        clean = 'assets/' + clean;
+        // Bare image filename vs nested assets subfolder
+        clean = clean.indexOf('/') === -1
+            ? 'assets/images/products/' + clean
+            : 'assets/' + clean;
     }
-    return prefix + clean;
+    return prefix + encodeSpecialPathChars(clean);
 }
 
 function normalizeProductImagePath(path) {
@@ -1484,6 +1506,7 @@ async function initProductDetailPage() {
     const slug = urlParams.get('slug') || urlParams.get('product') || urlParams.get('id');
 
     let product = null;
+    let relatedProducts = [];
 
     try {
         const pdpApiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
@@ -1505,6 +1528,9 @@ async function initProductDetailPage() {
                     product = data.data[0];
                 } else if (Array.isArray(data.products) && data.products.length > 0) {
                     product = data.products[0];
+                }
+                if (Array.isArray(data.related)) {
+                    relatedProducts = data.related;
                 }
             }
         }
@@ -1532,42 +1558,45 @@ async function initProductDetailPage() {
         return;
     }
 
-    // Ensure wrapper is visible
+    // Expose hydrated product globally for cart.js and keep wrapper visible
+    window.currentPdpProduct = product;
     pdpWrapper.style.opacity = '1';
     pdpWrapper.style.visibility = 'visible';
 
-    // 1. Gallery Images (Hero & Thumbnails): check product.images, variants/colorVariants images, product.image, then HYPE logo
-    const prodImgList = Array.isArray(product.images) ? product.images.filter((img) => typeof img === 'string' && img.trim()) : [];
+    // 1. Gallery Images (Hero & Thumbnails): collect valid URLs from product.images, variants/colorVariants, product.image, then HYPE logo
+    const collectValidImgs = (arr) => (Array.isArray(arr) ? arr.map(extractRawImagePath).filter(Boolean) : []);
+    const prodImgList = collectValidImgs(product.images);
     const variantImgList = [];
     if (Array.isArray(product.variants)) {
         product.variants.forEach((v) => {
-            if (v && Array.isArray(v.images)) {
-                v.images.forEach((img) => {
-                    if (typeof img === 'string' && img.trim()) variantImgList.push(img.trim());
-                });
-            }
+            if (!v) return;
+            collectValidImgs(v.images).forEach((s) => variantImgList.push(s));
+            const single = extractRawImagePath(v.image);
+            if (single) variantImgList.push(single);
         });
     }
     if (Array.isArray(product.colorVariants)) {
         product.colorVariants.forEach((v) => {
-            if (v && Array.isArray(v.images)) {
-                v.images.forEach((img) => {
-                    if (typeof img === 'string' && img.trim()) variantImgList.push(img.trim());
-                });
-            }
+            if (!v) return;
+            collectValidImgs(v.images).forEach((s) => variantImgList.push(s));
+            const single = extractRawImagePath(v.image);
+            if (single) variantImgList.push(single);
         });
     }
 
     const nonLogoProdImgs = prodImgList.filter((img) => !img.includes('assets/images/logo.png'));
+    const nonLogoVarImgs = variantImgList.filter((img) => !img.includes('assets/images/logo.png'));
+    const singleFallback = extractRawImagePath(product.image);
+
     const rawImages = nonLogoProdImgs.length > 0
         ? nonLogoProdImgs
-        : variantImgList.length > 0
-            ? variantImgList
+        : nonLogoVarImgs.length > 0
+            ? nonLogoVarImgs
             : prodImgList.length > 0
                 ? prodImgList
-                : (product.image && String(product.image).trim() ? [String(product.image).trim()] : ['assets/images/logo.png']);
+                : (singleFallback ? [singleFallback] : ['assets/images/logo.png']);
 
-    const images = rawImages.map(resolveProductImageUrl);
+    const images = Array.from(new Set(rawImages.map(resolveProductImageUrl)));
 
     const mainImg = document.querySelector('.pdp-main-img');
     const thumbnailsContainer = document.querySelector('.pdp-thumbnails');
@@ -1731,21 +1760,28 @@ async function initProductDetailPage() {
         }
     }
 
-    // 6. Colour Swatches
+    // 6. Colour Swatches (preserve main gallery photo if swatch has no dedicated image)
     const swatchesContainer = document.querySelector('.color-swatches-row');
     const colorLabel = document.getElementById('selectedColorName');
     if (swatchesContainer && Array.isArray(product.colorVariants) && product.colorVariants.length > 0) {
         swatchesContainer.innerHTML = product.colorVariants
             .map((c, i) => {
-                const isLight = isColorLight(c.hex || c.name);
+                const rawName = (c && c.name && String(c.name).trim() !== '[]') ? String(c.name).trim() : '';
+                const labelText = rawName || 'Standard';
+                const isLight = isColorLight((c && c.hex) || labelText);
                 const stroke = isLight ? '#0B1120' : '#FFFFFF';
                 const checkSvg = `<svg class="swatch-check-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
-                return `<button class="color-swatch-btn ${i === 0 ? 'active' : ''}" style="background: ${c.hex};" title="${c.name || c.hex}" data-color="${c.name || c.hex}">${checkSvg}</button>`;
+                const rawVarImg = (c && Array.isArray(c.images) && extractRawImagePath(c.images[0])) || (c && extractRawImagePath(c.image)) || '';
+                const safeVarImg = (rawVarImg && !rawVarImg.includes('assets/images/logo.png')) ? resolveProductImageUrl(rawVarImg) : '';
+                const imgAttr = safeVarImg ? `data-variant-img="${escapePdpHtml(safeVarImg)}"` : '';
+                return `<button class="color-swatch-btn ${i === 0 ? 'active' : ''}" style="background: ${(c && c.hex) || '#111111'};" title="${escapePdpHtml(labelText)}" data-color="${escapePdpHtml(labelText)}" ${imgAttr}>${checkSvg}</button>`;
             })
             .join('');
         if (colorLabel && product.colorVariants[0]) {
-            const rawColor = product.colorVariants[0].name || product.colorVariants[0].hex || '';
-            colorLabel.textContent = formatColorName(rawColor);
+            const firstRaw = (product.colorVariants[0].name && String(product.colorVariants[0].name).trim() !== '[]')
+                ? product.colorVariants[0].name
+                : 'Standard';
+            colorLabel.textContent = formatColorName(firstRaw);
         }
     }
 
@@ -1782,6 +1818,53 @@ async function initProductDetailPage() {
         }
     }
 
+    // 9. Hydrate Related Products Grid on PDP if API returned related items
+    const relatedGrid = pdpWrapper.querySelector('.products-section .products-grid');
+    if (relatedGrid && Array.isArray(relatedProducts) && relatedProducts.length > 0) {
+        const logoFallback = resolveProductImageUrl('assets/images/logo.png');
+        const isPagesDir = window.location.pathname.indexOf('/pages/') !== -1;
+        const productsPageHref = isPagesDir ? 'products.html' : 'products.html';
+        relatedGrid.innerHTML = relatedProducts
+            .map((rp) => {
+                const rawRelImg = (Array.isArray(rp.images) && extractRawImagePath(rp.images[0])) || extractRawImagePath(rp.image) || 'assets/images/logo.png';
+                const imgUrl = resolveProductImageUrl(rawRelImg);
+                const isLogo = imgUrl.includes('assets/images/logo.png');
+                const rpSlug = encodeURIComponent(rp.slug || rp._id || '');
+                const rpPrice = Number(rp.price || 0).toLocaleString('en-IN');
+                const rpOrig = rp.originalPrice && rp.originalPrice > rp.price
+                    ? `<span class="price-old">₹${Number(rp.originalPrice).toLocaleString('en-IN')}</span>`
+                    : '';
+                return `
+                    <div class="product-card" data-slug="${escapePdpHtml(rp.slug || '')}">
+                        <a href="${productsPageHref}?slug=${rpSlug}" class="product-image-box">
+                            <img src="${imgUrl}" class="${isLogo ? 'hype-logo-fallback' : ''}" alt="${escapePdpHtml(rp.name)}" loading="lazy" onerror="this.onerror=null;this.src='${logoFallback}';this.classList.add('hype-logo-fallback');">
+                        </a>
+                        <div class="product-details">
+                            <div class="product-name"><a href="${productsPageHref}?slug=${rpSlug}">${escapePdpHtml(rp.name)}</a></div>
+                            <div class="product-rating-row">
+                                <span class="star-badge"></span>
+                                <span>${rp.ratingAverage !== undefined ? rp.ratingAverage : 4.8}</span>
+                                <span class="rating-count">(${rp.ratingCount !== undefined ? rp.ratingCount : 24})</span>
+                            </div>
+                            <div class="product-action-row">
+                                <div class="price-box-horizontal">
+                                    <span class="price-current">₹${rpPrice}</span>
+                                    ${rpOrig}
+                                </div>
+                                <button class="add-to-cart-btn" data-product-id="${escapePdpHtml(rp._id || rp.id || '')}" title="Add to cart">
+                                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M8 3.33334V12.6667" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+                                        <path d="M3.33334 8H12.6667" stroke="#000000" stroke-width="2" stroke-linecap="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            })
+            .join('');
+    }
+
     wirePdpInteractions();
     pdpWrapper.classList.remove('pdp-loading');
 }
@@ -1808,7 +1891,7 @@ function wirePdpInteractions() {
         });
     });
 
-    // Color Swatch Selection
+    // Color Swatch Selection (only swap main image when swatch carries a valid non-empty variant photo)
     const colorLabel = document.getElementById('selectedColorName');
     document.querySelectorAll('.color-swatch-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1817,6 +1900,11 @@ function wirePdpInteractions() {
             const colorName = btn.getAttribute('data-color') || btn.getAttribute('title');
             if (colorLabel && colorName) {
                 colorLabel.textContent = formatColorName(colorName);
+            }
+            const varImg = btn.getAttribute('data-variant-img');
+            if (mainImg && varImg && !varImg.includes('assets/images/logo.png')) {
+                mainImg.classList.remove('hype-logo-fallback');
+                mainImg.src = varImg;
             }
         });
     });
@@ -3354,15 +3442,7 @@ async function initHomepageAlternatingFlow() {
         : '/hype/api';
 
     function formatAsset(path) {
-        if (!path) return prefix + 'assets/images/logo.png';
-        if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('data:')) {
-            return path;
-        }
-        let clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
-        if (!clean.startsWith('assets/')) {
-            clean = 'assets/' + clean;
-        }
-        return prefix + clean;
+        return resolveProductImageUrl(path);
     }
 
     function formatRedirect(url) {
