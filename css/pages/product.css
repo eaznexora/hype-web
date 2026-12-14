@@ -42,7 +42,7 @@
 @media (min-width: 1024px) {
     .pdp-top-section {
         display: grid;
-        grid-template-columns: 1.1fr 1fr;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
         gap: 30px;
         align-items: start;
     }
@@ -53,12 +53,15 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
 }
 
 @media (min-width: 1024px) {
     .pdp-gallery-container {
         display: grid;
-        grid-template-columns: 90px 1fr;
+        grid-template-columns: 90px minmax(0, 1fr);
         gap: 16px;
     }
 }
@@ -96,6 +99,7 @@
 .pdp-main-image-box {
     position: relative;
     width: 100%;
+    min-width: 0;
     aspect-ratio: 1 / 1;
     border-radius: 20px;
     overflow: hidden;
@@ -204,6 +208,8 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .pdp-desktop-badge {
@@ -400,19 +406,17 @@ button.color-swatch-btn.active,
 
 .size-grid {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-}
-
-.size-grid::-webkit-scrollbar {
-    display: none;
+    max-width: 100%;
 }
 
 .size-btn {
-    min-width: 46px;
-    height: 34px;
+    min-width: 48px;
+    height: 36px;
+    padding: 0 12px;
+    flex: 0 0 auto;
+    white-space: nowrap;
     border-radius: 8px;
     border: 1px solid #FFEABD;
     background: transparent;
@@ -420,7 +424,7 @@ button.color-swatch-btn.active,
     font-weight: 600;
     font-size: 13px;
     cursor: pointer;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     transition: all 0.15s ease;

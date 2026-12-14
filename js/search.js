@@ -1360,17 +1360,32 @@ function formatColorName(str) {
         .join(' ');
 }
 
-function normalizeProductImagePath(path) {
-    if (!path) {
-        const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
-        return (isPagesDir ? '../' : '') + 'assets/images/logo.png';
-    }
+function resolveProductImageUrl(path) {
     const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
-    let clean = path.replace(/^\.\.\//, '').replace(/^\//, '');
-    if (!clean.startsWith('assets/')) {
+    const prefix = isPagesDir ? '../' : '';
+    if (!path || typeof path !== 'string') {
+        return prefix + 'assets/images/logo.png';
+    }
+    const trimmed = path.trim();
+    if (!trimmed) {
+        return prefix + 'assets/images/logo.png';
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('data:') || trimmed.startsWith('blob:')) {
+        return trimmed;
+    }
+    let clean = trimmed
+        .replace(/^\/hype\//i, '')
+        .replace(/^(?:\.\.\/)+/, '')
+        .replace(/^\/+/, '');
+
+    if (!clean.startsWith('assets/') && !clean.startsWith('uploads/')) {
         clean = 'assets/' + clean;
     }
-    return (isPagesDir ? '../' : '') + clean;
+    return prefix + clean;
+}
+
+function normalizeProductImagePath(path) {
+    return resolveProductImageUrl(path);
 }
 
 // Helper: Inject Live Product SEO Tags onto PDP
@@ -1521,11 +1536,38 @@ async function initProductDetailPage() {
     pdpWrapper.style.opacity = '1';
     pdpWrapper.style.visibility = 'visible';
 
-    // 1. Gallery Images (Hero & Thumbnails)
-    const rawImages = (product.images && product.images.length > 0)
-        ? product.images
-        : (product.image ? [product.image] : ['assets/images/logo.png']);
-    const images = rawImages.map(normalizeProductImagePath);
+    // 1. Gallery Images (Hero & Thumbnails): check product.images, variants/colorVariants images, product.image, then HYPE logo
+    const prodImgList = Array.isArray(product.images) ? product.images.filter((img) => typeof img === 'string' && img.trim()) : [];
+    const variantImgList = [];
+    if (Array.isArray(product.variants)) {
+        product.variants.forEach((v) => {
+            if (v && Array.isArray(v.images)) {
+                v.images.forEach((img) => {
+                    if (typeof img === 'string' && img.trim()) variantImgList.push(img.trim());
+                });
+            }
+        });
+    }
+    if (Array.isArray(product.colorVariants)) {
+        product.colorVariants.forEach((v) => {
+            if (v && Array.isArray(v.images)) {
+                v.images.forEach((img) => {
+                    if (typeof img === 'string' && img.trim()) variantImgList.push(img.trim());
+                });
+            }
+        });
+    }
+
+    const nonLogoProdImgs = prodImgList.filter((img) => !img.includes('assets/images/logo.png'));
+    const rawImages = nonLogoProdImgs.length > 0
+        ? nonLogoProdImgs
+        : variantImgList.length > 0
+            ? variantImgList
+            : prodImgList.length > 0
+                ? prodImgList
+                : (product.image && String(product.image).trim() ? [String(product.image).trim()] : ['assets/images/logo.png']);
+
+    const images = rawImages.map(resolveProductImageUrl);
 
     const mainImg = document.querySelector('.pdp-main-img');
     const thumbnailsContainer = document.querySelector('.pdp-thumbnails');
@@ -1533,18 +1575,20 @@ async function initProductDetailPage() {
     const galleryContainer = document.querySelector('.pdp-gallery-container');
 
     if (mainImg && images.length > 0) {
-        const logoFallback = normalizeProductImagePath('assets/images/logo.png');
+        const logoFallback = resolveProductImageUrl('assets/images/logo.png');
+        const isFirstLogo = images[0].includes('assets/images/logo.png');
+        mainImg.classList.toggle('hype-logo-fallback', isFirstLogo);
         mainImg.onerror = () => {
             mainImg.onerror = null;
             mainImg.src = logoFallback;
             mainImg.classList.add('hype-logo-fallback');
         };
         mainImg.src = images[0];
-        mainImg.alt = product.name;
+        mainImg.alt = product.name || 'HYPE Product';
     }
 
     if (images.length > 1) {
-        const logoFallback = normalizeProductImagePath('assets/images/logo.png');
+        const logoFallback = resolveProductImageUrl('assets/images/logo.png');
         if (thumbnailsContainer) {
             thumbnailsContainer.style.display = '';
             thumbnailsContainer.innerHTML = images
@@ -1751,7 +1795,10 @@ function wirePdpInteractions() {
     thumbnails.forEach((thumb) => {
         thumb.addEventListener('click', () => {
             const idx = parseInt(thumb.getAttribute('data-index') || '0', 10);
-            if (mainImg) mainImg.src = thumb.src;
+            if (mainImg) {
+                mainImg.classList.toggle('hype-logo-fallback', thumb.classList.contains('hype-logo-fallback-sm'));
+                mainImg.src = thumb.src;
+            }
             thumbnails.forEach((t) => t.classList.remove('active'));
             thumb.classList.add('active');
             dots.forEach((d, i) => {
@@ -2566,10 +2613,9 @@ async function initStorefrontCategories() {
 
         function buildCatalogCardHtml(p, idx) {
             const rawImg = p.images && p.images[0] ? p.images[0] : (p.image || 'assets/images/logo.png');
-            const cleanImg = rawImg.startsWith('..') ? rawImg.replace(/^\.\.\//, '') : rawImg;
-            const imgPath = prefix + cleanImg;
+            const imgPath = resolveProductImageUrl(rawImg);
             const rawHover = p.images && p.images[1] ? p.images[1] : '';
-            const hoverPath = rawHover ? (prefix + (rawHover.startsWith('..') ? rawHover.replace(/^\.\.\//, '') : rawHover)) : '';
+            const hoverPath = rawHover ? resolveProductImageUrl(rawHover) : '';
             const hasTrending = Boolean(p.isTrending) || (p.badge && p.badge.includes('Trending'));
             const badgeHtml = hasTrending
                 ? '<span class="product-card-badge">🔥 Trending</span>'
