@@ -85,7 +85,7 @@
               <h3 style="font-size:14.5px; font-weight:700; color:#F8FAFC; margin:0;">1. Prepare Product CSV</h3>
             </div>
             <p style="font-size:12.5px; color:#94A3B8; margin:0; line-height:1.5;">
-              Use the official 27-column template or a minimal CSV with only <strong style="color:#38BDF8;">name</strong> and <strong style="color:#38BDF8;">price</strong>. All other columns, variants, and images are optional and fall back automatically.
+              Use the 29-column template with <strong style="color:#38BDF8;">category › subcategory › subSubcategory</strong> (or minimal <strong style="color:#38BDF8;">name</strong> &amp; <strong style="color:#38BDF8;">price</strong>).
             </p>
           </div>
 
@@ -290,8 +290,8 @@
                 </svg>
               </div>
               <div>
-                <h3 style="font-size:14.5px; font-weight:700; color:#F8FAFC; margin:0 0 2px 0;">27-Column CSV Specification & SEO Reference</h3>
-                <p style="font-size:12px; color:#94A3B8; margin:0;">Click to toggle detailed column types, requirements, and formatting rules.</p>
+                <h3 style="font-size:14.5px; font-weight:700; color:#F8FAFC; margin:0 0 2px 0;">29-Column CSV Specification & 3-Level Category Reference</h3>
+                <p style="font-size:12px; color:#94A3B8; margin:0;">Click to toggle detailed column types, hierarchy rules, and formatting guide.</p>
               </div>
             </div>
             <div id="accordionChevron" style="color:#94A3B8; transition:transform 0.2s ease;">
@@ -318,9 +318,9 @@
                 <ul style="font-size:12px; color:#CBD5E1; margin:8px 0 0 0; padding-left:18px; line-height:1.7;">
                   <li><code style="color:#38BDF8;">name</code> (<strong>Required</strong> string)</li>
                   <li><code style="color:#94A3B8;">slug</code> (Optional URL slug &mdash; auto-generated if blank)</li>
-                  <li><code style="color:#94A3B8;">category</code> (Optional L1 Category, or path <code>Men &gt; Topwear &gt; Tees</code>)</li>
-                  <li><code style="color:#94A3B8;">subcategory</code> (Optional Level-2 Subcategory under Category)</li>
-                  <li><code style="color:#94A3B8;">subSubcategory</code> (Optional Level-3 Sub-Subcategory under Subcategory)</li>
+                  <li><code style="color:#38BDF8;">category</code> (<strong>Required</strong> L1 Category, or path <code>Men &gt; Topwear &gt; Tees</code>)</li>
+                  <li><code style="color:#C084FC;">subcategory</code> (<strong>Recommended</strong> L2 Subcategory under Category)</li>
+                  <li><code style="color:#34D399;">subSubcategory</code> (Optional L3 Sub-Subcategory; requires <code>subcategory</code>)</li>
                   <li><code style="color:#38BDF8;">price</code> (<strong>Required</strong> number &ge; 0)</li>
                   <li><code style="color:#94A3B8;">originalPrice</code> (Optional original MRP)</li>
                   <li><code style="color:#94A3B8;">stock</code> (Stock quantity, default 50)</li>
@@ -364,6 +364,32 @@
               </div>
 
             </div>
+          </div>
+        </div>
+
+        <!-- PRE-UPLOAD CSV HIERARCHY PREVIEW CARD (Shown when CSV file is selected) -->
+        <div class="admin-card" id="previewCard" style="display:none; margin:0;">
+          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:14px; margin-bottom:14px;">
+            <div>
+              <h2 style="font-size:16.5px; font-weight:700; color:#F8FAFC; margin:0 0 4px 0;">Pre-Upload Validation &amp; Category Hierarchy Preview</h2>
+              <p style="font-size:12.5px; color:#94A3B8; margin:0;" id="previewSubheading">Verify detected Category &rarr; Subcategory &rarr; Sub-Subcategory assignments before importing.</p>
+            </div>
+            <div id="previewSummaryChips" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;"></div>
+          </div>
+
+          <div class="table-responsive" style="max-height:360px; overflow-y:auto; border:1px solid rgba(255,255,255,0.06); border-radius:10px;">
+            <table class="admin-table" style="width:100%; border-collapse:collapse;">
+              <thead>
+                <tr>
+                  <th style="width:48px; text-align:center;">#</th>
+                  <th>Product Name</th>
+                  <th>Category Hierarchy</th>
+                  <th style="width:105px;">Price</th>
+                  <th style="width:190px;">Validation</th>
+                </tr>
+              </thead>
+              <tbody id="previewTableBody"></tbody>
+            </table>
           </div>
         </div>
 
@@ -436,6 +462,6 @@
   <!-- Scripts -->
   <script src="../js/custom-ui.js?v=77"></script>
   <script src="../js/admin-sidebar.js?v=77"></script>
-  <script src="../js/bulk-upload-admin.js?v=80"></script>
+  <script src="../js/bulk-upload-admin.js?v=87"></script>
 </body>
 </html>

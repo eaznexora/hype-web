@@ -864,11 +864,42 @@ router.get('/products/bulk-template', (req, res) => {
 
   const sampleRows = [
     [
+      'HYPE Tactical Utility Sling',
+      'hype-tactical-utility-sling',
+      'Accessories',
+      'Bags & Crossbodies',
+      'Utility Slings',
+      '2999',
+      '3999',
+      '80',
+      'Weather-resistant ballistic nylon utility sling with matte hardware, quick-release buckle, and modular pocket storage.',
+      'TRENDING',
+      'true',
+      'true',
+      'sling-1.png;sling-2.png',
+      '[{"name":"Obsidian Black","hex":"#111111"},{"name":"Olive Tech","hex":"#3b4232"}]',
+      'Free Size',
+      'Ballistic Nylon Shell',
+      'true',
+      'Quick-Release Strap',
+      'true',
+      'Water-Repellent Coating',
+      'true',
+      'Hidden Rear Pocket',
+      'true',
+      '1,2',
+      'HYPE Tactical Utility Sling | Streetwear Accessories',
+      'Shop the HYPE Tactical Utility Sling from our Accessories > Bags & Crossbodies > Utility Slings collection.',
+      'sling bag, crossbody bag, streetwear accessories, utility sling',
+      '',
+      'false',
+    ],
+    [
       'HYPE Heavyweight Oversized Tee',
       'hype-heavyweight-oversized-tee',
       'Men',
       'Topwear',
-      'Oversized Tees',
+      '',
       '2499',
       '3499',
       '100',
@@ -888,40 +919,40 @@ router.get('/products/bulk-template', (req, res) => {
       'Custom Ribbed Neck Collar',
       'true',
       '1,2',
-      'HYPE Heavyweight Oversized Tee | Premium Streetwear',
-      'Shop the HYPE Heavyweight Oversized Tee. 280 GSM ultra-dense combed cotton with a signature boxy streetwear drape and luxury ribbing.',
-      'streetwear, oversized tee, heavyweight cotton, vintage tee',
+      'HYPE Heavyweight Oversized Tee | Mens Topwear',
+      'Shop the HYPE Heavyweight Oversized Tee. 280 GSM ultra-dense combed cotton with a signature boxy streetwear drape.',
+      'streetwear, oversized tee, mens topwear, heavyweight cotton',
       '',
       'false',
     ],
     [
-      'HYPE Cyberpunk Technical Hoodie',
-      'hype-cyberpunk-technical-hoodie',
-      'Men',
-      'Outerwear',
-      'Heavyweight Hoodies',
-      '4999',
-      '6499',
-      '65',
-      'Engineered 450 GSM fleece hoodie with weatherproof nylon overlays, thumbhole cuffs, and double-lined hood for the cold urban winter.',
+      'HYPE Retro Court Low-Top',
+      'hype-retro-court-low-top',
+      'Footwear',
+      'Sneakers',
+      'Low-Tops',
+      '5499',
+      '6999',
+      '45',
+      'Full-grain tumbled leather low-top sneaker with vintage distressed midsole, dual-density cushioning, and embossed heel tab.',
       'NEW DROP',
       'false',
       'true',
-      'hoodie-black-1.png;hoodie-black-2.png',
-      '[{"name":"Obsidian","hex":"#0d0d0d"},{"name":"Cyber Grey","hex":"#4a4a4a"}]',
-      'M,L,XL,XXL',
-      '450 GSM Heavy Fleece',
+      'sneaker-low-1.png;sneaker-low-2.png',
+      '[{"name":"Chalk White","hex":"#f3f4f6"},{"name":"Shadow Navy","hex":"#1e293b"}]',
+      'UK7,UK8,UK9,UK10,UK11',
+      'Full-Grain Leather Upper',
       'true',
-      'Weatherproof Utility Overlays',
+      'Dual-Density Foam Insole',
       'true',
-      'Double-Lined Structured Hood',
+      'Stitched Cupsole Grip',
       'true',
-      'Thumbhole Storm Cuffs',
+      'Perforated Toe Box',
       'true',
       '2,3',
-      'HYPE Cyberpunk Technical Hoodie | Heavyweight Fleece',
-      'Elevate your cold-weather rotation with the HYPE Cyberpunk Technical Hoodie. 450 GSM fleece combined with ripstop nylon accents.',
-      'cyberpunk hoodie, technical streetwear, heavy fleece, urban jacket',
+      'HYPE Retro Court Low-Top | Footwear Sneakers',
+      'Step out in the HYPE Retro Court Low-Top from our Footwear > Sneakers > Low-Tops drop.',
+      'low-top sneakers, retro sneakers, streetwear footwear, court shoes',
       '',
       'false',
     ],
@@ -1020,6 +1051,11 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
     let skippedCount = 0;
     let errorCount = 0;
     const rowResults = [];
+    const errors = [];
+    const autoCreatedCategories = [];
+    const autoCreatedIdSet = new Set();
+
+    await Category.ensureHierarchyIndexes();
 
     function parseBool(val, def = false) {
       if (val === undefined || val === null || val === '') return def;
@@ -1027,37 +1063,95 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
       return s === 'true' || s === '1' || s === 'yes' || s === 'y';
     }
 
+    function getCsvField(rec, normalizedAliases) {
+      for (const [key, val] of Object.entries(rec)) {
+        const normKey = String(key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (normalizedAliases.includes(normKey) && val !== undefined && val !== null) {
+          return String(val);
+        }
+      }
+      return '';
+    }
+
+    async function findOrCreateLevelCat(val, parentDoc, level) {
+      if (!val) return null;
+      const parentId = parentDoc ? parentDoc._id : null;
+      const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const baseSlug = val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'category';
+      const prefixedSlug = parentDoc ? `${parentDoc.slug}-${baseSlug}` : baseSlug;
+      let doc = null;
+
+      if (mongoose.Types.ObjectId.isValid(val)) {
+        doc = await Category.findById(val);
+      }
+      if (!doc) {
+        doc = await Category.findOne({
+          parent: parentId,
+          $or: [
+            { slug: val.toLowerCase() },
+            { slug: prefixedSlug },
+            { name: new RegExp(`^${escaped}$`, 'i') },
+          ],
+        });
+      }
+      if (!doc && level === 1) {
+        doc = await Category.findOne({
+          $or: [{ slug: val.toLowerCase() }, { name: new RegExp(`^${escaped}$`, 'i') }],
+        });
+      }
+      if (!doc) {
+        let slugCandidate = prefixedSlug;
+        const existingSlug = await Category.findOne({ slug: slugCandidate });
+        if (existingSlug) {
+          slugCandidate = `${slugCandidate}-${Date.now().toString().slice(-4)}`;
+        }
+        const ancestors = parentDoc ? [...(parentDoc.ancestors || []), parentDoc._id] : [];
+        try {
+          doc = await Category.create({
+            name: val,
+            slug: slugCandidate,
+            parent: parentId,
+            level,
+            ancestors,
+            cardImage: 'assets/images/logo.png',
+            description: parentDoc ? `${val} collection under ${parentDoc.name}` : `${val} collection`,
+            isActive: true,
+          });
+          if (doc && !autoCreatedIdSet.has(doc._id.toString())) {
+            autoCreatedIdSet.add(doc._id.toString());
+            autoCreatedCategories.push({
+              _id: doc._id,
+              name: doc.name,
+              slug: doc.slug,
+              level: doc.level,
+              parentName: parentDoc ? parentDoc.name : null,
+            });
+          }
+        } catch (_) {
+          doc = await Category.findOne({ parent: parentId, name: new RegExp(`^${escaped}$`, 'i') }) ||
+            await Category.findOne({ slug: slugCandidate });
+        }
+      }
+      return doc;
+    }
+
     for (let idx = 0; idx < records.length; idx++) {
       const record = records[idx];
       const rowNum = idx + 1;
 
-      // Strictly require only non-empty name and valid price >= 0
-      const name = (
-        record.name ||
-        record.Name ||
-        record.Title ||
-        record.title ||
-        record['Product Name'] ||
-        record['product name'] ||
-        ''
-      ).trim();
+      const name = getCsvField(record, ['name', 'title', 'productname']).trim();
+      const priceRaw = getCsvField(record, ['price', 'productprice', 'sellingprice']).trim();
 
-      const priceRaw = record.price !== undefined
-        ? record.price
-        : (record.Price !== undefined
-          ? record.Price
-          : (record.PRICE !== undefined
-            ? record.PRICE
-            : record['Product Price']));
-
-      if (!name || priceRaw === undefined || priceRaw === '' || isNaN(Number(priceRaw)) || Number(priceRaw) < 0) {
+      if (!name || priceRaw === '' || isNaN(Number(priceRaw)) || Number(priceRaw) < 0) {
         errorCount++;
-        rowResults.push({
+        const errItem = {
           rowNumber: rowNum,
           name: name || `Row #${rowNum}`,
           action: 'error',
           message: 'Missing product name or valid price (must be a number >= 0).',
-        });
+        };
+        rowResults.push(errItem);
+        errors.push(errItem);
         continue;
       }
 
@@ -1079,32 +1173,14 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
 
       const isActive = record.isActive !== undefined && record.isActive !== '' ? parseBool(record.isActive, true) : true;
 
-      // Resolve Category Hierarchy (L1 -> L2 -> L3): support explicit columns OR "A > B > C" path syntax
-      await Category.ensureHierarchyIndexes();
+      // Resolve Category Hierarchy (L1 -> L2 -> L3): case-insensitive columns OR "A > B > C" path syntax
       let categoryId = null;
       let subcategoryId = null;
       let subSubcategoryId = null;
 
-      let rawCat = (
-        record.category ||
-        record.Category ||
-        record['Product Category'] ||
-        record.categoryName ||
-        ''
-      ).trim();
-      let rawSub = (
-        record.subcategory ||
-        record.Subcategory ||
-        record['Product Subcategory'] ||
-        ''
-      ).trim();
-      let rawSubSub = (
-        record.subSubcategory ||
-        record.SubSubcategory ||
-        record['Sub-Subcategory'] ||
-        record.sub_subcategory ||
-        ''
-      ).trim();
+      let rawCat = getCsvField(record, ['category', 'productcategory', 'categoryname']).trim();
+      let rawSub = getCsvField(record, ['subcategory', 'productsubcategory']).trim();
+      let rawSubSub = getCsvField(record, ['subsubcategory', 'productsubsubcategory', 'l3category']).trim();
 
       if (rawCat && rawCat.includes('>') && !rawSub && !rawSubSub) {
         const parts = rawCat.split('>').map((s) => s.trim()).filter(Boolean);
@@ -1113,50 +1189,18 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         rawSubSub = parts[2] || '';
       }
 
-      async function findOrCreateLevelCat(val, parentDoc, level) {
-        if (!val) return null;
-        const parentId = parentDoc ? parentDoc._id : null;
-        const escaped = val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        let doc = null;
-
-        if (mongoose.Types.ObjectId.isValid(val)) {
-          doc = await Category.findById(val);
-        }
-        if (!doc) {
-          doc = await Category.findOne({
-            parent: parentId,
-            $or: [{ slug: val.toLowerCase() }, { name: new RegExp(`^${escaped}$`, 'i') }],
-          });
-        }
-        if (!doc && level === 1) {
-          doc = await Category.findOne({
-            $or: [{ slug: val.toLowerCase() }, { name: new RegExp(`^${escaped}$`, 'i') }],
-          });
-        }
-        if (!doc) {
-          const baseSlug = val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || 'category';
-          let slugCandidate = parentDoc ? `${parentDoc.slug}-${baseSlug}` : baseSlug;
-          const existingSlug = await Category.findOne({ slug: slugCandidate });
-          if (existingSlug) {
-            slugCandidate = `${slugCandidate}-${Date.now().toString().slice(-4)}`;
-          }
-          const ancestors = parentDoc ? [...(parentDoc.ancestors || []), parentDoc._id] : [];
-          try {
-            doc = await Category.create({
-              name: val,
-              slug: slugCandidate,
-              parent: parentId,
-              level,
-              ancestors,
-              description: `${val} collection`,
-              isActive: true,
-            });
-          } catch (_) {
-            doc = await Category.findOne({ parent: parentId, name: new RegExp(`^${escaped}$`, 'i') }) ||
-              await Category.findOne({ slug: slugCandidate });
-          }
-        }
-        return doc;
+      if (rawSubSub && !rawSub) {
+        errorCount++;
+        const orphanErr = {
+          rowNumber: rowNum,
+          name,
+          slug: record.slug || '',
+          action: 'error',
+          message: `Orphaned subSubcategory "${rawSubSub}" requires a parent subcategory.`,
+        };
+        rowResults.push(orphanErr);
+        errors.push(orphanErr);
+        continue;
       }
 
       let catDoc = rawCat ? await findOrCreateLevelCat(rawCat, null, 1) : null;
@@ -1179,6 +1223,7 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
               parent: null,
               level: 1,
               ancestors: [],
+              cardImage: 'assets/images/logo.png',
               description: 'General Collection',
               isActive: true,
             });
@@ -1456,13 +1501,17 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
 
     return res.status(200).json({
       success: true,
-      message: `Bulk import completed: ${importedCount} imported, ${updatedCount} updated, ${skippedCount} skipped, ${errorCount} errors.`,
+      message: `Bulk import completed: ${importedCount} imported, ${updatedCount} updated, ${skippedCount} skipped, ${errorCount} errors.${autoCreatedCategories.length ? ` Auto-created ${autoCreatedCategories.length} categories.` : ''}`,
+      created: importedCount,
+      updated: updatedCount,
       importedCount,
       updatedCount,
       skippedCount,
       errorCount,
       totalRows: records.length,
       extractedImagesCount,
+      autoCreatedCategories,
+      errors,
       rowResults,
     });
   } catch (error) {

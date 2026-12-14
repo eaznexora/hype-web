@@ -68,6 +68,10 @@
   const accordionChevron = document.getElementById('accordionChevron');
 
   const resultsCard = document.getElementById('resultsCard');
+  const previewCard = document.getElementById('previewCard');
+  const previewSubheading = document.getElementById('previewSubheading');
+  const previewSummaryChips = document.getElementById('previewSummaryChips');
+  const previewTableBody = document.getElementById('previewTableBody');
   const kpiTotalRows = document.getElementById('kpiTotalRows');
   const kpiImported = document.getElementById('kpiImported');
   const kpiUpdated = document.getElementById('kpiUpdated');
@@ -134,6 +138,29 @@
     });
   }
 
+  function generateFallbackSampleCsv() {
+    const headers = [
+      'name', 'slug', 'category', 'subcategory', 'subSubcategory',
+      'price', 'originalPrice', 'stock', 'description', 'badge', 'isTrending', 'isActive',
+      'images', 'colorVariants', 'sizeVariants',
+      'feature1_label', 'feature1_enabled', 'feature2_label', 'feature2_enabled',
+      'feature3_label', 'feature3_enabled', 'feature4_label', 'feature4_enabled',
+      'homepageSections', 'seo_metaTitle', 'seo_metaDescription', 'seo_keywords', 'seo_canonicalUrl', 'seo_noIndex',
+    ];
+    const rows = [
+      ['HYPE Tactical Utility Sling', 'hype-tactical-utility-sling', 'Accessories', 'Bags & Crossbodies', 'Utility Slings', '2999', '3999', '80', 'Weather-resistant ballistic nylon utility sling.', 'TRENDING', 'true', 'true', 'sling-1.png;sling-2.png', '[{"name":"Obsidian Black","hex":"#111111"}]', 'Free Size', 'Ballistic Nylon Shell', 'true', 'Quick-Release Strap', 'true', 'Water-Repellent', 'true', 'Hidden Rear Pocket', 'true', '1,2', 'HYPE Tactical Utility Sling | Accessories', 'Shop Tactical Utility Sling.', 'sling bag, accessories, utility sling', '', 'false'],
+      ['HYPE Heavyweight Oversized Tee', 'hype-heavyweight-oversized-tee', 'Men', 'Topwear', '', '2499', '3499', '100', '280 GSM combed cotton oversized tee.', 'TRENDING', 'true', 'true', 'black-tee-1.png;black-tee-2.png', '[{"name":"Washed Black","hex":"#1c1c1c"}]', 'S,M,L,XL,XXL', '280 GSM Cotton', 'true', 'Drop-Shoulder Fit', 'true', 'Pre-shrunk', 'true', 'Ribbed Collar', 'true', '1,2', 'HYPE Heavyweight Oversized Tee | Mens Topwear', 'Shop Heavyweight Oversized Tee.', 'oversized tee, mens topwear', '', 'false'],
+      ['HYPE Retro Court Low-Top', 'hype-retro-court-low-top', 'Footwear', 'Sneakers', 'Low-Tops', '5499', '6999', '45', 'Full-grain leather retro court low-top sneaker.', 'NEW DROP', 'false', 'true', 'sneaker-low-1.png;sneaker-low-2.png', '[{"name":"Chalk White","hex":"#f3f4f6"}]', 'UK7,UK8,UK9,UK10,UK11', 'Full-Grain Leather', 'true', 'Dual-Density Foam', 'true', 'Cupsole Grip', 'true', 'Perforated Toe', 'true', '2,3', 'HYPE Retro Court Low-Top | Sneakers', 'Shop Retro Court Low-Top.', 'low-top sneakers, footwear', '', 'false'],
+    ];
+    const toCell = (v) => {
+      const s = v === null || v === undefined ? '' : String(v);
+      return (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes(';'))
+        ? `"${s.replace(/"/g, '""')}"`
+        : s;
+    };
+    return [headers.map(toCell).join(','), ...rows.map((r) => r.map(toCell).join(','))].join('\r\n');
+  }
+
   // Download CSV template
   if (btnDownloadTemplate) {
     btnDownloadTemplate.addEventListener('click', async () => {
@@ -141,17 +168,20 @@
         btnDownloadTemplate.disabled = true;
         btnDownloadTemplate.style.opacity = '0.6';
 
-        const res = await fetch(`${API_BASE}/admin/products/bulk-template`, {
-          headers: {
-            Authorization: `Bearer ${adminToken}`,
-          },
-        });
-
-        if (!res.ok) {
-          throw new Error(`Failed to download template: HTTP ${res.status}`);
+        let blob;
+        try {
+          const res = await fetch(`${API_BASE}/admin/products/bulk-template`, {
+            headers: {
+              Authorization: `Bearer ${adminToken}`,
+            },
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          blob = await res.blob();
+        } catch (netErr) {
+          console.warn('[TEMPLATE FETCH FALLBACK]:', netErr.message);
+          blob = new Blob([generateFallbackSampleCsv()], { type: 'text/csv;charset=utf-8;' });
         }
 
-        const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -216,6 +246,152 @@
     });
   }
 
+  // RFC-4180 CSV parser for accurate client-side hierarchy preview
+  function parseCsvRows(text) {
+    const rows = [];
+    let currentRow = [];
+    let currentField = '';
+    let inQuotes = false;
+    const cleanText = String(text || '').replace(/^\uFEFF/, '');
+
+    for (let i = 0; i < cleanText.length; i++) {
+      const ch = cleanText[i];
+      const next = cleanText[i + 1];
+
+      if (inQuotes) {
+        if (ch === '"' && next === '"') {
+          currentField += '"';
+          i++;
+        } else if (ch === '"') {
+          inQuotes = false;
+        } else {
+          currentField += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        currentRow.push(currentField);
+        currentField = '';
+      } else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && next === '\n') i++;
+        currentRow.push(currentField);
+        if (currentRow.some((cell) => cell.trim() !== '')) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+        currentField = '';
+      } else {
+        currentField += ch;
+      }
+    }
+
+    if (currentField.length > 0 || currentRow.length > 0) {
+      currentRow.push(currentField);
+      if (currentRow.some((cell) => cell.trim() !== '')) {
+        rows.push(currentRow);
+      }
+    }
+    return rows;
+  }
+
+  function normalizeCsvKey(header) {
+    return String(header || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function renderCsvPreview(rows) {
+    if (!previewCard || !previewTableBody) return;
+    if (!Array.isArray(rows) || rows.length <= 1) {
+      previewCard.style.display = 'none';
+      return;
+    }
+
+    const headers = rows[0].map(normalizeCsvKey);
+    const findColIdx = (aliases) => headers.findIndex((h) => aliases.includes(h));
+
+    const nameIdx = findColIdx(['name', 'title', 'productname']);
+    const priceIdx = findColIdx(['price', 'productprice', 'sellingprice']);
+    const catIdx = findColIdx(['category', 'productcategory', 'categoryname']);
+    const subIdx = findColIdx(['subcategory', 'productsubcategory']);
+    const subSubIdx = findColIdx(['subsubcategory', 'productsubsubcategory', 'l3category']);
+
+    const dataRows = rows.slice(1);
+    let readyCount = 0;
+    let warnCount = 0;
+    let errorCount = 0;
+
+    const previewHtml = dataRows.map((cells, idx) => {
+      const name = nameIdx >= 0 ? (cells[nameIdx] || '').trim() : '';
+      const priceStr = priceIdx >= 0 ? (cells[priceIdx] || '').trim() : '';
+      let cat = catIdx >= 0 ? (cells[catIdx] || '').trim() : '';
+      let sub = subIdx >= 0 ? (cells[subIdx] || '').trim() : '';
+      let subSub = subSubIdx >= 0 ? (cells[subSubIdx] || '').trim() : '';
+
+      if (cat && cat.includes('>') && !sub && !subSub) {
+        const parts = cat.split('>').map((s) => s.trim()).filter(Boolean);
+        cat = parts[0] || '';
+        sub = parts[1] || '';
+        subSub = parts[2] || '';
+      }
+
+      const validPrice = priceStr !== '' && !isNaN(Number(priceStr)) && Number(priceStr) >= 0;
+      const isOrphanedL3 = Boolean(subSub && !sub);
+
+      let rowBg = '';
+      let statusHtml = '';
+      if (!name || !validPrice) {
+        errorCount++;
+        rowBg = 'background: rgba(239, 68, 68, 0.08);';
+        statusHtml = '<span class="status-badge-error">Missing name/price</span>';
+      } else if (isOrphanedL3) {
+        warnCount++;
+        rowBg = 'background: rgba(245, 158, 11, 0.1);';
+        statusHtml = '<span class="status-badge-skipped">Missing subcategory for L3</span>';
+      } else {
+        readyCount++;
+        statusHtml = '<span class="status-badge-imported">Ready</span>';
+      }
+
+      const pills = [];
+      if (cat) {
+        pills.push(`<span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(59,130,246,0.16);color:#60A5FA;border:1px solid rgba(59,130,246,0.3);font-size:11.5px;font-weight:600;">${escapeHtml(cat)}</span>`);
+      } else {
+        pills.push('<span style="font-size:11.5px;color:#64748B;font-style:italic;">Default Category</span>');
+      }
+      if (sub) {
+        pills.push(`<span style="color:#475569;font-weight:700;">&rsaquo;</span><span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(139,92,246,0.16);color:#C4B5FD;border:1px solid rgba(139,92,246,0.3);font-size:11.5px;font-weight:600;">${escapeHtml(sub)}</span>`);
+      }
+      if (subSub) {
+        const l3Style = isOrphanedL3
+          ? 'background:rgba(245,158,11,0.18);color:#FBBF24;border:1px solid rgba(245,158,11,0.45);'
+          : 'background:rgba(16,185,129,0.16);color:#6EE7B7;border:1px solid rgba(16,185,129,0.3);';
+        pills.push(`<span style="color:#475569;font-weight:700;">&rsaquo;</span><span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;${l3Style}font-size:11.5px;font-weight:600;">${escapeHtml(subSub)}</span>`);
+      }
+
+      return `
+        <tr style="${rowBg} border-bottom:1px solid rgba(255,255,255,0.05);">
+          <td style="text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:#94A3B8;">${idx + 1}</td>
+          <td style="font-weight:700;color:#F8FAFC;font-size:13px;">${escapeHtml(name || 'Unnamed')}</td>
+          <td><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">${pills.join('')}</div></td>
+          <td style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:#E2E8F0;">${validPrice ? `&#8377;${Number(priceStr).toLocaleString('en-IN')}` : '<span style="color:#F87171;">Invalid</span>'}</td>
+          <td>${statusHtml}</td>
+        </tr>
+      `;
+    }).join('');
+
+    previewTableBody.innerHTML = previewHtml;
+    if (previewSubheading) {
+      previewSubheading.textContent = `${dataRows.length} product row${dataRows.length === 1 ? '' : 's'} parsed — review Category › Subcategory › Sub-Subcategory hierarchy before import.`;
+    }
+    if (previewSummaryChips) {
+      previewSummaryChips.innerHTML = `
+        <span class="user-badge-pill" style="background:rgba(56,189,248,0.12);color:#38BDF8;border:1px solid rgba(56,189,248,0.25);">${readyCount} Ready</span>
+        ${warnCount > 0 ? `<span class="user-badge-pill" style="background:rgba(245,158,11,0.14);color:#FBBF24;border:1px solid rgba(245,158,11,0.3);">${warnCount} Hierarchy Warning${warnCount === 1 ? '' : 's'}</span>` : ''}
+        ${errorCount > 0 ? `<span class="user-badge-pill" style="background:rgba(239,68,68,0.14);color:#F87171;border:1px solid rgba(239,68,68,0.3);">${errorCount} Row Error${errorCount === 1 ? '' : 's'}</span>` : ''}
+      `;
+    }
+    previewCard.style.display = 'block';
+  }
+
   function handleCsvFileSelect(file) {
     if (!file) return;
     const ext = file.name.split('.').pop().toLowerCase();
@@ -232,19 +408,19 @@
     csvIdleContent.style.display = 'none';
     csvFileSelected.style.display = 'block';
 
-    // Fast client-side row counting
+    // Client-side RFC-4180 CSV parsing & hierarchy preview
     const reader = new FileReader();
     reader.onload = function (e) {
       try {
         const text = e.target.result;
-        const lines = text.split(/\r\n|\n/).filter((l) => l.trim().length > 0);
-        // Exclude header row
-        parsedRowCount = Math.max(0, lines.length - 1);
+        const rows = parseCsvRows(text);
+        parsedRowCount = Math.max(0, rows.length - 1);
 
-        // Pre-flight check: ensure name and price headers exist
-        const headerLine = (lines[0] || '').toLowerCase();
-        const hasNameHeader = headerLine.includes('name') || headerLine.includes('title');
-        const hasPriceHeader = headerLine.includes('price');
+        const normHeaders = (rows[0] || []).map(normalizeCsvKey);
+        const hasNameHeader = normHeaders.some((h) => ['name', 'title', 'productname'].includes(h));
+        const hasPriceHeader = normHeaders.some((h) => ['price', 'productprice', 'sellingprice'].includes(h));
+
+        renderCsvPreview(rows);
 
         if (!hasNameHeader || !hasPriceHeader) {
           csvFileMeta.textContent = `${formatBytes(file.size)} • ${parsedRowCount} rows • Note: Ensure 'name' and 'price' headers are present`;
@@ -253,7 +429,7 @@
           uploadStatusBadge.style.background = 'rgba(245,158,11,0.12)';
           uploadStatusBadge.style.borderColor = 'rgba(245,158,11,0.25)';
         } else {
-          csvFileMeta.textContent = `${formatBytes(file.size)} • ${parsedRowCount} data ${parsedRowCount === 1 ? 'row' : 'rows'} detected (Only name & price required)`;
+          csvFileMeta.textContent = `${formatBytes(file.size)} • ${parsedRowCount} data ${parsedRowCount === 1 ? 'row' : 'rows'} detected (3-level hierarchy ready)`;
           uploadStatusBadge.textContent = `${parsedRowCount} Products Ready`;
           uploadStatusBadge.style.color = '#38BDF8';
           uploadStatusBadge.style.background = 'rgba(56,189,248,0.12)';
@@ -263,7 +439,7 @@
         csvFileMeta.textContent = `${formatBytes(file.size)}`;
       }
     };
-    reader.readAsText(file.slice(0, 500000)); // Read first 500KB for quick count
+    reader.readAsText(file.slice(0, 1024 * 1024));
   }
 
   function resetCsvFile() {
@@ -273,6 +449,8 @@
     csvDropzone.classList.remove('has-file');
     csvIdleContent.style.display = 'block';
     csvFileSelected.style.display = 'none';
+    if (previewCard) previewCard.style.display = 'none';
+    if (previewTableBody) previewTableBody.innerHTML = '';
     uploadStatusBadge.textContent = 'Ready For Files';
     uploadStatusBadge.style.color = '#94A3B8';
     uploadStatusBadge.style.background = 'rgba(255,255,255,0.06)';
@@ -460,7 +638,11 @@
     kpiErrors.textContent = data.errorCount || 0;
     kpiExtracted.textContent = data.extractedImagesCount || 0;
 
-    resultsSubheading.textContent = `Completed ${data.totalRows || 0} rows: ${data.importedCount || 0} imported, ${data.updatedCount || 0} updated, ${data.skippedCount || 0} skipped, ${data.errorCount || 0} errors.`;
+    const autoCreated = Array.isArray(data.autoCreatedCategories) ? data.autoCreatedCategories : [];
+    const autoCreatedText = autoCreated.length > 0
+      ? ` Auto-created ${autoCreated.length} categor${autoCreated.length === 1 ? 'y' : 'ies'}: ${autoCreated.map((c) => `${c.name} (L${c.level})`).join(', ')}.`
+      : '';
+    resultsSubheading.textContent = `Completed ${data.totalRows || 0} rows: ${data.importedCount || 0} imported, ${data.updatedCount || 0} updated, ${data.skippedCount || 0} skipped, ${data.errorCount || 0} errors.${autoCreatedText}`;
 
     if (resultsTableBody) {
       resultsTableBody.innerHTML = '';
