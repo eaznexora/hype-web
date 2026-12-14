@@ -1869,27 +1869,151 @@ async function initProductDetailPage() {
     pdpWrapper.classList.remove('pdp-loading');
 }
 
-function wirePdpInteractions() {
-    // Thumbnail click to swap image and dots
-    const mainImg = document.querySelector('.pdp-main-img');
-    const thumbnails = document.querySelectorAll('.thumb-img');
-    const dots = document.querySelectorAll('.carousel-dots .dot');
+let pdpGalleryAutoCycleController = null;
 
-    thumbnails.forEach((thumb) => {
-        thumb.addEventListener('click', () => {
-            const idx = parseInt(thumb.getAttribute('data-index') || '0', 10);
-            if (mainImg) {
-                mainImg.classList.toggle('hype-logo-fallback', thumb.classList.contains('hype-logo-fallback-sm'));
-                mainImg.src = thumb.src;
+function stopPdpGalleryAutoCycle() {
+    if (!pdpGalleryAutoCycleController) return;
+    const ctrl = pdpGalleryAutoCycleController;
+    if (ctrl.intervalId) clearInterval(ctrl.intervalId);
+    if (ctrl.resumeTimeoutId) clearTimeout(ctrl.resumeTimeoutId);
+    if (ctrl.swapTimeoutId) clearTimeout(ctrl.swapTimeoutId);
+    if (ctrl.onVisibilityChange) {
+        document.removeEventListener('visibilitychange', ctrl.onVisibilityChange);
+    }
+    pdpGalleryAutoCycleController = null;
+}
+
+function wirePdpInteractions() {
+    stopPdpGalleryAutoCycle();
+
+    const galleryContainer = document.querySelector('.pdp-gallery-container');
+    const mainImg = document.querySelector('.pdp-main-img');
+    const thumbnails = Array.from(document.querySelectorAll('.thumb-img'));
+    const dots = Array.from(document.querySelectorAll('.carousel-dots .dot'));
+
+    const ctrl = {
+        intervalId: null,
+        resumeTimeoutId: null,
+        swapTimeoutId: null,
+        currentIndex: Math.max(0, thumbnails.findIndex((t) => t.classList.contains('active'))),
+        isHovered: false,
+        manualPauseUntil: 0,
+        onVisibilityChange: null,
+    };
+    pdpGalleryAutoCycleController = ctrl;
+
+    function isLightboxOpen() {
+        const modal = document.getElementById('pdpLightboxModal');
+        return Boolean(modal && modal.classList.contains('active'));
+    }
+
+    function applySlideIndex(rawIdx) {
+        if (!mainImg || thumbnails.length === 0) return;
+        const idx = ((rawIdx % thumbnails.length) + thumbnails.length) % thumbnails.length;
+        const thumb = thumbnails[idx];
+        ctrl.currentIndex = idx;
+
+        if (thumb && mainImg.src !== thumb.src) {
+            if (ctrl.swapTimeoutId) clearTimeout(ctrl.swapTimeoutId);
+            mainImg.classList.add('is-swapping');
+            mainImg.classList.toggle('hype-logo-fallback', thumb.classList.contains('hype-logo-fallback-sm'));
+            mainImg.src = thumb.src;
+            ctrl.swapTimeoutId = setTimeout(() => {
+                mainImg.classList.remove('is-swapping');
+            }, 130);
+        } else if (thumb) {
+            mainImg.classList.toggle('hype-logo-fallback', thumb.classList.contains('hype-logo-fallback-sm'));
+        }
+
+        thumbnails.forEach((t, i) => t.classList.toggle('active', i === idx));
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+    }
+
+    function clearCycleInterval() {
+        if (ctrl.intervalId) {
+            clearInterval(ctrl.intervalId);
+            ctrl.intervalId = null;
+        }
+    }
+
+    function canAutoCycle() {
+        return Boolean(
+            thumbnails.length > 1 &&
+            mainImg &&
+            !ctrl.isHovered &&
+            !document.hidden &&
+            !isLightboxOpen() &&
+            Date.now() >= ctrl.manualPauseUntil
+        );
+    }
+
+    function startCycleInterval() {
+        clearCycleInterval();
+        if (!canAutoCycle()) return;
+        ctrl.intervalId = setInterval(() => {
+            if (!canAutoCycle()) {
+                clearCycleInterval();
+                return;
             }
-            thumbnails.forEach((t) => t.classList.remove('active'));
-            thumb.classList.add('active');
-            dots.forEach((d, i) => {
-                if (i === idx) d.classList.add('active');
-                else d.classList.remove('active');
-            });
+            applySlideIndex(ctrl.currentIndex + 1);
+        }, 900);
+    }
+
+    function pauseForUserInteraction(ms = 4000) {
+        ctrl.manualPauseUntil = Date.now() + ms;
+        clearCycleInterval();
+        if (ctrl.resumeTimeoutId) clearTimeout(ctrl.resumeTimeoutId);
+        ctrl.resumeTimeoutId = setTimeout(() => {
+            ctrl.manualPauseUntil = 0;
+            startCycleInterval();
+        }, ms);
+    }
+
+    ctrl.startIfReady = startCycleInterval;
+    ctrl.pauseNow = clearCycleInterval;
+
+    // Thumbnail click to swap image, update dots, and pause auto-cycle for 4s
+    thumbnails.forEach((thumb, idx) => {
+        thumb.addEventListener('click', () => {
+            const parsedIdx = parseInt(thumb.getAttribute('data-index') || String(idx), 10);
+            applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
+            pauseForUserInteraction(4000);
         });
     });
+
+    // Mobile carousel dots click to jump image and pause auto-cycle for 4s
+    dots.forEach((dot, idx) => {
+        dot.addEventListener('click', () => {
+            const parsedIdx = parseInt(dot.getAttribute('data-index') || String(idx), 10);
+            applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
+            pauseForUserInteraction(4000);
+        });
+    });
+
+    if (galleryContainer && thumbnails.length > 1) {
+        galleryContainer.addEventListener('mouseenter', () => {
+            ctrl.isHovered = true;
+            clearCycleInterval();
+        });
+        galleryContainer.addEventListener('mouseleave', () => {
+            ctrl.isHovered = false;
+            startCycleInterval();
+        });
+        galleryContainer.addEventListener('touchstart', () => {
+            pauseForUserInteraction(4000);
+        }, { passive: true });
+    }
+
+    ctrl.onVisibilityChange = () => {
+        if (document.hidden) {
+            clearCycleInterval();
+        } else {
+            startCycleInterval();
+        }
+    };
+    document.addEventListener('visibilitychange', ctrl.onVisibilityChange);
+
+    startCycleInterval();
 
     // Color Swatch Selection (only swap main image when swatch carries a valid non-empty variant photo)
     const colorLabel = document.getElementById('selectedColorName');
@@ -1905,7 +2029,14 @@ function wirePdpInteractions() {
             if (mainImg && varImg && !varImg.includes('assets/images/logo.png')) {
                 mainImg.classList.remove('hype-logo-fallback');
                 mainImg.src = varImg;
+                const matchIdx = thumbnails.findIndex((t) => t.src === mainImg.src);
+                if (matchIdx >= 0) {
+                    ctrl.currentIndex = matchIdx;
+                    thumbnails.forEach((t, i) => t.classList.toggle('active', i === matchIdx));
+                    dots.forEach((d, i) => d.classList.toggle('active', i === matchIdx));
+                }
             }
+            pauseForUserInteraction(4000);
         });
     });
 
@@ -1966,6 +2097,9 @@ function openPdpDescModal(desc, title) {
 }
 
 function openPdpLightbox(src) {
+    if (pdpGalleryAutoCycleController && pdpGalleryAutoCycleController.pauseNow) {
+        pdpGalleryAutoCycleController.pauseNow();
+    }
     const modal = document.getElementById('pdpLightboxModal');
     const img = document.getElementById('pdpLightboxImg');
     if (modal && img) {
@@ -1982,6 +2116,9 @@ function closePdpModal(modalId) {
         modal.classList.remove('active');
         document.body.style.overflow = '';
         notifyOverlayClosed();
+        if (modalId === 'pdpLightboxModal' && pdpGalleryAutoCycleController && pdpGalleryAutoCycleController.startIfReady) {
+            pdpGalleryAutoCycleController.startIfReady();
+        }
     }
 }
 

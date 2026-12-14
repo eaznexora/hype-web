@@ -85,11 +85,16 @@
         object-fit: cover;
         cursor: pointer;
         border: 2px solid transparent;
-        transition: border-color 0.2s;
+        transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease, opacity 0.22s ease;
         background: #141E3A;
     }
 
-    .thumb-img.active,
+    .thumb-img.active {
+        border-color: #FFEABD;
+        box-shadow: 0 0 0 1px rgba(255, 234, 189, 0.35);
+        transform: scale(1.03);
+    }
+
     .thumb-img:hover {
         border-color: #FFEABD;
     }
@@ -113,6 +118,13 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transition: opacity 0.22s ease, transform 0.28s ease;
+    will-change: opacity, transform;
+}
+
+.pdp-main-img.is-swapping {
+    opacity: 0.58;
+    transform: scale(1.018);
 }
 
 .pdp-main-img[src*="assets/images/logo.png"],
