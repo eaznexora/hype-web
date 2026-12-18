@@ -2474,10 +2474,12 @@ async function initPdpReviews(product) {
                 e.preventDefault();
                 const comment = (commentInput ? commentInput.value : '').trim();
                 if (comment.length < 2) {
+                    const shortMsg = 'Please enter at least 2 characters in your review.';
                     if (msgEl) {
                         msgEl.className = 'pdp-review-form-msg error';
-                        msgEl.textContent = 'Please enter at least 2 characters in your review.';
+                        msgEl.textContent = shortMsg;
                     }
+                    if (typeof window.hypeToast === 'function') window.hypeToast(shortMsg, 'error');
                     return;
                 }
 
@@ -2517,9 +2519,13 @@ async function initPdpReviews(product) {
 
                     if (commentInput) commentInput.value = '';
                     updateStarPicker(5);
+                    const postedMsg = data.message || 'Thank you! Your review has been posted.';
                     if (msgEl) {
                         msgEl.className = 'pdp-review-form-msg success';
-                        msgEl.textContent = data.message || 'Review posted!';
+                        msgEl.textContent = postedMsg;
+                    }
+                    if (typeof window.hypeToast === 'function') {
+                        window.hypeToast(postedMsg, 'success');
                     }
 
                     if (data.review) {
@@ -2532,9 +2538,13 @@ async function initPdpReviews(product) {
                         await loadReviews();
                     }
                 } catch (err) {
+                    const errText = err.message || 'Failed to submit review.';
                     if (msgEl) {
                         msgEl.className = 'pdp-review-form-msg error';
-                        msgEl.textContent = err.message || 'Failed to submit review.';
+                        msgEl.textContent = errText;
+                    }
+                    if (typeof window.hypeToast === 'function') {
+                        window.hypeToast(errText, 'error');
                     }
                 } finally {
                     if (submitBtn) {
@@ -2549,7 +2559,16 @@ async function initPdpReviews(product) {
     async function handleDeleteReview(reviewId, btnEl) {
         const { token } = getCustomerAuth();
         if (!token || !reviewId) return;
-        const confirmed = window.confirm('Delete your review permanently?');
+
+        const confirmed = typeof window.hypeConfirm === 'function'
+            ? await window.hypeConfirm({
+                title: 'Delete Review',
+                message: 'Delete your review permanently? This action cannot be undone.',
+                confirmText: 'Delete',
+                cancelText: 'Cancel',
+                danger: true,
+            })
+            : true;
         if (!confirmed) return;
 
         if (btnEl) {
@@ -2570,12 +2589,17 @@ async function initPdpReviews(product) {
             currentReviews = currentReviews.filter((r) => String(r._id) !== String(reviewId));
             renderReviewList(currentReviews);
             if (data.stats) applyReviewStats(data.stats);
+            if (typeof window.hypeToast === 'function') {
+                window.hypeToast(data.message || 'Your review has been deleted.', 'success');
+            }
         } catch (err) {
             if (btnEl) {
                 btnEl.disabled = false;
                 btnEl.textContent = 'Delete';
             }
-            window.alert(err.message || 'Failed to delete review.');
+            if (typeof window.hypeToast === 'function') {
+                window.hypeToast(err.message || 'Failed to delete review.', 'error');
+            }
         }
     }
 

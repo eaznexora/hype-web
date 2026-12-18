@@ -169,7 +169,16 @@
       listEl.querySelectorAll('.delete-sa-btn').forEach((btn, idx) => {
         btn.addEventListener('click', async () => {
           const sa = items[idx];
-          if (!window.confirm(`Delete sub-admin ${sa.email}?`)) return;
+          const confirmed = typeof window.hypeConfirm === 'function'
+            ? await window.hypeConfirm({
+                title: 'Delete Sub-Admin',
+                message: `Are you sure you want to permanently remove sub-admin ${sa.email}?`,
+                confirmText: 'Delete',
+                cancelText: 'Cancel',
+                danger: true,
+              })
+            : false;
+          if (!confirmed) return;
           try {
             await apiFetch(`/admin/subadmins/${sa._id}`, { method: 'DELETE' });
             showToast('Sub-admin deleted');

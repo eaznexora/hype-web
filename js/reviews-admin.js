@@ -77,39 +77,20 @@
   }
 
   function showToast(message, type = 'success') {
-    if (window.HypeUI && typeof window.HypeUI.toast === 'function') {
-      window.HypeUI.toast(message, type);
+    if (typeof window.hypeToast === 'function') {
+      window.hypeToast(message, type);
       return;
     }
-    const existing = document.getElementById('adminReviewToast');
-    if (existing) existing.remove();
-
-    const toast = document.createElement('div');
-    toast.id = 'adminReviewToast';
-    toast.style.cssText = `
-      position: fixed;
-      bottom: 24px;
-      right: 24px;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid ${type === 'error' ? 'rgba(239,68,68,0.6)' : 'rgba(232,197,142,0.5)'};
-      color: #fff;
-      padding: 12px 20px;
-      border-radius: 12px;
-      font-size: 13.5px;
-      font-weight: 600;
-      z-index: 999999;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-    `;
-    toast.textContent = message;
-    document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 3500);
+    if (window.HypeUI && typeof window.HypeUI.toast === 'function') {
+      window.HypeUI.toast(message, type);
+    }
   }
 
   async function confirmModal(opts) {
     if (typeof window.hypeConfirm === 'function') {
-      return await window.hypeConfirm(opts);
+      return await window.hypeConfirm({ ...opts, danger: opts.danger !== undefined ? opts.danger : opts.isDanger });
     }
-    return window.confirm(opts.message || 'Are you sure?');
+    return false;
   }
 
   async function checkAuth() {

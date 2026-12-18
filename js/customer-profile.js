@@ -391,7 +391,16 @@
   }
 
   window.deleteAddress = async function (addressId) {
-    if (!confirm('Are you sure you want to remove this address?')) return;
+    const confirmed = typeof window.hypeConfirm === 'function'
+      ? await window.hypeConfirm({
+          title: 'Remove Address',
+          message: 'Are you sure you want to remove this saved delivery address?',
+          confirmText: 'Remove',
+          cancelText: 'Cancel',
+          danger: true,
+        })
+      : false;
+    if (!confirmed) return;
     try {
       const res = await fetch(`${API_BASE}/auth/address/${addressId}`, {
         method: 'DELETE',
@@ -400,6 +409,7 @@
       const data = await res.json();
       if (data.success) {
         renderAddresses(data.addresses);
+        if (typeof window.hypeToast === 'function') window.hypeToast('Address removed.', 'success');
       }
     } catch (_) {}
   };
@@ -432,7 +442,7 @@
       const cleanPhone = normalizeIndianPhone(rawPhone);
 
       if (rawPhone && !/^[6-9]\d{9}$/.test(cleanPhone)) {
-        alert('Please enter a valid 10-digit Indian mobile number.');
+        if (typeof window.hypeToast === 'function') window.hypeToast('Please enter a valid 10-digit Indian mobile number.', 'error');
         return;
       }
 
@@ -452,11 +462,12 @@
           localStorage.setItem('hype_user_data', JSON.stringify(data.user));
           closeEditProfileModal();
           loadUserProfile();
+          if (typeof window.hypeToast === 'function') window.hypeToast('Profile updated successfully.', 'success');
         } else {
-          alert(data.error || 'Failed to update profile.');
+          if (typeof window.hypeToast === 'function') window.hypeToast(data.error || 'Failed to update profile.', 'error');
         }
       } catch (err) {
-        alert('Error updating profile.');
+        if (typeof window.hypeToast === 'function') window.hypeToast('Error updating profile.', 'error');
       }
     });
   }
@@ -585,7 +596,7 @@
       const pincode = document.getElementById('addrPincode').value.trim();
 
       if (!/^[1-9][0-9]{5}$/.test(pincode)) {
-        alert('Please enter a valid 6-digit Indian PIN code.');
+        if (typeof window.hypeToast === 'function') window.hypeToast('Please enter a valid 6-digit Indian PIN code.', 'error');
         return;
       }
 
@@ -604,11 +615,12 @@
           closeAddressModal();
           addressForm.reset();
           renderAddresses(data.addresses);
+          if (typeof window.hypeToast === 'function') window.hypeToast('Address added successfully.', 'success');
         } else {
-          alert(data.error || 'Failed to add address.');
+          if (typeof window.hypeToast === 'function') window.hypeToast(data.error || 'Failed to add address.', 'error');
         }
       } catch (_) {
-        alert('Error adding address.');
+        if (typeof window.hypeToast === 'function') window.hypeToast('Error adding address.', 'error');
       }
     });
   }

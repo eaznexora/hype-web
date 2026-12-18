@@ -272,18 +272,35 @@
   // 2. CUSTOM GLASSMORPHIC CONFIRMATION & ALERT MODALS
   // ============================================================================
 
+  function escapeUiHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   /**
-   * window.hypeConfirm({ title, message, confirmText, cancelText, isDanger, icon })
+   * window.hypeConfirm({ title, message, confirmText, cancelText, danger, isDanger, icon })
    * Returns a Promise<boolean>
    */
-  window.hypeConfirm = function (options) {
+  window.hypeConfirm = function (options, legacyMessage, legacyOnConfirm) {
     return new Promise((resolve) => {
-      let opts = typeof options === 'string' ? { message: options } : (options || {});
-      const title = opts.title || (opts.isDanger !== false ? 'Confirm Action' : 'Please Confirm');
+      let opts;
+      if (typeof options === 'string' && typeof legacyMessage === 'string') {
+        opts = { title: options, message: legacyMessage };
+      } else if (typeof options === 'string') {
+        opts = { message: options };
+      } else {
+        opts = options || {};
+      }
+
+      const isDanger = opts.danger !== undefined ? Boolean(opts.danger) : (opts.isDanger !== false);
+      const title = opts.title || (isDanger ? 'Confirm Action' : 'Please Confirm');
       const message = opts.message || 'Are you sure you want to proceed?';
-      const confirmText = opts.confirmText || (opts.isDanger !== false ? 'Delete' : 'Confirm');
+      const confirmText = opts.confirmText || (isDanger ? 'Delete' : 'Confirm');
       const cancelText = opts.cancelText || 'Cancel';
-      const isDanger = opts.isDanger !== false;
 
       // Clean existing modal
       const existing = document.getElementById('hypeCustomModalBackdrop');
@@ -298,15 +315,20 @@
       dialog.setAttribute('role', 'dialog');
       dialog.setAttribute('aria-modal', 'true');
 
-      // Icon determination
-      let iconColor = isDanger ? '#EF4444' : '#3B82F6';
-      let iconSvg = isDanger
-        ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>'
-        : '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+      const wantsTrashIcon = isDanger && /delete|remove|empty|clear/i.test(`${title} ${confirmText} ${message}`);
+      const iconSvg = isDanger
+        ? (wantsTrashIcon
+            ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>'
+            : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>')
+        : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+
+      const badgeStyle = isDanger
+        ? 'background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35);'
+        : 'background: rgba(255, 234, 189, 0.14); border: 1px solid rgba(255, 234, 189, 0.35);';
 
       dialog.innerHTML = `
         <div class="hype-modal-header">
-          <div class="hype-modal-icon-badge" style="background: ${isDanger ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.12)'}; border: 1px solid ${isDanger ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)'};">
+          <div class="hype-modal-icon-badge" style="${badgeStyle}">
             ${iconSvg}
           </div>
           <button type="button" class="hype-modal-close-btn" id="hypeModalCloseX" title="Close">
@@ -314,12 +336,12 @@
           </button>
         </div>
         <div class="hype-modal-body">
-          <h3 class="hype-modal-title">${title}</h3>
-          <p class="hype-modal-message">${message.replace(/\n/g, '<br>')}</p>
+          <h3 class="hype-modal-title">${escapeUiHtml(title)}</h3>
+          <p class="hype-modal-message">${escapeUiHtml(message).replace(/\n/g, '<br>')}</p>
         </div>
         <div class="hype-modal-footer">
-          <button type="button" class="hype-btn-modal-cancel" id="hypeModalBtnCancel">${cancelText}</button>
-          <button type="button" class="hype-btn-modal-confirm ${isDanger ? 'danger' : 'primary'}" id="hypeModalBtnConfirm">${confirmText}</button>
+          <button type="button" class="hype-btn-modal-cancel" id="hypeModalBtnCancel">${escapeUiHtml(cancelText)}</button>
+          <button type="button" class="hype-btn-modal-confirm ${isDanger ? 'danger' : 'gold'}" id="hypeModalBtnConfirm">${escapeUiHtml(confirmText)}</button>
         </div>
       `;
 
@@ -340,6 +362,9 @@
         dialog.classList.remove('active');
         document.body.style.overflow = '';
         setTimeout(() => backdrop.remove(), 250);
+        if (result && typeof legacyOnConfirm === 'function') {
+          try { legacyOnConfirm(); } catch (_) {}
+        }
         resolve(result);
       }
 
@@ -461,9 +486,48 @@
   };
 
   // Safe fallback interception of native alert
-  const nativeAlert = window.alert;
   window.alert = function (message) {
     return window.hypeAlert(message);
+  };
+
+  /**
+   * window.hypeToast(message, type = 'info', duration = 3000)
+   * Sleek floating toast notification ('success' | 'error' | 'info')
+   */
+  window.hypeToast = function (message, type = 'info', duration = 3000) {
+    let stack = document.getElementById('hypeToastStack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'hypeToastStack';
+      stack.className = 'hype-toast-stack';
+      document.body.appendChild(stack);
+    }
+
+    const kind = type === 'success' || type === 'error' ? type : 'info';
+    const toast = document.createElement('div');
+    toast.className = `hype-toast is-${kind}`;
+
+    const iconSvg =
+      kind === 'success'
+        ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>'
+        : kind === 'error'
+        ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>'
+        : '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+
+    toast.innerHTML = `${iconSvg}<span>${escapeUiHtml(message)}</span>`;
+    stack.appendChild(toast);
+
+    requestAnimationFrame(() => toast.classList.add('is-visible'));
+
+    setTimeout(() => {
+      toast.classList.remove('is-visible');
+      setTimeout(() => {
+        toast.remove();
+        if (stack && stack.childElementCount === 0) {
+          stack.remove();
+        }
+      }, 260);
+    }, Math.max(1200, Number(duration) || 3000));
   };
 
   // ============================================================================

@@ -952,12 +952,16 @@
       e.stopImmediatePropagation();
 
       if (typeof window.hypeConfirm === 'function') {
-        window.hypeConfirm(
-          'Empty Cart',
-          'Are you sure you want to remove all items from your cart?',
-          () => clearCart()
-        );
-      } else if (confirm('Are you sure you want to empty your cart?')) {
+        window.hypeConfirm({
+          title: 'Empty Cart',
+          message: 'Are you sure you want to remove all items from your cart?',
+          confirmText: 'Empty Cart',
+          cancelText: 'Cancel',
+          danger: true,
+        }).then((confirmed) => {
+          if (confirmed) clearCart();
+        });
+      } else {
         clearCart();
       }
       return;
