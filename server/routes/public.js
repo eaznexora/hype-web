@@ -6,6 +6,7 @@ const Inquiry = require('../models/Inquiry');
 const User = require('../models/User');
 const Order = require('../models/Order');
 const SiteSettings = require('../models/SiteSettings');
+const { resolveHomepageLayout } = require('../utils/homepageLayout');
 
 /**
  * Helper to resolve full customer telemetry from JWT, email, or submitted payload
@@ -284,11 +285,19 @@ router.post('/inquiries', handleInquiry);
 router.get('/public/settings', async (req, res) => {
   try {
     const settings = await SiteSettings.getSingleton();
+    let layoutInfo = { isCustomized: false, layout: [] };
+    try {
+      layoutInfo = await resolveHomepageLayout(settings.homepageLayout || []);
+    } catch (layoutErr) {
+      console.warn('[Public Settings] Homepage layout resolve warn:', layoutErr.message);
+    }
     return res.json({
       success: true,
       socialLinks: settings.socialLinks || { instagram: '', facebook: '', tiktok: '', youtube: '' },
       homepageSeo: settings.homepageSeo || { title: '', metaDescription: '' },
       invoiceConfig: settings.invoiceConfig || {},
+      hasCustomHomepageLayout: layoutInfo.isCustomized,
+      homepageLayout: layoutInfo.layout,
     });
   } catch (error) {
     console.error('[Public Settings] Fetch error:', error);

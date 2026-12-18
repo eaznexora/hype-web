@@ -4242,89 +4242,178 @@ async function initHomepageAlternatingFlow() {
     }
 
     try {
-        const [attRes, secRes] = await Promise.all([
+        const [attRes, secRes, settingsRes] = await Promise.all([
             fetch(`${API_BASE}/attention-banners`).catch(() => null),
             fetch(`${API_BASE}/homepage-sections`).catch(() => null),
+            fetch(`${API_BASE}/public/settings`).catch(() => null),
         ]);
 
         const attentionBanners = (attRes && attRes.ok ? (await attRes.json()).data : []) || [];
         const productSections = (secRes && secRes.ok ? (await secRes.json()).data : []) || [];
+        const settingsJson = settingsRes && settingsRes.ok ? await settingsRes.json().catch(() => null) : null;
+        const hasCustomLayout = Boolean(settingsJson && settingsJson.hasCustomHomepageLayout && Array.isArray(settingsJson.homepageLayout) && settingsJson.homepageLayout.length > 0);
+        const savedLayout = hasCustomLayout ? settingsJson.homepageLayout : [];
 
-        if (attentionBanners.length === 0 && productSections.length === 0) {
+        if (attentionBanners.length === 0 && productSections.length === 0 && !hasCustomLayout) {
             clearHomepageSkeletons();
             return;
         }
 
         const secMap = new Map(productSections.map((s) => [Number(s.slotNumber), s]));
 
-        // Locate existing 4 mini promo banners row (.categories-grid-2x2)
+        // Keep Mobile Brand Logo Header pinned at very top of mainWrapper
+        const brandLogo = mainWrapper.querySelector('.brand-logo-container');
         const promoRow = mainWrapper.querySelector('.categories-grid-2x2');
         const dynamicFlowEl = document.getElementById('homepageDynamicFlow');
-
-        // Ensure 4 Mini Promo Banners Row stays positioned directly below Hero Banner
-        if (promoRow) {
-            heroSection.after(promoRow);
-        }
+        const footerMount = document.getElementById('hypeFooterMount');
 
         // Remove old static, skeleton, or previously hydrated attention and product sections
         mainWrapper.querySelectorAll('.hype-homepage-skeleton, .fresh-drops-section, .products-section').forEach((el) => el.remove());
 
-        // Create fragment for ordered alternating layout directly below the 4 mini promo banners
-        const fragment = document.createDocumentFragment();
-
-        // 1. Attention Banner #1
-        if (attentionBanners[0]) {
-            fragment.appendChild(buildAttentionBannerNode(attentionBanners[0]));
-        }
-
-        // 2. Product Section #1
-        if (secMap.has(1)) {
-            const node = buildProductSectionNode(secMap.get(1));
-            if (node) fragment.appendChild(node);
-        }
-
-        // 3. Attention Banner #2
-        if (attentionBanners[1]) {
-            fragment.appendChild(buildAttentionBannerNode(attentionBanners[1]));
-        }
-
-        // 4. Product Section #2
-        if (secMap.has(2)) {
-            const node = buildProductSectionNode(secMap.get(2));
-            if (node) fragment.appendChild(node);
-        }
-
-        // 5. Attention Banner #3 (if active)
-        if (attentionBanners[2]) {
-            fragment.appendChild(buildAttentionBannerNode(attentionBanners[2]));
-        }
-
-        // 6. Product Section #3
-        if (secMap.has(3)) {
-            const node = buildProductSectionNode(secMap.get(3));
-            if (node) fragment.appendChild(node);
-        }
-
-        // 7. Product Section #4
-        if (secMap.has(4)) {
-            const node = buildProductSectionNode(secMap.get(4));
-            if (node) fragment.appendChild(node);
-        }
-
-        // 8. Any extra attention banners (> 3)
-        if (attentionBanners.length > 3) {
-            attentionBanners.slice(3).forEach((extra) => {
-                fragment.appendChild(buildAttentionBannerNode(extra));
+        if (hasCustomLayout) {
+            const activeAttNodes = new Map();
+            const activeAttOrder = [];
+            attentionBanners.forEach((banner) => {
+                if (!banner || banner.isActive === false) return;
+                const cards = Array.isArray(banner.cards) ? banner.cards.filter((c) => c && c.image) : [];
+                if (cards.length === 0) return;
+                const attKey = `attention-banner-${String(banner._id || '')}`;
+                const node = buildAttentionBannerNode(banner);
+                if (node) {
+                    activeAttNodes.set(attKey, node);
+                    activeAttOrder.push(attKey);
+                }
             });
-        }
 
-        // Insert alternating sections into #homepageDynamicFlow (or directly after promoRow / heroSection)
-        if (dynamicFlowEl) {
-            dynamicFlowEl.innerHTML = '';
-            dynamicFlowEl.appendChild(fragment);
+            const activeSecNodes = new Map();
+            const activeSecOrder = [];
+            [1, 2, 3, 4].forEach((slot) => {
+                if (!secMap.has(slot)) return;
+                const node = buildProductSectionNode(secMap.get(slot));
+                if (node) {
+                    const secKey = `product-section-${slot}`;
+                    activeSecNodes.set(secKey, node);
+                    activeSecOrder.push(secKey);
+                }
+            });
+
+            const fragment = document.createDocumentFragment();
+            const consumedKeys = new Set();
+            const sortedLayout = [...savedLayout].sort((a, b) => Number(a.order || 0) - Number(b.order || 0));
+
+            sortedLayout.forEach((item) => {
+                if (!item || !item.key) return;
+                const key = String(item.key).trim();
+                const visible = item.isVisible !== false;
+                consumedKeys.add(key);
+
+                if (item.type === 'hero-carousel' || key === 'hero-carousel') {
+                    if (heroSection) {
+                        heroSection.classList.toggle('hype-layout-hidden', !visible);
+                        if (!visible) heroSection.setAttribute('data-layout-hidden', 'true');
+                        else {
+                            heroSection.removeAttribute('data-layout-hidden');
+                            fragment.appendChild(heroSection);
+                        }
+                    }
+                    return;
+                }
+
+                if (item.type === 'promo-grid' || key === 'promo-grid') {
+                    if (promoRow) {
+                        promoRow.classList.toggle('hype-layout-hidden', !visible);
+                        if (!visible) promoRow.setAttribute('data-layout-hidden', 'true');
+                        else {
+                            promoRow.removeAttribute('data-layout-hidden');
+                            fragment.appendChild(promoRow);
+                        }
+                    }
+                    return;
+                }
+
+                if (!visible) return;
+
+                if (item.type === 'attention-banner' && activeAttNodes.has(key)) {
+                    fragment.appendChild(activeAttNodes.get(key));
+                } else if (item.type === 'product-section' && activeSecNodes.has(key)) {
+                    fragment.appendChild(activeSecNodes.get(key));
+                }
+            });
+
+            // Append any newly created active banners/sections not yet recorded in savedLayout
+            activeAttOrder.forEach((k) => {
+                if (!consumedKeys.has(k) && activeAttNodes.has(k)) {
+                    fragment.appendChild(activeAttNodes.get(k));
+                }
+            });
+            activeSecOrder.forEach((k) => {
+                if (!consumedKeys.has(k) && activeSecNodes.has(k)) {
+                    fragment.appendChild(activeSecNodes.get(k));
+                }
+            });
+
+            if (dynamicFlowEl) {
+                dynamicFlowEl.innerHTML = '';
+                dynamicFlowEl.style.display = 'none';
+            }
+
+            if (brandLogo && mainWrapper.firstElementChild !== brandLogo) {
+                mainWrapper.insertBefore(brandLogo, mainWrapper.firstChild);
+            }
+            if (footerMount && footerMount.parentNode === mainWrapper) {
+                mainWrapper.insertBefore(fragment, footerMount);
+            } else {
+                mainWrapper.appendChild(fragment);
+            }
         } else {
-            const anchorNode = promoRow || heroSection;
-            anchorNode.after(fragment);
+            // Default interleaved order when no custom layout is saved yet
+            if (promoRow) {
+                heroSection.after(promoRow);
+            }
+
+            const fragment = document.createDocumentFragment();
+
+            if (attentionBanners[0] && attentionBanners[0].isActive !== false && Array.isArray(attentionBanners[0].cards) && attentionBanners[0].cards.length > 0) {
+                fragment.appendChild(buildAttentionBannerNode(attentionBanners[0]));
+            }
+            if (secMap.has(1)) {
+                const node = buildProductSectionNode(secMap.get(1));
+                if (node) fragment.appendChild(node);
+            }
+            if (attentionBanners[1] && attentionBanners[1].isActive !== false && Array.isArray(attentionBanners[1].cards) && attentionBanners[1].cards.length > 0) {
+                fragment.appendChild(buildAttentionBannerNode(attentionBanners[1]));
+            }
+            if (secMap.has(2)) {
+                const node = buildProductSectionNode(secMap.get(2));
+                if (node) fragment.appendChild(node);
+            }
+            if (attentionBanners[2] && attentionBanners[2].isActive !== false && Array.isArray(attentionBanners[2].cards) && attentionBanners[2].cards.length > 0) {
+                fragment.appendChild(buildAttentionBannerNode(attentionBanners[2]));
+            }
+            if (secMap.has(3)) {
+                const node = buildProductSectionNode(secMap.get(3));
+                if (node) fragment.appendChild(node);
+            }
+            if (secMap.has(4)) {
+                const node = buildProductSectionNode(secMap.get(4));
+                if (node) fragment.appendChild(node);
+            }
+            if (attentionBanners.length > 3) {
+                attentionBanners.slice(3).forEach((extra) => {
+                    if (extra && extra.isActive !== false && Array.isArray(extra.cards) && extra.cards.length > 0) {
+                        fragment.appendChild(buildAttentionBannerNode(extra));
+                    }
+                });
+            }
+
+            if (dynamicFlowEl) {
+                dynamicFlowEl.style.display = '';
+                dynamicFlowEl.innerHTML = '';
+                dynamicFlowEl.appendChild(fragment);
+            } else {
+                const anchorNode = promoRow || heroSection;
+                anchorNode.after(fragment);
+            }
         }
 
         // Wire add-to-cart click handlers across all dynamic product cards
@@ -4381,7 +4470,9 @@ async function initHomepageMiniPromoBanners() {
             return;
         }
 
-        promoGrid.style.display = '';
+        if (promoGrid.getAttribute('data-layout-hidden') !== 'true') {
+            promoGrid.style.display = '';
+        }
         promoGrid.innerHTML = banners.map((b) => {
             let deskImg = b.desktopImage || 'assets/images/banners/hero-1.png';
             let mobImg = b.mobileImage || deskImg;

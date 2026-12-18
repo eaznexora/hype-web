@@ -21,6 +21,7 @@ const bcrypt = require('bcryptjs');
 const Admin = require('../models/Admin');
 const SiteSettings = require('../models/SiteSettings');
 const Review = require('../models/Review');
+const { resolveHomepageLayout } = require('../utils/homepageLayout');
 const {
   idToStr,
   buildCategoryTree,
@@ -249,7 +250,7 @@ router.use(async (req, res, next) => {
     else if (p.startsWith('/users')) requiredSection = 'users';
     else if (p.startsWith('/inquiries') || p.startsWith('/subscribers')) requiredSection = 'inquiries';
     else if (p.startsWith('/inventory')) requiredSection = 'inventory';
-    else if (p.startsWith('/banners') || p.startsWith('/attention-banners') || p.startsWith('/homepage-sections')) requiredSection = 'banners';
+    else if (p.startsWith('/banners') || p.startsWith('/attention-banners') || p.startsWith('/homepage-sections') || p.startsWith('/homepage-layout')) requiredSection = 'banners';
     else if (p.startsWith('/settings') || p.startsWith('/subadmins')) requiredSection = 'settings';
 
     if (p.startsWith('/subadmins')) {
@@ -3832,6 +3833,112 @@ router.put('/homepage-sections/:slotNumber', async (req, res, next) => {
       success: true,
       message: `Homepage Section #${slotNumber} updated successfully.`,
       data: section,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ==========================================================================
+// HOMEPAGE LAYOUT STACK MANAGER (GET / PUT / RESET)
+// ==========================================================================
+
+/**
+ * GET /api/admin/homepage-layout
+ * Returns reconciled live homepage stack (merging saved layout with live DB banners/sections)
+ */
+router.get('/homepage-layout', async (req, res, next) => {
+  try {
+    const settings = await SiteSettings.getSingleton();
+    const resolved = await resolveHomepageLayout(settings.homepageLayout || []);
+    return res.json({
+      success: true,
+      isCustomized: resolved.isCustomized,
+      homepageLayout: resolved.layout,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * PUT /api/admin/homepage-layout
+ * Validates & saves ordered homepage stack + isVisible flags on SiteSettings singleton
+ */
+router.put('/homepage-layout', async (req, res, next) => {
+  try {
+    const rawItems = Array.isArray(req.body && req.body.homepageLayout)
+      ? req.body.homepageLayout
+      : (Array.isArray(req.body && req.body.layout) ? req.body.layout : null);
+
+    if (!rawItems || rawItems.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'homepageLayout array is required and cannot be empty.',
+      });
+    }
+
+    const allowedTypes = new Set(['hero-carousel', 'promo-grid', 'attention-banner', 'product-section']);
+    const seenKeys = new Set();
+    const sanitized = [];
+
+    for (const item of rawItems) {
+      if (!item || !item.key || !allowedTypes.has(item.type)) continue;
+      const key = String(item.key).trim();
+      if (!key || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+
+      sanitized.push({
+        key,
+        type: item.type,
+        label: String(item.label || '').trim(),
+        order: sanitized.length,
+        isVisible: item.isVisible !== false,
+        attentionBannerId: item.attentionBannerId ? String(item.attentionBannerId).trim() : '',
+        bannerType: item.bannerType ? String(item.bannerType).trim() : '',
+        slotNumber: item.slotNumber !== undefined && item.slotNumber !== null ? Number(item.slotNumber) : null,
+      });
+    }
+
+    if (sanitized.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'No valid homepage layout blocks were provided.',
+      });
+    }
+
+    const settings = await SiteSettings.getSingleton();
+    settings.homepageLayout = sanitized;
+    await settings.save();
+
+    const resolved = await resolveHomepageLayout(settings.homepageLayout);
+    return res.json({
+      success: true,
+      message: 'Homepage layout order saved successfully.',
+      isCustomized: resolved.isCustomized,
+      homepageLayout: resolved.layout,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/admin/homepage-layout/reset
+ * Clears saved custom layout back to default interleaved stack
+ */
+router.post('/homepage-layout/reset', async (req, res, next) => {
+  try {
+    const settings = await SiteSettings.getSingleton();
+    settings.homepageLayout = [];
+    await settings.save();
+
+    const resolved = await resolveHomepageLayout([]);
+    return res.json({
+      success: true,
+      message: 'Homepage layout reset to default order.',
+      isCustomized: false,
+      homepageLayout: resolved.layout,
     });
   } catch (error) {
     next(error);

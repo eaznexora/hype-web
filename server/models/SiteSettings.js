@@ -1,11 +1,33 @@
 const mongoose = require('mongoose');
 
+const homepageLayoutItemSchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, trim: true },
+    type: {
+      type: String,
+      required: true,
+      enum: ['hero-carousel', 'promo-grid', 'attention-banner', 'product-section'],
+    },
+    label: { type: String, default: '', trim: true },
+    order: { type: Number, required: true, min: 0 },
+    isVisible: { type: Boolean, default: true },
+    attentionBannerId: { type: String, default: '', trim: true },
+    bannerType: { type: String, default: '', trim: true },
+    slotNumber: { type: Number, default: null },
+  },
+  { _id: false }
+);
+
 const siteSettingsSchema = new mongoose.Schema(
   {
     key: {
       type: String,
       default: 'global',
       unique: true,
+    },
+    homepageLayout: {
+      type: [homepageLayoutItemSchema],
+      default: [],
     },
     socialLinks: {
       instagram: { type: String, default: '', trim: true },

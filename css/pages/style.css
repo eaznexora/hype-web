@@ -5907,3 +5907,7 @@ form.hype-footer-newsletter {
   border-color: rgba(255, 234, 189, 0.25);
   color: #FFEABD;
 }
+
+.hype-layout-hidden {
+  display: none !important;
+}

@@ -35,6 +35,8 @@
       page = 'homepage-sections';
     } else if (pathname.includes('homepage-banners.html')) {
       page = 'homepage-banners';
+    } else if (pathname.includes('homepage-layout.html')) {
+      page = 'homepage-layout';
     } else if (pathname.includes('attention-banners.html')) {
       page = 'attention-banners';
     } else if (pathname.includes('cart-activity.html')) {
@@ -87,7 +89,7 @@
       (isDashboard && activeItem === 'products');
 
     const isBannersGroupActive =
-      page === 'homepage-banners' || page === 'attention-banners';
+      page === 'homepage-banners' || page === 'attention-banners' || page === 'homepage-layout';
 
     return {
       page,
@@ -238,6 +240,7 @@
               </span>
             </a>
             <div class="nav-submenu" style="${ctx.isBannersGroupActive ? 'display: flex;' : 'display: none;'}">
+              <a href="homepage-layout.html" class="nav-sub-item ${ctx.activeItem === 'homepage-layout' ? 'active' : ''}">Homepage Layout</a>
               <a href="homepage-banners.html" class="nav-sub-item ${ctx.activeItem === 'homepage-banners' ? 'active' : ''}">Homepage Banner</a>
               <a href="attention-banners.html" class="nav-sub-item ${ctx.activeItem === 'attention-banners' ? 'active' : ''}">Attention Banners</a>
             </div>
@@ -319,7 +322,7 @@
         const ctx = getCurrentPageContext();
         let currentSection = ctx.page;
         if (['add-product', 'bulk-upload', 'homepage-sections'].includes(currentSection)) currentSection = 'products';
-        if (['homepage-banners', 'attention-banners'].includes(currentSection)) currentSection = 'banners';
+        if (['homepage-banners', 'attention-banners', 'homepage-layout'].includes(currentSection)) currentSection = 'banners';
 
         if (!perms.includes(currentSection) && perms.length > 0) {
           const firstAllowed = perms.find((p) => sectionUrlMap[p]);

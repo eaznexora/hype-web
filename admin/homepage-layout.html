@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HYPE Admin - Homepage Layout Stack Manager</title>
+  <link rel="icon" type="image/png" href="../assets/images/logo.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../css/admin.css?v=93">
+
+  <style>
+    .layout-toolbar-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 22px;
+      margin-bottom: 20px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+    }
+
+    .layout-status-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .layout-mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #38BDF8;
+    }
+
+    .layout-mode-badge.is-custom {
+      background: rgba(232, 197, 142, 0.14);
+      border-color: rgba(232, 197, 142, 0.4);
+      color: #FFEABD;
+    }
+
+    .layout-unsaved-badge {
+      display: none;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #FBBF24;
+    }
+
+    .layout-unsaved-badge.active {
+      display: inline-flex;
+    }
+
+    .layout-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .layout-stack-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .layout-block-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: rgba(17, 22, 34, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+      position: relative;
+      user-select: none;
+    }
+
+    .layout-block-card:hover {
+      border-color: rgba(255, 234, 189, 0.28);
+      background: rgba(20, 27, 43, 0.96);
+    }
+
+    .layout-block-card.is-hidden-block {
+      opacity: 0.62;
+      background: rgba(11, 15, 24, 0.85);
+    }
+
+    .layout-block-card.is-dragging {
+      opacity: 0.45;
+      transform: scale(0.99);
+      border-style: dashed;
+      border-color: #FFEABD;
+    }
+
+    .layout-block-card.drop-above {
+      box-shadow: 0 -3px 0 0 #38BDF8;
+    }
+
+    .layout-block-card.drop-below {
+      box-shadow: 0 3px 0 0 #38BDF8;
+    }
+
+    .layout-block-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .drag-grip-handle {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #94A3B8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      flex-shrink: 0;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .drag-grip-handle:hover {
+      color: #FFEABD;
+      background: rgba(255, 234, 189, 0.1);
+    }
+
+    .drag-grip-handle:active {
+      cursor: grabbing;
+    }
+
+    .layout-order-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #CBD5E1;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .layout-block-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .layout-block-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .layout-block-title {
+      font-family: 'Urbanist', sans-serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #F8FAFC;
+    }
+
+    .layout-type-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+
+    .type-hero {
+      background: rgba(232, 197, 142, 0.16);
+      color: #FFEABD;
+      border: 1px solid rgba(232, 197, 142, 0.35);
+    }
+
+    .type-promo {
+      background: rgba(168, 85, 247, 0.16);
+      color: #D8B4FE;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+    }
+
+    .type-attention {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7DD3FC;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .type-product {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6EE7B7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .layout-block-meta {
+      font-size: 12px;
+      color: #94A3B8;
+    }
+
+    .layout-block-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .layout-nudge-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .layout-nudge-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #CBD5E1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .layout-nudge-btn:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+    }
+
+    .layout-nudge-btn:disabled {
+      opacity: 0.32;
+      cursor: not-allowed;
+    }
+
+    .layout-visibility-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .layout-vis-text {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #34D399;
+      min-width: 44px;
+    }
+
+    .layout-vis-text.is-off {
+      color: #94A3B8;
+    }
+
+    .layout-edit-link {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #CBD5E1;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      text-decoration: none;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .layout-edit-link:hover {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: #FFFFFF;
+    }
+
+    @media (max-width: 720px) {
+      .layout-block-card {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .layout-block-right {
+        justify-content: space-between;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+      }
+    }
+  </style>
+</head>
+<body>
+  <aside class="admin-sidebar" id="adminSidebar"></aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="admin-main">
+    <header class="admin-topbar">
+      <div class="topbar-left">
+        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Navigation">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div class="topbar-title-box">
+          <h1 class="topbar-title">Homepage Layout Stack</h1>
+          <span class="topbar-breadcrumb">Admin / Banners / Homepage Layout</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <a href="../index.html" target="_blank" class="btn-glass" style="text-decoration: none;">
+          <span>Preview Storefront</span>
+        </a>
+        <div class="admin-avatar-pill">
+          <div class="admin-avatar-img">HA</div>
+          <div class="admin-avatar-info">
+            <span class="admin-avatar-name" id="topbarAdminName">HYPE Master</span>
+            <span class="admin-avatar-role">Super Admin</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="admin-workspace">
+      <div class="layout-toolbar-card">
+        <div class="layout-status-group">
+          <span class="layout-mode-badge" id="layoutModeBadge">Loading Stack...</span>
+          <span class="layout-unsaved-badge" id="layoutUnsavedBadge">Unsaved Changes</span>
+          <span style="font-size: 13px; color: #94A3B8;">Drag cards (or use arrows) to reorder storefront sections top-to-bottom.</span>
+        </div>
+
+        <div class="layout-actions-group">
+          <button type="button" class="btn-glass" id="btnResetLayout" style="color: #FCA5A5; border-color: rgba(239, 68, 68, 0.3);">
+            <span>Reset Default</span>
+          </button>
+          <button type="button" class="btn-primary" id="btnSaveLayout">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>Save Layout</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="admin-card" style="padding: 20px;">
+        <div id="layoutLoadingState" style="padding: 48px 20px; text-align: center; color: #94A3B8;">
+          Loading homepage section stack from MongoDB...
+        </div>
+        <div class="layout-stack-list" id="layoutStackList" style="display: none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/custom-ui.js?v=93"></script>
+  <script src="../js/admin-sidebar.js?v=94"></script>
+  <script src="../js/homepage-layout-admin.js?v=94"></script>
+</body>
+</html>
