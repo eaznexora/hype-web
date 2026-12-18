@@ -649,12 +649,18 @@
   function updateBulkControlsUI() {
     const count = state.selectedIds.size;
     const textEl = document.getElementById('bulkSelectedText');
+    const extractBtn = document.getElementById('btnBulkExtractCsv');
     const toggleBtn = document.getElementById('btnBulkToggleVisibility');
     const deleteBtn = document.getElementById('btnBulkDelete');
 
     if (textEl) {
       textEl.style.display = count > 0 ? 'inline-block' : 'none';
       textEl.textContent = `${count} selected`;
+    }
+
+    if (extractBtn) {
+      extractBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+      extractBtn.disabled = count === 0;
     }
 
     if (toggleBtn) {
@@ -839,6 +845,64 @@
       showToast(`Successfully deleted ${ids.length} products.`, 'success');
     } catch (err) {
       showToast(err.message || 'Error during bulk deletion.', 'error');
+    }
+  }
+
+  // D2. Bulk Extract CSV (Export Selected Products)
+  async function bulkExtractCsv() {
+    const ids = Array.from(state.selectedIds);
+    if (ids.length === 0) return;
+
+    const extractBtn = document.getElementById('btnBulkExtractCsv');
+    const origHtml = extractBtn ? extractBtn.innerHTML : '';
+    try {
+      if (extractBtn) {
+        extractBtn.disabled = true;
+        extractBtn.style.opacity = '0.65';
+      }
+
+      const res = await fetch(`${API_BASE}/admin/products/export-csv`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getAdminToken()}`,
+        },
+        body: JSON.stringify({ productIds: ids }),
+      });
+
+      if (!res.ok) {
+        let errMsg = `Export failed (HTTP ${res.status})`;
+        try {
+          const errData = await res.json();
+          errMsg = errData.error || errData.message || errMsg;
+        } catch (_) {}
+        throw new Error(errMsg);
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const fnMatch = disposition.match(/filename="?([^";]+)"?/i);
+      const filename = (fnMatch && fnMatch[1]) || 'hype-selected-products-export.csv';
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+
+      showToast(`Exported ${ids.length} product${ids.length === 1 ? '' : 's'} to CSV`, 'success');
+    } catch (err) {
+      console.error('[BULK EXTRACT CSV ERROR]:', err);
+      showToast(err.message || 'Error exporting selected products to CSV.', 'error');
+    } finally {
+      if (extractBtn) {
+        extractBtn.disabled = state.selectedIds.size === 0;
+        extractBtn.style.opacity = '1';
+        if (origHtml) extractBtn.innerHTML = origHtml;
+      }
     }
   }
 
@@ -1028,6 +1092,11 @@
     }
 
     // 9. Bulk Actions Buttons
+    const btnBulkExtract = document.getElementById('btnBulkExtractCsv');
+    if (btnBulkExtract) {
+      btnBulkExtract.addEventListener('click', bulkExtractCsv);
+    }
+
     const btnBulkToggle = document.getElementById('btnBulkToggleVisibility');
     if (btnBulkToggle) {
       btnBulkToggle.addEventListener('click', bulkToggleVisibility);

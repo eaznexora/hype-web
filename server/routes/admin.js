@@ -825,43 +825,56 @@ const handleBulkUploadMulter = (req, res, next) => {
   });
 };
 
+// Shared 29-Column Bulk CSV Specification & RFC-4180 Row Serializer
+const BULK_CSV_HEADERS = [
+  'name',
+  'slug',
+  'category',
+  'subcategory',
+  'subSubcategory',
+  'price',
+  'originalPrice',
+  'stock',
+  'description',
+  'badge',
+  'isTrending',
+  'isActive',
+  'images',
+  'colorVariants',
+  'sizeVariants',
+  'feature1_label',
+  'feature1_enabled',
+  'feature2_label',
+  'feature2_enabled',
+  'feature3_label',
+  'feature3_enabled',
+  'feature4_label',
+  'feature4_enabled',
+  'homepageSections',
+  'seo_metaTitle',
+  'seo_metaDescription',
+  'seo_keywords',
+  'seo_canonicalUrl',
+  'seo_noIndex',
+];
+
+function toCsvRow(items) {
+  return items
+    .map((val) => {
+      const str = val === null || val === undefined ? '' : String(val);
+      if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r') || str.includes(';')) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    })
+    .join(',');
+}
+
 /**
  * GET /api/admin/products/bulk-template
- * Download ready-to-use CSV template with all 27 standard columns and sample products
+ * Download ready-to-use CSV template with all 29 standard columns and sample products
  */
 router.get('/products/bulk-template', (req, res) => {
-  const templateHeaders = [
-    'name',
-    'slug',
-    'category',
-    'subcategory',
-    'subSubcategory',
-    'price',
-    'originalPrice',
-    'stock',
-    'description',
-    'badge',
-    'isTrending',
-    'isActive',
-    'images',
-    'colorVariants',
-    'sizeVariants',
-    'feature1_label',
-    'feature1_enabled',
-    'feature2_label',
-    'feature2_enabled',
-    'feature3_label',
-    'feature3_enabled',
-    'feature4_label',
-    'feature4_enabled',
-    'homepageSections',
-    'seo_metaTitle',
-    'seo_metaDescription',
-    'seo_keywords',
-    'seo_canonicalUrl',
-    'seo_noIndex',
-  ];
-
   const sampleRows = [
     [
       'HYPE Tactical Utility Sling',
@@ -958,22 +971,182 @@ router.get('/products/bulk-template', (req, res) => {
     ],
   ];
 
-  function toCsvRow(items) {
-    return items
-      .map((val) => {
-        const str = val === null || val === undefined ? '' : String(val);
-        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r') || str.includes(';')) {
-          return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-      })
-      .join(',');
-  }
-
-  const csvContent = [toCsvRow(templateHeaders), ...sampleRows.map(toCsvRow)].join('\r\n');
+  const csvContent = [toCsvRow(BULK_CSV_HEADERS), ...sampleRows.map(toCsvRow)].join('\r\n');
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="hype-bulk-products-template.csv"');
   return res.status(200).send(csvContent);
+});
+
+/**
+ * POST /api/admin/products/export-csv
+ * Export selected products as RFC-4180 CSV matching the bulk-upload template format
+ */
+router.post('/products/export-csv', async (req, res) => {
+  try {
+    const rawList = Array.isArray(req.body && req.body.productIds)
+      ? req.body.productIds
+      : (Array.isArray(req.body && req.body.ids) ? req.body.ids : []);
+
+    const cleanedIds = Array.from(
+      new Set(rawList.map((v) => String(v || '').trim()).filter(Boolean))
+    );
+
+    if (cleanedIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please select at least one product to export.',
+      });
+    }
+
+    const objectIds = [];
+    const slugs = [];
+    for (const val of cleanedIds) {
+      if (mongoose.Types.ObjectId.isValid(val)) {
+        objectIds.push(val);
+      } else {
+        slugs.push(val.toLowerCase());
+      }
+    }
+
+    const orConditions = [];
+    if (objectIds.length > 0) orConditions.push({ _id: { $in: objectIds } });
+    if (slugs.length > 0) orConditions.push({ slug: { $in: slugs } });
+
+    const products = await Product.find(
+      orConditions.length === 1 ? orConditions[0] : { $or: orConditions }
+    )
+      .populate('category', 'name slug level parent ancestors')
+      .populate('subcategory', 'name slug level parent')
+      .populate('subSubcategory', 'name slug level parent')
+      .lean();
+
+    if (!products || products.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: 'No matching products found for CSV export.',
+      });
+    }
+
+    // Preserve user selection order where possible
+    const orderRank = new Map();
+    cleanedIds.forEach((val, idx) => orderRank.set(val.toLowerCase(), idx));
+    products.sort((a, b) => {
+      const rankA = orderRank.has(String(a._id).toLowerCase())
+        ? orderRank.get(String(a._id).toLowerCase())
+        : (orderRank.has(String(a.slug || '').toLowerCase()) ? orderRank.get(String(a.slug).toLowerCase()) : Number.MAX_SAFE_INTEGER);
+      const rankB = orderRank.has(String(b._id).toLowerCase())
+        ? orderRank.get(String(b._id).toLowerCase())
+        : (orderRank.has(String(b.slug || '').toLowerCase()) ? orderRank.get(String(b.slug).toLowerCase()) : Number.MAX_SAFE_INTEGER);
+      return rankA - rankB;
+    });
+
+    // Map homepage section slot numbers for each exported product
+    const fetchedObjectIds = products.map((p) => p._id);
+    const sections = await HomepageSection.find({ productIds: { $in: fetchedObjectIds } })
+      .select('slotNumber productIds')
+      .lean();
+
+    const sectionSlotsByProdId = new Map();
+    sections.forEach((sec) => {
+      if (!sec || !Array.isArray(sec.productIds) || !sec.slotNumber) return;
+      sec.productIds.forEach((pid) => {
+        const key = String(pid);
+        if (!sectionSlotsByProdId.has(key)) sectionSlotsByProdId.set(key, []);
+        sectionSlotsByProdId.get(key).push(Number(sec.slotNumber));
+      });
+    });
+
+    const csvRows = products.map((p) => {
+      const l1Name = p.category && typeof p.category === 'object' ? (p.category.name || '') : (typeof p.category === 'string' ? p.category : '');
+      const l2Name = p.subcategory && typeof p.subcategory === 'object' ? (p.subcategory.name || '') : (typeof p.subcategory === 'string' ? p.subcategory : '');
+      const l3Name = p.subSubcategory && typeof p.subSubcategory === 'object' ? (p.subSubcategory.name || '') : (typeof p.subSubcategory === 'string' ? p.subSubcategory : '');
+
+      const imagesJoined = (Array.isArray(p.images) && p.images.length > 0
+        ? p.images
+        : (p.image ? [p.image] : [])
+      )
+        .filter((img) => typeof img === 'string' && img.trim())
+        .join(';');
+
+      const colorsSerialized = Array.isArray(p.colorVariants) && p.colorVariants.length > 0
+        ? JSON.stringify(
+            p.colorVariants.map((c) => ({
+              name: String((c && c.name) || '').trim(),
+              hex: String((c && c.hex) || '#111111').trim() || '#111111',
+            }))
+          )
+        : '';
+
+      const sizesJoined = Array.isArray(p.sizeVariants)
+        ? p.sizeVariants.map((s) => String(s || '').trim()).filter(Boolean).join(',')
+        : '';
+
+      const feats = Array.isArray(p.features) ? p.features : [];
+      const fAt = (idx) => {
+        const f = feats[idx] || {};
+        return {
+          label: f.label ? String(f.label).trim() : '',
+          enabled: f.enabled === false ? 'false' : 'true',
+        };
+      };
+      const f1 = fAt(0);
+      const f2 = fAt(1);
+      const f3 = fAt(2);
+      const f4 = fAt(3);
+
+      const slotNums = Array.from(new Set(sectionSlotsByProdId.get(String(p._id)) || []))
+        .sort((a, b) => a - b)
+        .join(',');
+
+      const seo = p.seo && typeof p.seo === 'object' ? p.seo : {};
+      const seoKeywords = Array.isArray(seo.keywords)
+        ? seo.keywords.map((k) => String(k || '').trim()).filter(Boolean).join(',')
+        : '';
+
+      return [
+        p.name || '',
+        p.slug || '',
+        l1Name,
+        l2Name,
+        l3Name,
+        p.price !== undefined && p.price !== null ? String(p.price) : '0',
+        p.originalPrice !== undefined && p.originalPrice !== null ? String(p.originalPrice) : '',
+        p.stock !== undefined && p.stock !== null ? String(p.stock) : '0',
+        p.description || '',
+        p.badge || '',
+        p.isTrending ? 'true' : 'false',
+        p.isActive === false ? 'false' : 'true',
+        imagesJoined,
+        colorsSerialized,
+        sizesJoined,
+        f1.label,
+        f1.enabled,
+        f2.label,
+        f2.enabled,
+        f3.label,
+        f3.enabled,
+        f4.label,
+        f4.enabled,
+        slotNums,
+        seo.metaTitle || '',
+        seo.metaDescription || '',
+        seoKeywords,
+        seo.canonicalUrl || '',
+        seo.noIndex ? 'true' : 'false',
+      ];
+    });
+
+    const csvContent = '\uFEFF' + [toCsvRow(BULK_CSV_HEADERS), ...csvRows.map(toCsvRow)].join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="hype-selected-products-export.csv"');
+    return res.status(200).send(csvContent);
+  } catch (err) {
+    console.error('[EXPORT SELECTED CSV ERROR]:', err);
+    return res.status(500).json({
+      success: false,
+      error: err.message || 'Failed to export selected products to CSV.',
+    });
+  }
 });
 
 /**
@@ -1073,6 +1246,13 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
       return '';
     }
 
+    function hasCsvCol(rec, normalizedAliases) {
+      return Object.keys(rec).some((key) => {
+        const normKey = String(key || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return normalizedAliases.includes(normKey);
+      });
+    }
+
     async function findOrCreateLevelCat(val, parentDoc, level) {
       if (!val) return null;
       const parentId = parentDoc ? parentDoc._id : null;
@@ -1156,8 +1336,10 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
       }
 
       const price = Number(priceRaw);
-      const originalPrice = record.originalPrice && !isNaN(Number(record.originalPrice)) ? Number(record.originalPrice) : null;
-      const stock = record.stock !== undefined && record.stock !== '' && !isNaN(Number(record.stock)) ? Number(record.stock) : 50;
+      const rawOrigPrice = getCsvField(record, ['originalprice', 'mrp', 'compareatprice']).trim();
+      const originalPrice = rawOrigPrice !== '' && !isNaN(Number(rawOrigPrice)) ? Number(rawOrigPrice) : null;
+      const rawStock = getCsvField(record, ['stock', 'quantity', 'qty']).trim();
+      const stock = rawStock !== '' && !isNaN(Number(rawStock)) ? Number(rawStock) : 50;
       const description = record.description ? String(record.description).trim() : '';
       const trendingBool = parseBool(record.isTrending, false);
 
@@ -1181,6 +1363,8 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
       let rawCat = getCsvField(record, ['category', 'productcategory', 'categoryname']).trim();
       let rawSub = getCsvField(record, ['subcategory', 'productsubcategory']).trim();
       let rawSubSub = getCsvField(record, ['subsubcategory', 'productsubsubcategory', 'l3category']).trim();
+      const hasSubCol = hasCsvCol(record, ['subcategory', 'productsubcategory']);
+      const hasSubSubCol = hasCsvCol(record, ['subsubcategory', 'productsubsubcategory', 'l3category']);
 
       if (rawCat && rawCat.includes('>') && !rawSub && !rawSubSub) {
         const parts = rawCat.split('>').map((s) => s.trim()).filter(Boolean);
@@ -1256,8 +1440,20 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
           const base = path.basename(cleanTok).toLowerCase();
           if (extractedImageMap.has(base)) {
             imageList.push(extractedImageMap.get(base));
-          } else if (cleanTok.startsWith('http://') || cleanTok.startsWith('https://') || cleanTok.startsWith('assets/') || cleanTok.startsWith('/assets/') || cleanTok.startsWith('uploads/')) {
-            imageList.push(cleanTok.replace(/^\//, ''));
+          } else if (
+            cleanTok.startsWith('http://') ||
+            cleanTok.startsWith('https://') ||
+            cleanTok.startsWith('assets/') ||
+            cleanTok.startsWith('/assets/') ||
+            cleanTok.startsWith('uploads/') ||
+            cleanTok.startsWith('/uploads/') ||
+            cleanTok.startsWith('/hype/')
+          ) {
+            let normalizedTok = cleanTok.replace(/^\/+/, '');
+            if (normalizedTok.startsWith('hype/')) {
+              normalizedTok = normalizedTok.slice('hype/'.length);
+            }
+            imageList.push(normalizedTok);
           } else if (fs.existsSync(path.join(uploadDir, cleanTok))) {
             imageList.push(`assets/images/products/${cleanTok}`);
           } else {
@@ -1269,7 +1465,7 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         imageList = ['assets/images/logo.png'];
         usedPlaceholderImage = true;
       }
-      imageList = imageList.slice(0, 4);
+      imageList = imageList.slice(0, 12);
 
       // Color Variants: support JSON or Name:#Hex; Name2:#Hex2, graceful fallback
       let colorVariants = [];
@@ -1303,20 +1499,21 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         }
       }
 
-      // Size Variants: default to standard full run ['XS', 'S', 'M', 'L', 'XL', 'XXL']
+      // Size Variants: preserve empty when blank on CSV update; default full run on new products
       let sizeVariants = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-      const rawSizes = record.sizeVariants || record.SizeVariants || record.sizes || record.Sizes || '';
-      if (rawSizes && String(rawSizes).trim()) {
-        const svRaw = String(rawSizes).trim();
-        if (svRaw.startsWith('[')) {
+      const rawSizes = getCsvField(record, ['sizevariants', 'sizes']).trim();
+      let hasExplicitSizes = false;
+      if (rawSizes) {
+        hasExplicitSizes = true;
+        if (rawSizes.startsWith('[')) {
           try {
-            const parsed = JSON.parse(svRaw);
+            const parsed = JSON.parse(rawSizes);
             if (Array.isArray(parsed) && parsed.length > 0) {
               sizeVariants = parsed.map((s) => String(s).trim()).filter(Boolean);
             }
           } catch (_) {}
         } else {
-          const sizes = svRaw.split(/[;,|]/).map((s) => s.trim()).filter(Boolean);
+          const sizes = rawSizes.split(/[;,|]/).map((s) => s.trim()).filter(Boolean);
           if (sizes.length > 0) sizeVariants = sizes;
         }
       }
@@ -1391,8 +1588,8 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         // Update mode
         existing.name = name;
         if (categoryId) existing.category = categoryId;
-        if (rawSub !== '' || subcategoryId) existing.subcategory = subcategoryId;
-        if (rawSubSub !== '' || subSubcategoryId) existing.subSubcategory = subSubcategoryId;
+        if (hasSubCol || subcategoryId) existing.subcategory = subcategoryId || null;
+        if (hasSubSubCol || subSubcategoryId) existing.subSubcategory = subSubcategoryId || null;
         existing.price = price;
         existing.originalPrice = originalPrice;
         existing.stock = stock;
@@ -1400,21 +1597,37 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         existing.badge = badge;
         existing.isTrending = trendingBool;
         existing.isActive = isActive;
-        if (
-          imageList.length > 0 &&
-          !(
-            imageList.length === 1 &&
-            (imageList[0] === 'assets/images/logo.png' || imageList[0] === 'assets/images/products/1.png') &&
-            existing.images &&
-            existing.images.length > 0
-          )
-        ) {
+
+        const isPlaceholderOnly =
+          usedPlaceholderImage ||
+          (imageList.length === 1 &&
+            (imageList[0] === 'assets/images/logo.png' || imageList[0] === 'assets/images/products/1.png'));
+        const hasExistingImages = Array.isArray(existing.images) && existing.images.length > 0;
+
+        if (imageList.length > 0 && !(isPlaceholderOnly && hasExistingImages)) {
           existing.images = imageList;
         }
+
         if (colorVariants.length > 0) existing.colorVariants = colorVariants;
-        if (sizeVariants.length > 0) existing.sizeVariants = sizeVariants;
-        existing.features = features;
-        existing.seo = seoPayload;
+        if (hasExplicitSizes && sizeVariants.length > 0) existing.sizeVariants = sizeVariants;
+
+        const hasAnyFeatureLabel =
+          Boolean((record.feature1_label || '').trim()) ||
+          Boolean((record.feature2_label || '').trim()) ||
+          Boolean((record.feature3_label || '').trim()) ||
+          Boolean((record.feature4_label || '').trim());
+        if (hasAnyFeatureLabel || !Array.isArray(existing.features) || existing.features.length === 0) {
+          existing.features = features;
+        }
+
+        const preservedOgImage =
+          Array.isArray(existing.images) && existing.images.length > 0
+            ? existing.images[0]
+            : (existing.seo && existing.seo.ogImage) || seoPayload.ogImage;
+        existing.seo = {
+          ...seoPayload,
+          ogImage: isPlaceholderOnly && hasExistingImages ? preservedOgImage : seoPayload.ogImage,
+        };
 
         await existing.save();
 

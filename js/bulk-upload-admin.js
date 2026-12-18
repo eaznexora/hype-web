@@ -408,6 +408,14 @@
     csvIdleContent.style.display = 'none';
     csvFileSelected.style.display = 'block';
 
+    if (file.name.toLowerCase().includes('export')) {
+      const updateRadio = document.querySelector('input[name="upsertMode"][value="update"]');
+      if (updateRadio && !updateRadio.checked) {
+        updateRadio.checked = true;
+        showToast('Exported CSV detected — switched Import Mode to Update Existing (by slug).', 'info');
+      }
+    }
+
     // Client-side RFC-4180 CSV parsing & hierarchy preview
     const reader = new FileReader();
     reader.onload = function (e) {
