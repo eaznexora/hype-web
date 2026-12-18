@@ -60,6 +60,76 @@
     }
   }
 
+  function resolveAdminThumbUrl(rawPath) {
+    if (!rawPath) return '';
+    if (rawPath.startsWith('http://') || rawPath.startsWith('https://') || rawPath.startsWith('data:')) {
+      return rawPath;
+    }
+    let clean = String(rawPath).replace(/^(\.\.\/|\.\/)+/, '').replace(/^\/+/, '');
+    if (clean.startsWith('hype/')) clean = clean.slice('hype/'.length);
+    return `../${clean}`;
+  }
+
+  function buildPreviewThumbHtml(block) {
+    const type = block.type;
+    const imgs = Array.isArray(block.previewImages) ? block.previewImages.filter(Boolean) : [];
+    const single = block.previewImage || imgs[0] || '';
+
+    if (type === 'promo-grid' && imgs.length > 0) {
+      const tiles = imgs.slice(0, 4).map((p) => {
+        const src = escapeHtml(resolveAdminThumbUrl(p));
+        return `<img src="${src}" alt="" loading="lazy" onerror="this.src='../assets/images/logo.png'">`;
+      }).join('');
+      return `<div class="layout-thumb-box"><div class="layout-thumb-grid-2x2">${tiles}</div></div>`;
+    }
+
+    if (type === 'attention-banner') {
+      if (imgs.length >= 2) {
+        const tiles = imgs.slice(0, 4).map((p) => {
+          const src = escapeHtml(resolveAdminThumbUrl(p));
+          return `<img src="${src}" alt="" loading="lazy" onerror="this.src='../assets/images/logo.png'">`;
+        }).join('');
+        return `<div class="layout-thumb-box"><div class="layout-thumb-grid-2x2">${tiles}</div></div>`;
+      }
+      if (single) {
+        const src = escapeHtml(resolveAdminThumbUrl(single));
+        return `<div class="layout-thumb-box"><img src="${src}" class="layout-thumb-img" alt="" loading="lazy" onerror="this.src='../assets/images/logo.png'"></div>`;
+      }
+    }
+
+    if (type === 'hero-carousel' && single) {
+      const src = escapeHtml(resolveAdminThumbUrl(single));
+      return `<div class="layout-thumb-box"><img src="${src}" class="layout-thumb-img" alt="" loading="lazy" onerror="this.src='../assets/images/logo.png'"></div>`;
+    }
+
+    if (type === 'product-section') {
+      return `
+        <div class="layout-thumb-box">
+          <div class="layout-thumb-icon-box" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="layout-thumb-box">
+        <div class="layout-thumb-icon-box" style="background: rgba(56, 189, 248, 0.12); color: #7DD3FC;" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+        </div>
+      </div>
+    `;
+  }
+
   function syncToolbarState() {
     const modeBadge = document.getElementById('layoutModeBadge');
     const unsavedBadge = document.getElementById('layoutUnsavedBadge');
@@ -117,6 +187,8 @@
 
               <span class="layout-order-num">#${idx + 1}</span>
 
+              ${buildPreviewThumbHtml(block)}
+
               <div class="layout-block-info">
                 <div class="layout-block-title-row">
                   <span class="layout-block-title">${escapeHtml(block.label || block.key)}</span>
@@ -136,13 +208,13 @@
                 </button>
               </div>
 
-              <label class="layout-visibility-wrap" title="Toggle storefront visibility">
+              <div class="layout-visibility-wrap" title="Toggle storefront visibility">
                 <span class="layout-vis-text ${visible ? '' : 'is-off'}">${visible ? 'Visible' : 'Hidden'}</span>
-                <label class="toggle-switch" style="margin: 0;">
+                <label class="switch" style="margin: 0;">
                   <input type="checkbox" class="layout-vis-checkbox" data-index="${idx}" ${visible ? 'checked' : ''}>
                   <span class="slider"></span>
                 </label>
-              </label>
+              </div>
 
               <a href="${editHref}" class="layout-edit-link">Edit Content</a>
             </div>

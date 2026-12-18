@@ -21,9 +21,9 @@
       gap: 14px;
       padding: 18px 22px;
       margin-bottom: 20px;
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
     }
 
     .layout-status-group {
@@ -77,7 +77,7 @@
     .layout-stack-list {
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
     .layout-block-card {
@@ -85,23 +85,23 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 16px 18px;
-      border-radius: 14px;
-      background: rgba(17, 22, 34, 0.92);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
       transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
-      position: relative;
       user-select: none;
     }
 
     .layout-block-card:hover {
-      border-color: rgba(255, 234, 189, 0.28);
-      background: rgba(20, 27, 43, 0.96);
+      border-color: rgba(255, 234, 189, 0.3);
+      background: rgba(20, 29, 50, 0.94);
     }
 
     .layout-block-card.is-hidden-block {
-      opacity: 0.62;
-      background: rgba(11, 15, 24, 0.85);
+      opacity: 0.6;
+      background: rgba(10, 14, 24, 0.85);
     }
 
     .layout-block-card.is-dragging {
@@ -122,15 +122,15 @@
     .layout-block-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
       min-width: 0;
       flex: 1;
     }
 
     .drag-grip-handle {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.08);
       color: #94A3B8;
@@ -166,6 +166,56 @@
       flex-shrink: 0;
     }
 
+    .layout-thumb-box {
+      width: 72px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #0b1120;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .layout-thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .layout-thumb-grid-2x2 {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 2px;
+      padding: 2px;
+      box-sizing: border-box;
+      background: #0b1120;
+    }
+
+    .layout-thumb-grid-2x2 img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 2px;
+      display: block;
+    }
+
+    .layout-thumb-icon-box {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.95));
+      color: #6EE7B7;
+    }
+
     .layout-block-info {
       display: flex;
       flex-direction: column;
@@ -182,7 +232,7 @@
 
     .layout-block-title {
       font-family: 'Urbanist', sans-serif;
-      font-size: 15.5px;
+      font-size: 15px;
       font-weight: 700;
       color: #F8FAFC;
     }
@@ -228,7 +278,7 @@
     .layout-block-right {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-shrink: 0;
       flex-wrap: wrap;
     }
@@ -303,7 +353,7 @@
       color: #FFFFFF;
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 780px) {
       .layout-block-card {
         flex-direction: column;
         align-items: stretch;
@@ -317,73 +367,75 @@
   </style>
 </head>
 <body>
-  <aside class="admin-sidebar" id="adminSidebar"></aside>
-  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <div class="admin-layout">
+    <aside class="admin-sidebar" id="adminSidebar"></aside>
+    <div class="admin-backdrop" id="adminBackdrop"></div>
 
-  <div class="admin-main">
-    <header class="admin-topbar">
-      <div class="topbar-left">
-        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Navigation">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-        <div class="topbar-title-box">
-          <h1 class="topbar-title">Homepage Layout Stack</h1>
-          <span class="topbar-breadcrumb">Admin / Banners / Homepage Layout</span>
-        </div>
-      </div>
-
-      <div class="topbar-actions">
-        <a href="../index.html" target="_blank" class="btn-glass" style="text-decoration: none;">
-          <span>Preview Storefront</span>
-        </a>
-        <div class="admin-avatar-pill">
-          <div class="admin-avatar-img">HA</div>
-          <div class="admin-avatar-info">
-            <span class="admin-avatar-name" id="topbarAdminName">HYPE Master</span>
-            <span class="admin-avatar-role">Super Admin</span>
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Navigation">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="topbar-title-box">
+            <h1 class="topbar-title">Homepage Layout Stack</h1>
+            <span class="topbar-breadcrumb">Admin / Banners / Homepage Layout</span>
           </div>
         </div>
-      </div>
-    </header>
 
-    <div class="admin-workspace">
-      <div class="layout-toolbar-card">
-        <div class="layout-status-group">
-          <span class="layout-mode-badge" id="layoutModeBadge">Loading Stack...</span>
-          <span class="layout-unsaved-badge" id="layoutUnsavedBadge">Unsaved Changes</span>
-          <span style="font-size: 13px; color: #94A3B8;">Drag cards (or use arrows) to reorder storefront sections top-to-bottom.</span>
+        <div class="topbar-actions">
+          <a href="../index.html" target="_blank" class="btn-glass" style="text-decoration: none;">
+            <span>Preview Storefront</span>
+          </a>
+          <div class="admin-avatar-pill">
+            <div class="admin-avatar-img">HA</div>
+            <div class="admin-avatar-info">
+              <span class="admin-avatar-name" id="topbarAdminName">HYPE Master</span>
+              <span class="admin-avatar-role">Super Admin</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div class="admin-workspace">
+        <div class="layout-toolbar-card">
+          <div class="layout-status-group">
+            <span class="layout-mode-badge" id="layoutModeBadge">Loading Stack...</span>
+            <span class="layout-unsaved-badge" id="layoutUnsavedBadge">Unsaved Changes</span>
+            <span style="font-size: 13px; color: #94A3B8;">Drag cards (or use arrows) to reorder storefront sections top-to-bottom.</span>
+          </div>
+
+          <div class="layout-actions-group">
+            <button type="button" class="btn-glass" id="btnResetLayout" style="color: #FCA5A5; border-color: rgba(239, 68, 68, 0.3);">
+              <span>Reset Default</span>
+            </button>
+            <button type="button" class="btn-primary" id="btnSaveLayout">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+              <span>Save Layout</span>
+            </button>
+          </div>
         </div>
 
-        <div class="layout-actions-group">
-          <button type="button" class="btn-glass" id="btnResetLayout" style="color: #FCA5A5; border-color: rgba(239, 68, 68, 0.3);">
-            <span>Reset Default</span>
-          </button>
-          <button type="button" class="btn-primary" id="btnSaveLayout">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
-              <polyline points="17 21 17 13 7 13 7 21"></polyline>
-              <polyline points="7 3 7 8 15 8"></polyline>
-            </svg>
-            <span>Save Layout</span>
-          </button>
+        <div class="admin-card" style="padding: 20px;">
+          <div id="layoutLoadingState" style="padding: 48px 20px; text-align: center; color: #94A3B8;">
+            Loading homepage section stack from MongoDB...
+          </div>
+          <div class="layout-stack-list" id="layoutStackList" style="display: none;"></div>
         </div>
       </div>
-
-      <div class="admin-card" style="padding: 20px;">
-        <div id="layoutLoadingState" style="padding: 48px 20px; text-align: center; color: #94A3B8;">
-          Loading homepage section stack from MongoDB...
-        </div>
-        <div class="layout-stack-list" id="layoutStackList" style="display: none;"></div>
-      </div>
-    </div>
+    </main>
   </div>
 
   <script src="../js/custom-ui.js?v=93"></script>
   <script src="../js/admin-sidebar.js?v=94"></script>
-  <script src="../js/homepage-layout-admin.js?v=94"></script>
+  <script src="../js/homepage-layout-admin.js?v=95"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+const Banner = require('../models/Banner');
 const AttentionBanner = require('../models/AttentionBanner');
 const HomepageSection = require('../models/HomepageSection');
 
@@ -9,13 +10,22 @@ const DEFAULT_SECTION_TITLES = {
 };
 
 /**
- * Fetch live AttentionBanners and HomepageSections and assemble the default interleaved homepage stack.
+ * Fetch live Banners, AttentionBanners, and HomepageSections and assemble the default interleaved homepage stack.
  */
 async function buildLiveHomepageBlocks() {
-  const [attDocs, secDocs] = await Promise.all([
+  const [bannerDocs, attDocs, secDocs] = await Promise.all([
+    Banner.find({ type: { $in: ['homepage-hero', 'promo-banner'] }, isActive: { $ne: false } })
+      .sort({ slotNumber: 1 })
+      .lean(),
     AttentionBanner.find().sort({ displayOrder: 1, createdAt: 1 }).lean(),
     HomepageSection.find().lean(),
   ]);
+
+  const heroBanners = bannerDocs.filter((b) => b.type === 'homepage-hero');
+  const heroImgs = heroBanners.map((b) => b.desktopImage || b.mobileImage).filter(Boolean);
+
+  const promoBanners = bannerDocs.filter((b) => b.type === 'promo-banner').slice(0, 4);
+  const promoImgs = promoBanners.map((b) => b.desktopImage || b.mobileImage).filter(Boolean);
 
   const effectiveAtt = attDocs.length > 0
     ? attDocs
@@ -23,6 +33,14 @@ async function buildLiveHomepageBlocks() {
         {
           _id: 'default-fresh-drops',
           name: 'Fresh Drops',
+          titleImage: 'assets/images/FRESHDROP.png',
+          desktopBgImage: 'assets/images/banners/freshdrop-background.jpg',
+          cards: [
+            { slot: 1, image: 'assets/images/fd-1.png' },
+            { slot: 2, image: 'assets/images/fd-2.png' },
+            { slot: 3, image: 'assets/images/fd-3.png' },
+            { slot: 4, image: 'assets/images/fd-4.png' },
+          ],
           isActive: true,
           displayOrder: 1,
         },
@@ -38,6 +56,7 @@ async function buildLiveHomepageBlocks() {
       title: def.title,
       filterType: def.filterType,
       categorySlug: def.categorySlug,
+      maxItems: 6,
       isActive: true,
     };
   });
@@ -53,8 +72,19 @@ async function buildLiveHomepageBlocks() {
     attentionBannerId: '',
     isVisible: true,
     editUrl: 'homepage-banners.html',
-    meta: 'Slides 1–3',
+    previewImage: heroImgs[0] || 'assets/images/banners/hero-1.png',
+    previewImages: heroImgs.length > 0 ? heroImgs.slice(0, 3) : ['assets/images/banners/hero-1.png'],
+    meta: `${heroBanners.length || 1} Active Slide${heroBanners.length === 1 ? '' : 's'}`,
   });
+
+  const effectivePromoImgs = promoImgs.length > 0
+    ? promoImgs
+    : [
+        'assets/images/categories/men1.png',
+        'assets/images/categories/men2.png',
+        'assets/images/categories/women1.png',
+        'assets/images/categories/women2.png',
+      ];
 
   blocks.push({
     key: 'promo-grid',
@@ -65,11 +95,17 @@ async function buildLiveHomepageBlocks() {
     attentionBannerId: '',
     isVisible: true,
     editUrl: 'homepage-banners.html',
-    meta: '4 Promo Cards',
+    previewImage: effectivePromoImgs[0] || '',
+    previewImages: effectivePromoImgs.slice(0, 4),
+    meta: `${promoBanners.length || 4} Mini Promo Cards`,
   });
 
   const makeAttBlock = (banner) => {
     const attId = String(banner._id);
+    const cardImgs = Array.isArray(banner.cards)
+      ? banner.cards.map((c) => c && c.image).filter(Boolean).slice(0, 4)
+      : [];
+    const bgOrTitle = banner.desktopBgImage || banner.titleImage || cardImgs[0] || '';
     return {
       key: `attention-banner-${attId}`,
       type: 'attention-banner',
@@ -79,15 +115,24 @@ async function buildLiveHomepageBlocks() {
       attentionBannerId: attId,
       isVisible: banner.isActive !== false,
       editUrl: 'attention-banners.html',
-      meta: `${Array.isArray(banner.cards) ? banner.cards.length : 4} Cards`,
+      previewImage: bgOrTitle,
+      previewImages: cardImgs.length > 0 ? cardImgs : (bgOrTitle ? [bgOrTitle] : []),
+      meta: `${Array.isArray(banner.cards) ? banner.cards.length : 4} Card Showcase`,
     };
   };
 
   const makeSecBlock = (sec) => {
     const slot = Number(sec.slotNumber);
-    const filterLabel = sec.filterType === 'category' && sec.categorySlug
-      ? `Category: ${sec.categorySlug}`
-      : (sec.filterType || 'latest').toUpperCase();
+    const maxItems = Number(sec.maxItems) || 6;
+    let filterSummary = 'Latest Drops';
+    if (sec.filterType === 'category' && sec.categorySlug) {
+      filterSummary = `Category: ${sec.categorySlug}`;
+    } else if (sec.filterType === 'trending') {
+      filterSummary = 'Trending';
+    } else if (sec.filterType === 'manual') {
+      const pinnedCount = Array.isArray(sec.productIds) ? sec.productIds.length : 0;
+      filterSummary = `Manual (${pinnedCount} pinned)`;
+    }
     return {
       key: `product-section-${slot}`,
       type: 'product-section',
@@ -97,7 +142,9 @@ async function buildLiveHomepageBlocks() {
       attentionBannerId: '',
       isVisible: sec.isActive !== false,
       editUrl: 'homepage-sections.html',
-      meta: `Slot #${slot} • ${filterLabel}`,
+      previewImage: '',
+      previewImages: [],
+      meta: `Slot #${slot} • ${filterSummary} • ${maxItems} items`,
     };
   };
 
