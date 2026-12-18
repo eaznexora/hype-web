@@ -353,6 +353,87 @@
       color: #FFFFFF;
     }
 
+    .promo-badge-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      color: #f8fafc;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .promo-badge-card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .promo-badge-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(250px, 0.85fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .promo-badge-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .promo-badge-preview-box {
+      background: rgba(9, 13, 24, 0.72);
+      border: 1px dashed rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .promo-badge-preview-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #94A3B8;
+    }
+
+    .promo-badge-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 18px;
+      background: linear-gradient(90deg, #E9D0B3 0%, #C5955D 100%);
+      border-radius: 53px;
+      color: #0A0E19;
+      font-family: 'Urbanist', sans-serif;
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      transition: opacity 0.2s ease, filter 0.2s ease;
+      max-width: 100%;
+    }
+
+    .promo-badge-live-pill.is-dimmed {
+      opacity: 0.35;
+      filter: grayscale(0.45);
+    }
+
+    @media (max-width: 900px) {
+      .promo-badge-grid,
+      .promo-badge-inputs {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 780px) {
       .layout-block-card {
         flex-direction: column;
@@ -424,6 +505,52 @@
           </div>
         </div>
 
+        <section class="promo-badge-card" aria-labelledby="promoBadgeCardTitle">
+          <div class="promo-badge-card-header">
+            <div>
+              <h2 id="promoBadgeCardTitle" style="margin: 0 0 4px; font-family: 'Urbanist', sans-serif; font-size: 16.5px; font-weight: 700; color: #f8fafc;">Homepage Promo Badge</h2>
+              <p style="margin: 0; font-size: 12.5px; color: #94A3B8;">Customize the gold promotional pill shown between the hero carousel and promo grid.</p>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div class="layout-visibility-wrap" title="Show or hide promo pill on storefront">
+                <span class="layout-vis-text" id="promoBadgeVisText">Visible</span>
+                <label class="switch" style="margin: 0;">
+                  <input type="checkbox" id="promoBadgeToggle" checked>
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <button type="button" class="btn-primary" id="btnSavePromoBadge">
+                <span>Save Badge</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="promo-badge-grid">
+            <div class="promo-badge-inputs">
+              <div class="form-group" style="margin: 0;">
+                <label class="form-label" for="promoBadgeTextInput">Badge Copy</label>
+                <input type="text" id="promoBadgeTextInput" class="form-input" maxlength="140" placeholder="Upto 20% Off on Selected Products" value="Upto 20% Off on Selected Products">
+              </div>
+              <div class="form-group" style="margin: 0;">
+                <label class="form-label" for="promoBadgeLinkInput">Optional Click URL</label>
+                <input type="text" id="promoBadgeLinkInput" class="form-input" maxlength="300" placeholder="e.g. categories.html?cat=sneakers">
+              </div>
+            </div>
+
+            <div class="promo-badge-preview-box">
+              <span class="promo-badge-preview-label" id="promoBadgePreviewStatus">Live Pill Preview</span>
+              <div class="promo-badge-live-pill" id="promoBadgeLivePill">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
+                  <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                  <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                </svg>
+                <span id="promoBadgePreviewText">Upto 20% Off on Selected Products</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <div class="admin-card" style="padding: 20px;">
           <div id="layoutLoadingState" style="padding: 48px 20px; text-align: center; color: #94A3B8;">
             Loading homepage section stack from MongoDB...
@@ -436,6 +563,6 @@
 
   <script src="../js/custom-ui.js?v=93"></script>
   <script src="../js/admin-sidebar.js?v=94"></script>
-  <script src="../js/homepage-layout-admin.js?v=95"></script>
+  <script src="../js/homepage-layout-admin.js?v=96"></script>
 </body>
 </html>

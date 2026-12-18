@@ -29,6 +29,20 @@ const siteSettingsSchema = new mongoose.Schema(
       type: [homepageLayoutItemSchema],
       default: [],
     },
+    promoBadgeEnabled: {
+      type: Boolean,
+      default: true,
+    },
+    promoBadgeText: {
+      type: String,
+      default: 'Upto 20% Off on Selected Products',
+      trim: true,
+    },
+    promoBadgeLink: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     socialLinks: {
       instagram: { type: String, default: '', trim: true },
       facebook: { type: String, default: '', trim: true },

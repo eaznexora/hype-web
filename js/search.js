@@ -4241,6 +4241,47 @@ async function initHomepageAlternatingFlow() {
         mainWrapper.querySelectorAll('.hype-homepage-skeleton').forEach((el) => el.remove());
     }
 
+    function applyHomepagePromoBadge(settings) {
+        const existingPill = heroSection.querySelector('.promo-pill, #homepagePromoPill');
+        if (!existingPill) return;
+
+        const enabled = settings ? settings.promoBadgeEnabled !== false : true;
+        const rawText = settings && typeof settings.promoBadgeText === 'string'
+            ? settings.promoBadgeText
+            : 'Upto 20% Off on Selected Products';
+        const copy = String(rawText || '').trim();
+        const rawLink = settings && typeof settings.promoBadgeLink === 'string'
+            ? settings.promoBadgeLink.trim()
+            : '';
+
+        if (!enabled || !copy) {
+            existingPill.style.display = 'none';
+            return;
+        }
+
+        const tagSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: -2px; margin-right: 5px; flex-shrink: 0;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>';
+
+        const targetTag = rawLink ? 'A' : 'DIV';
+        let activePill = existingPill;
+        if (existingPill.tagName !== targetTag) {
+            const replacement = document.createElement(rawLink ? 'a' : 'div');
+            replacement.className = 'promo-pill';
+            replacement.id = 'homepagePromoPill';
+            if (rawLink) {
+                replacement.setAttribute('href', formatRedirect(rawLink));
+            }
+            existingPill.replaceWith(replacement);
+            activePill = replacement;
+        } else if (rawLink) {
+            activePill.setAttribute('href', formatRedirect(rawLink));
+        } else {
+            activePill.removeAttribute('href');
+        }
+
+        activePill.innerHTML = `${tagSvg}<span class="promo-pill-text">${escapeHtml(copy)}</span>`;
+        activePill.style.display = '';
+    }
+
     try {
         const [attRes, secRes, settingsRes] = await Promise.all([
             fetch(`${API_BASE}/attention-banners`).catch(() => null),
@@ -4251,6 +4292,7 @@ async function initHomepageAlternatingFlow() {
         const attentionBanners = (attRes && attRes.ok ? (await attRes.json()).data : []) || [];
         const productSections = (secRes && secRes.ok ? (await secRes.json()).data : []) || [];
         const settingsJson = settingsRes && settingsRes.ok ? await settingsRes.json().catch(() => null) : null;
+        applyHomepagePromoBadge(settingsJson);
         const hasCustomLayout = Boolean(settingsJson && settingsJson.hasCustomHomepageLayout && Array.isArray(settingsJson.homepageLayout) && settingsJson.homepageLayout.length > 0);
         const savedLayout = hasCustomLayout ? settingsJson.homepageLayout : [];
 
@@ -4427,6 +4469,7 @@ async function initHomepageAlternatingFlow() {
         });
     } catch (err) {
         console.warn('[HOMEPAGE ALTERNATING FLOW NOTICE]:', err.message);
+        applyHomepagePromoBadge(null);
         clearHomepageSkeletons();
     }
 }

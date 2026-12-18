@@ -6,7 +6,7 @@ const Inquiry = require('../models/Inquiry');
 const User = require('../models/User');
 const Order = require('../models/Order');
 const SiteSettings = require('../models/SiteSettings');
-const { resolveHomepageLayout } = require('../utils/homepageLayout');
+const { resolveHomepageLayout, extractPromoBadgeSettings } = require('../utils/homepageLayout');
 
 /**
  * Helper to resolve full customer telemetry from JWT, email, or submitted payload
@@ -298,6 +298,7 @@ router.get('/public/settings', async (req, res) => {
       invoiceConfig: settings.invoiceConfig || {},
       hasCustomHomepageLayout: layoutInfo.isCustomized,
       homepageLayout: layoutInfo.layout,
+      ...extractPromoBadgeSettings(settings),
     });
   } catch (error) {
     console.error('[Public Settings] Fetch error:', error);

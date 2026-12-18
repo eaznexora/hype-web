@@ -21,7 +21,7 @@ const bcrypt = require('bcryptjs');
 const Admin = require('../models/Admin');
 const SiteSettings = require('../models/SiteSettings');
 const Review = require('../models/Review');
-const { resolveHomepageLayout } = require('../utils/homepageLayout');
+const { resolveHomepageLayout, extractPromoBadgeSettings } = require('../utils/homepageLayout');
 const {
   idToStr,
   buildCategoryTree,
@@ -3855,6 +3855,7 @@ router.get('/homepage-layout', async (req, res, next) => {
       success: true,
       isCustomized: resolved.isCustomized,
       homepageLayout: resolved.layout,
+      ...extractPromoBadgeSettings(settings),
     });
   } catch (error) {
     next(error);
@@ -3863,60 +3864,88 @@ router.get('/homepage-layout', async (req, res, next) => {
 
 /**
  * PUT /api/admin/homepage-layout
- * Validates & saves ordered homepage stack + isVisible flags on SiteSettings singleton
+ * Validates & saves ordered homepage stack + isVisible flags and/or promo badge settings on SiteSettings singleton
  */
 router.put('/homepage-layout', async (req, res, next) => {
   try {
-    const rawItems = Array.isArray(req.body && req.body.homepageLayout)
-      ? req.body.homepageLayout
-      : (Array.isArray(req.body && req.body.layout) ? req.body.layout : null);
+    const body = req.body || {};
+    const hasLayoutPayload = Array.isArray(body.homepageLayout) || Array.isArray(body.layout);
+    const hasPromoPayload =
+      body.promoBadgeEnabled !== undefined ||
+      body.promoBadgeText !== undefined ||
+      body.promoBadgeLink !== undefined;
 
-    if (!rawItems || rawItems.length === 0) {
+    if (!hasLayoutPayload && !hasPromoPayload) {
       return res.status(400).json({
         success: false,
-        error: 'homepageLayout array is required and cannot be empty.',
-      });
-    }
-
-    const allowedTypes = new Set(['hero-carousel', 'promo-grid', 'attention-banner', 'product-section']);
-    const seenKeys = new Set();
-    const sanitized = [];
-
-    for (const item of rawItems) {
-      if (!item || !item.key || !allowedTypes.has(item.type)) continue;
-      const key = String(item.key).trim();
-      if (!key || seenKeys.has(key)) continue;
-      seenKeys.add(key);
-
-      sanitized.push({
-        key,
-        type: item.type,
-        label: String(item.label || '').trim(),
-        order: sanitized.length,
-        isVisible: item.isVisible !== false,
-        attentionBannerId: item.attentionBannerId ? String(item.attentionBannerId).trim() : '',
-        bannerType: item.bannerType ? String(item.bannerType).trim() : '',
-        slotNumber: item.slotNumber !== undefined && item.slotNumber !== null ? Number(item.slotNumber) : null,
-      });
-    }
-
-    if (sanitized.length === 0) {
-      return res.status(400).json({
-        success: false,
-        error: 'No valid homepage layout blocks were provided.',
+        error: 'Provide homepageLayout or promo badge settings to update.',
       });
     }
 
     const settings = await SiteSettings.getSingleton();
-    settings.homepageLayout = sanitized;
+
+    if (hasLayoutPayload) {
+      const rawItems = Array.isArray(body.homepageLayout) ? body.homepageLayout : body.layout;
+      if (!rawItems || rawItems.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'homepageLayout array cannot be empty.',
+        });
+      }
+
+      const allowedTypes = new Set(['hero-carousel', 'promo-grid', 'attention-banner', 'product-section']);
+      const seenKeys = new Set();
+      const sanitized = [];
+
+      for (const item of rawItems) {
+        if (!item || !item.key || !allowedTypes.has(item.type)) continue;
+        const key = String(item.key).trim();
+        if (!key || seenKeys.has(key)) continue;
+        seenKeys.add(key);
+
+        sanitized.push({
+          key,
+          type: item.type,
+          label: String(item.label || '').trim(),
+          order: sanitized.length,
+          isVisible: item.isVisible !== false,
+          attentionBannerId: item.attentionBannerId ? String(item.attentionBannerId).trim() : '',
+          bannerType: item.bannerType ? String(item.bannerType).trim() : '',
+          slotNumber: item.slotNumber !== undefined && item.slotNumber !== null ? Number(item.slotNumber) : null,
+        });
+      }
+
+      if (sanitized.length === 0) {
+        return res.status(400).json({
+          success: false,
+          error: 'No valid homepage layout blocks were provided.',
+        });
+      }
+
+      settings.homepageLayout = sanitized;
+    }
+
+    if (body.promoBadgeEnabled !== undefined) {
+      settings.promoBadgeEnabled = body.promoBadgeEnabled === true || body.promoBadgeEnabled === 'true';
+    }
+    if (body.promoBadgeText !== undefined) {
+      settings.promoBadgeText = String(body.promoBadgeText || '').trim().slice(0, 140);
+    }
+    if (body.promoBadgeLink !== undefined) {
+      settings.promoBadgeLink = String(body.promoBadgeLink || '').trim().slice(0, 300);
+    }
+
     await settings.save();
 
     const resolved = await resolveHomepageLayout(settings.homepageLayout);
     return res.json({
       success: true,
-      message: 'Homepage layout order saved successfully.',
+      message: hasLayoutPayload
+        ? 'Homepage layout saved successfully.'
+        : 'Homepage promo badge saved successfully.',
       isCustomized: resolved.isCustomized,
       homepageLayout: resolved.layout,
+      ...extractPromoBadgeSettings(settings),
     });
   } catch (error) {
     next(error);

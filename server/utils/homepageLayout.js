@@ -211,7 +211,19 @@ async function resolveHomepageLayout(savedLayout = []) {
   };
 }
 
+function extractPromoBadgeSettings(settings) {
+  const hasEnabled = settings && typeof settings.promoBadgeEnabled === 'boolean';
+  const hasText = settings && typeof settings.promoBadgeText === 'string';
+  const hasLink = settings && typeof settings.promoBadgeLink === 'string';
+  return {
+    promoBadgeEnabled: hasEnabled ? settings.promoBadgeEnabled : true,
+    promoBadgeText: hasText ? settings.promoBadgeText : 'Upto 20% Off on Selected Products',
+    promoBadgeLink: hasLink ? settings.promoBadgeLink.trim() : '',
+  };
+}
+
 module.exports = {
   buildLiveHomepageBlocks,
   resolveHomepageLayout,
+  extractPromoBadgeSettings,
 };

@@ -456,6 +456,17 @@ body::before {
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
+    text-decoration: none;
+    transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+a.promo-pill {
+    cursor: pointer;
+}
+
+a.promo-pill:hover {
+    transform: translateY(-1px);
+    opacity: 0.94;
 }
 
 @media (min-width: 768px) {

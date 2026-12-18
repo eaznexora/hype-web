@@ -17,6 +17,9 @@
     isCustomized: false,
     hasUnsavedChanges: false,
     dragIndex: null,
+    promoBadgeEnabled: true,
+    promoBadgeText: 'Upto 20% Off on Selected Products',
+    promoBadgeLink: '',
   };
 
   function getAdminToken() {
@@ -306,6 +309,95 @@
     }
   }
 
+  function renderPromoBadgePreview() {
+    const toggle = document.getElementById('promoBadgeToggle');
+    const textInput = document.getElementById('promoBadgeTextInput');
+    const linkInput = document.getElementById('promoBadgeLinkInput');
+    const visText = document.getElementById('promoBadgeVisText');
+    const livePill = document.getElementById('promoBadgeLivePill');
+    const previewText = document.getElementById('promoBadgePreviewText');
+    const previewStatus = document.getElementById('promoBadgePreviewStatus');
+
+    const enabled = toggle ? Boolean(toggle.checked) : state.promoBadgeEnabled;
+    const textVal = textInput ? textInput.value : state.promoBadgeText;
+    const linkVal = linkInput ? linkInput.value.trim() : state.promoBadgeLink;
+    const trimmed = String(textVal || '').trim();
+
+    state.promoBadgeEnabled = enabled;
+    state.promoBadgeText = textVal;
+    state.promoBadgeLink = linkVal;
+
+    if (visText) {
+      visText.textContent = enabled ? 'Visible' : 'Hidden';
+      visText.classList.toggle('is-off', !enabled);
+    }
+    if (previewText) {
+      previewText.textContent = trimmed || 'Hidden when copy is empty';
+    }
+    if (livePill) {
+      livePill.classList.toggle('is-dimmed', !enabled || !trimmed);
+    }
+    if (previewStatus) {
+      if (!enabled) previewStatus.textContent = 'Live Pill Preview (Hidden on Storefront)';
+      else if (!trimmed) previewStatus.textContent = 'Live Pill Preview (Empty Copy — Hidden)';
+      else if (linkVal) previewStatus.textContent = `Live Pill Preview (Clickable → ${linkVal})`;
+      else previewStatus.textContent = 'Live Pill Preview';
+    }
+  }
+
+  function hydratePromoBadgeForm(data) {
+    state.promoBadgeEnabled = data.promoBadgeEnabled !== false;
+    state.promoBadgeText = typeof data.promoBadgeText === 'string'
+      ? data.promoBadgeText
+      : 'Upto 20% Off on Selected Products';
+    state.promoBadgeLink = typeof data.promoBadgeLink === 'string' ? data.promoBadgeLink : '';
+
+    const toggle = document.getElementById('promoBadgeToggle');
+    const textInput = document.getElementById('promoBadgeTextInput');
+    const linkInput = document.getElementById('promoBadgeLinkInput');
+    if (toggle) toggle.checked = state.promoBadgeEnabled;
+    if (textInput) textInput.value = state.promoBadgeText;
+    if (linkInput) linkInput.value = state.promoBadgeLink;
+
+    renderPromoBadgePreview();
+  }
+
+  async function savePromoBadge() {
+    const btn = document.getElementById('btnSavePromoBadge');
+    const toggle = document.getElementById('promoBadgeToggle');
+    const textInput = document.getElementById('promoBadgeTextInput');
+    const linkInput = document.getElementById('promoBadgeLinkInput');
+
+    try {
+      if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+      }
+      const res = await fetch(`${API_BASE}/admin/homepage-layout`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          promoBadgeEnabled: toggle ? Boolean(toggle.checked) : true,
+          promoBadgeText: textInput ? textInput.value.trim() : '',
+          promoBadgeLink: linkInput ? linkInput.value.trim() : '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save promo badge.');
+      }
+      hydratePromoBadgeForm(data);
+      showToast(data.message || 'Homepage promo badge saved!', 'success');
+    } catch (err) {
+      showToast(err.message || 'Error saving promo badge.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+      }
+    }
+  }
+
   async function loadLayout() {
     try {
       const res = await fetch(`${API_BASE}/admin/homepage-layout`, {
@@ -318,6 +410,7 @@
       state.blocks = Array.isArray(data.homepageLayout) ? data.homepageLayout : [];
       state.isCustomized = Boolean(data.isCustomized);
       state.hasUnsavedChanges = false;
+      hydratePromoBadgeForm(data);
       syncToolbarState();
       renderStackList();
     } catch (err) {
@@ -343,10 +436,19 @@
         slotNumber: b.slotNumber !== undefined && b.slotNumber !== null ? b.slotNumber : null,
       }));
 
+      const toggle = document.getElementById('promoBadgeToggle');
+      const textInput = document.getElementById('promoBadgeTextInput');
+      const linkInput = document.getElementById('promoBadgeLinkInput');
+
       const res = await fetch(`${API_BASE}/admin/homepage-layout`, {
         method: 'PUT',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ homepageLayout: payload }),
+        body: JSON.stringify({
+          homepageLayout: payload,
+          promoBadgeEnabled: toggle ? Boolean(toggle.checked) : state.promoBadgeEnabled,
+          promoBadgeText: textInput ? textInput.value.trim() : state.promoBadgeText,
+          promoBadgeLink: linkInput ? linkInput.value.trim() : state.promoBadgeLink,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -439,6 +541,18 @@
 
     const resetBtn = document.getElementById('btnResetLayout');
     if (resetBtn) resetBtn.addEventListener('click', resetLayout);
+
+    const saveBadgeBtn = document.getElementById('btnSavePromoBadge');
+    if (saveBadgeBtn) saveBadgeBtn.addEventListener('click', savePromoBadge);
+
+    const promoToggle = document.getElementById('promoBadgeToggle');
+    if (promoToggle) promoToggle.addEventListener('change', renderPromoBadgePreview);
+
+    const promoText = document.getElementById('promoBadgeTextInput');
+    if (promoText) promoText.addEventListener('input', renderPromoBadgePreview);
+
+    const promoLink = document.getElementById('promoBadgeLinkInput');
+    if (promoLink) promoLink.addEventListener('input', renderPromoBadgePreview);
   }
 
   async function init() {
