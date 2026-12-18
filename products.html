@@ -17,7 +17,7 @@
     <link rel="icon" type="image/png" href="favicon.png">
     <link rel="apple-touch-icon" href="favicon.png">
     <link rel="stylesheet" href="css/pages/style.css?v=84">
-    <link rel="stylesheet" href="css/pages/product.css?v=91">
+    <link rel="stylesheet" href="css/pages/product.css?v=92">
 </head>
 
 <body class="pdp-page">
@@ -227,10 +227,8 @@
 
                 <!-- Meta Row -->
                 <div class="pdp-meta-row">
-                    <span class="pdp-star">★ 4.8</span>
-                    <span>(49 Reviews)</span>
-                    <span class="divider-line"></span>
-                    <span>1,500+ Sold</span>
+                    <span class="pdp-star" id="pdpMetaStar">★ —</span>
+                    <a href="#pdpReviewsSection" class="pdp-meta-reviews-link" id="pdpMetaReviewCount">(0 Reviews)</a>
                 </div>
 
                 <!-- Price Row -->
@@ -314,43 +312,48 @@
         </div>
 
         <!-- REVIEWS SECTION -->
-        <section class="reviews-container">
+        <section class="reviews-container" id="pdpReviewsSection">
             <div class="reviews-header">
-                <h3>Reviews (49)</h3>
-                <a href="#" class="size-chart-link">View All →</a>
+                <h3 id="pdpReviewsHeading">Reviews (0)</h3>
+                <a href="#pdpWriteReviewWrap" class="size-chart-link" id="pdpWriteReviewJump">Write a Review →</a>
             </div>
             <div class="review-summary-grid">
                 <div class="rating-big-box">
-                    <div class="rating-score">4.8</div>
-                    <div class="rating-stars-gold">★★★★★</div>
+                    <div class="rating-score" id="pdpReviewScore">0.0</div>
+                    <div class="rating-stars-gold" id="pdpReviewStars">☆☆☆☆☆</div>
+                    <div class="pdp-review-subtext" id="pdpReviewSubtext">No reviews yet</div>
                 </div>
-                <div class="rating-bars-box">
-                    <div class="bar-row"><span>5★</span>
+                <div class="rating-bars-box" id="pdpRatingBars">
+                    <div class="bar-row" data-star="5"><span>5★</span>
                         <div class="progress-track">
-                            <div class="progress-fill" style="width: 82%;"></div>
-                        </div><span>82%</span>
+                            <div class="progress-fill" style="width: 0%;"></div>
+                        </div><span class="bar-pct">0%</span>
                     </div>
-                    <div class="bar-row"><span>4★</span>
+                    <div class="bar-row" data-star="4"><span>4★</span>
                         <div class="progress-track">
-                            <div class="progress-fill" style="width: 12%;"></div>
-                        </div><span>12%</span>
+                            <div class="progress-fill" style="width: 0%;"></div>
+                        </div><span class="bar-pct">0%</span>
                     </div>
-                    <div class="bar-row"><span>3★</span>
+                    <div class="bar-row" data-star="3"><span>3★</span>
                         <div class="progress-track">
-                            <div class="progress-fill" style="width: 4%;"></div>
-                        </div><span>4%</span>
+                            <div class="progress-fill" style="width: 0%;"></div>
+                        </div><span class="bar-pct">0%</span>
                     </div>
-                    <div class="bar-row"><span>2★</span>
+                    <div class="bar-row" data-star="2"><span>2★</span>
                         <div class="progress-track">
-                            <div class="progress-fill" style="width: 1%;"></div>
-                        </div><span>1%</span>
+                            <div class="progress-fill" style="width: 0%;"></div>
+                        </div><span class="bar-pct">0%</span>
                     </div>
-                    <div class="bar-row"><span>1★</span>
+                    <div class="bar-row" data-star="1"><span>1★</span>
                         <div class="progress-track">
-                            <div class="progress-fill" style="width: 1%;"></div>
-                        </div><span>1%</span>
+                            <div class="progress-fill" style="width: 0%;"></div>
+                        </div><span class="bar-pct">0%</span>
                     </div>
                 </div>
+            </div>
+            <div class="pdp-write-review-wrap" id="pdpWriteReviewWrap"></div>
+            <div class="pdp-reviews-list" id="pdpReviewsList">
+                <div class="pdp-reviews-empty">Loading reviews...</div>
             </div>
         </section>
 
@@ -819,7 +822,7 @@
     <script src="js/customer-auth.js?v=86"></script>
     <script src="js/cart.js?v=80"></script>
     <script src="js/product.js?v=76" defer></script>
-    <script src="js/search.js?v=91"></script>
+    <script src="js/search.js?v=92"></script>
   <script src="js/footer.js?v=78" defer></script>
     <script src="js/search-engine.js?v=83"></script>
 </body>

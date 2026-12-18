@@ -6,6 +6,8 @@ const Product = require('../models/Product');
 const Banner = require('../models/Banner');
 const AttentionBanner = require('../models/AttentionBanner');
 const HomepageSection = require('../models/HomepageSection');
+const Review = require('../models/Review');
+const { protectAuth, optionalAuth } = require('../middleware/auth');
 const {
   buildCategoryTree,
   collectDescendantIds,
@@ -701,6 +703,157 @@ router.get('/homepage-sections', async (req, res, next) => {
       success: true,
       count: resolvedSections.length,
       data: resolvedSections,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Helper: Resolve active visible product by slug or ObjectId for reviews
+async function resolveProductForReviews(slugOrId) {
+  const raw = String(slugOrId || '').trim();
+  if (!raw) return null;
+  const filter = mongoose.Types.ObjectId.isValid(raw)
+    ? { $or: [{ slug: raw.toLowerCase() }, { _id: raw }], isActive: { $ne: false }, isVisible: { $ne: false } }
+    : { slug: raw.toLowerCase(), isActive: { $ne: false }, isVisible: { $ne: false } };
+  return Product.findOne(filter).select('_id name slug').lean();
+}
+
+function serializePublicReview(reviewDoc, currentUserId) {
+  const ownerId = reviewDoc.userId ? String(reviewDoc.userId) : '';
+  return {
+    _id: reviewDoc._id,
+    productId: reviewDoc.productId,
+    productSlug: reviewDoc.productSlug,
+    userId: reviewDoc.userId,
+    userName: reviewDoc.userName || 'HYPE Customer',
+    rating: Number(reviewDoc.rating) || 5,
+    comment: reviewDoc.comment || '',
+    createdAt: reviewDoc.createdAt,
+    isOwner: Boolean(currentUserId && ownerId && ownerId === String(currentUserId)),
+  };
+}
+
+// GET /api/products/:slug/reviews — Public visible reviews + live computed stats
+router.get('/products/:slug/reviews', optionalAuth, async (req, res, next) => {
+  try {
+    const product = await resolveProductForReviews(req.params.slug);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found',
+      });
+    }
+
+    const currentUserId = req.user ? req.user._id : null;
+    const [reviews, stats] = await Promise.all([
+      Review.find({ productId: product._id, isHidden: { $ne: true } })
+        .sort({ createdAt: -1 })
+        .lean(),
+      Review.computeProductStats(product._id),
+    ]);
+
+    return res.json({
+      success: true,
+      reviews: reviews.map((r) => serializePublicReview(r, currentUserId)),
+      stats,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/products/:slug/reviews — Authenticated customer submits a product review
+router.post('/products/:slug/reviews', protectAuth, async (req, res, next) => {
+  try {
+    const product = await resolveProductForReviews(req.params.slug);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        error: 'Product not found',
+      });
+    }
+
+    const rating = parseInt(req.body && req.body.rating, 10);
+    const comment = String((req.body && req.body.comment) || '').trim();
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please select a star rating between 1 and 5.',
+      });
+    }
+
+    if (comment.length < 2 || comment.length > 2000) {
+      return res.status(400).json({
+        success: false,
+        error: 'Review comment must be between 2 and 2000 characters.',
+      });
+    }
+
+    const derivedName =
+      (req.user.name && String(req.user.name).trim()) ||
+      (req.user.email ? String(req.user.email).split('@')[0] : '') ||
+      'HYPE Customer';
+
+    const created = await Review.create({
+      productId: product._id,
+      productSlug: product.slug || String(product._id),
+      userId: req.user._id,
+      userName: derivedName,
+      userEmail: req.user.email || '',
+      rating,
+      comment,
+      isHidden: false,
+    });
+
+    const stats = await Review.computeProductStats(product._id);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Thank you! Your review has been posted.',
+      review: serializePublicReview(created.toObject(), req.user._id),
+      stats,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/reviews/:reviewId — Authenticated customer deletes only their own review
+router.delete('/reviews/:reviewId', protectAuth, async (req, res, next) => {
+  try {
+    const { reviewId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(reviewId)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid review ID.',
+      });
+    }
+
+    const review = await Review.findById(reviewId);
+    if (!review) {
+      return res.status(404).json({
+        success: false,
+        error: 'Review not found.',
+      });
+    }
+
+    if (String(review.userId) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        error: 'You can only delete your own reviews.',
+      });
+    }
+
+    const productId = review.productId;
+    await review.deleteOne();
+    const stats = await Review.computeProductStats(productId);
+
+    return res.json({
+      success: true,
+      message: 'Your review has been deleted.',
+      stats,
     });
   } catch (error) {
     next(error);

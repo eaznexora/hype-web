@@ -49,6 +49,8 @@
       page = 'users';
     } else if (pathname.includes('inquiries.html')) {
       page = 'inquiries';
+    } else if (pathname.includes('reviews.html')) {
+      page = 'reviews';
     } else if (pathname.includes('settings.html')) {
       page = 'settings';
     } else {
@@ -199,6 +201,14 @@
             <span class="nav-badge" id="sidebarInquiriesBadge" style="display: none; background: rgba(232, 197, 142, 0.18); color: #E8C58E; border: 1px solid rgba(232, 197, 142, 0.35);">0</span>
           </a>
 
+          <!-- 8B. Product Reviews -->
+          <a href="reviews.html" class="nav-item ${ctx.activeItem === 'reviews' ? 'active' : ''}">
+            <div class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+              <span>Reviews</span>
+            </div>
+          </a>
+
           <!-- 9. Inventory -->
           <a href="inventory.html" class="nav-item ${ctx.activeItem === 'inventory' ? 'active' : ''}">
             <div class="nav-item-left">
@@ -300,6 +310,7 @@
           'cart-activity': 'cart-activity.html',
           users: 'users.html',
           inquiries: 'inquiries.html',
+          reviews: 'reviews.html',
           inventory: 'inventory.html',
           analytics: 'analytics.html',
           banners: 'homepage-banners.html',
@@ -327,6 +338,7 @@
           { selector: 'a[href="cart-activity.html"]', section: 'cart-activity' },
           { selector: 'a[href="users.html"]', section: 'users' },
           { selector: 'a[href="inquiries.html"]', section: 'inquiries' },
+          { selector: 'a[href="reviews.html"]', section: 'reviews' },
           { selector: 'a[href="inventory.html"]', section: 'inventory' },
           { selector: 'a[href="analytics.html"]', section: 'analytics' },
           { selector: '#navGroupBanners', section: 'banners' },

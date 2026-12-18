@@ -1634,8 +1634,20 @@ async function initProductDetailPage() {
             galleryContainer.style.display = 'grid';
         }
     } else {
-        if (thumbnailsContainer) thumbnailsContainer.style.display = 'none';
-        if (dotsContainer) dotsContainer.style.display = 'none';
+        if (thumbnailsContainer) {
+            thumbnailsContainer.innerHTML = '';
+            thumbnailsContainer.style.display = 'none';
+        }
+        if (dotsContainer) {
+            dotsContainer.innerHTML = '';
+            dotsContainer.style.display = 'none';
+        }
+        if (mainImg) {
+            mainImg.classList.remove('is-entering');
+            mainImg.style.opacity = '1';
+            mainImg.style.transform = 'scale(1)';
+        }
+        document.querySelectorAll('.pdp-crossfade-underlay').forEach((el) => el.remove());
         if (galleryContainer && window.innerWidth >= 1024) {
             galleryContainer.style.display = 'block';
         }
@@ -1865,7 +1877,8 @@ async function initProductDetailPage() {
             .join('');
     }
 
-    wirePdpInteractions();
+    wirePdpInteractions(images);
+    initPdpReviews(product);
     pdpWrapper.classList.remove('pdp-loading');
 }
 
@@ -1885,7 +1898,7 @@ function stopPdpGalleryAutoCycle() {
     pdpGalleryAutoCycleController = null;
 }
 
-function wirePdpInteractions() {
+function wirePdpInteractions(galleryImages = []) {
     stopPdpGalleryAutoCycle();
 
     const galleryContainer = document.querySelector('.pdp-gallery-container');
@@ -1893,6 +1906,17 @@ function wirePdpInteractions() {
     const mainImg = document.querySelector('.pdp-main-img');
     const thumbnails = Array.from(document.querySelectorAll('.thumb-img'));
     const dots = Array.from(document.querySelectorAll('.carousel-dots .dot'));
+    const effectiveGalleryCount = Array.isArray(galleryImages) && galleryImages.length > 0
+        ? galleryImages.length
+        : thumbnails.length;
+    const isMultiImage = effectiveGalleryCount > 1 && thumbnails.length > 1;
+
+    if (!isMultiImage && mainImg) {
+        mainImg.classList.remove('is-entering');
+        mainImg.style.opacity = '1';
+        mainImg.style.transform = 'scale(1)';
+        document.querySelectorAll('.pdp-crossfade-underlay').forEach((el) => el.remove());
+    }
 
     const ctrl = {
         intervalId: null,
@@ -1909,6 +1933,15 @@ function wirePdpInteractions() {
     function isLightboxOpen() {
         const modal = document.getElementById('pdpLightboxModal');
         return Boolean(modal && modal.classList.contains('active'));
+    }
+
+    function normalizeComparableUrl(urlStr) {
+        if (!urlStr) return '';
+        try {
+            return new URL(urlStr, window.location.href).href;
+        } catch (_) {
+            return String(urlStr);
+        }
     }
 
     function preloadAndDecodeImage(src) {
@@ -1928,13 +1961,26 @@ function wirePdpInteractions() {
 
     async function crossfadeMainImage(targetSrc, isLogoFallback) {
         if (!mainImg || !targetSrc) return;
-        const token = ++ctrl.swapToken;
-
-        if (mainImg.src === targetSrc) {
+        const currentAbs = normalizeComparableUrl(mainImg.src || mainImg.getAttribute('src'));
+        const targetAbs = normalizeComparableUrl(targetSrc);
+        if (targetAbs && targetAbs === currentAbs) {
             mainImg.classList.toggle('hype-logo-fallback', Boolean(isLogoFallback));
+            mainImg.classList.remove('is-entering');
+            mainImg.style.opacity = '1';
+            mainImg.style.transform = 'scale(1)';
             return;
         }
 
+        if (!isMultiImage) {
+            mainImg.classList.remove('is-entering');
+            mainImg.classList.toggle('hype-logo-fallback', Boolean(isLogoFallback));
+            mainImg.style.opacity = '1';
+            mainImg.style.transform = 'scale(1)';
+            mainImg.src = targetSrc;
+            return;
+        }
+
+        const token = ++ctrl.swapToken;
         await preloadAndDecodeImage(targetSrc);
         if (token !== ctrl.swapToken || !mainImg.isConnected) return;
 
@@ -1973,7 +2019,7 @@ function wirePdpInteractions() {
     }
 
     function applySlideIndex(rawIdx) {
-        if (!mainImg || thumbnails.length === 0) return;
+        if (!mainImg || !isMultiImage || thumbnails.length <= 1) return;
         const idx = ((rawIdx % thumbnails.length) + thumbnails.length) % thumbnails.length;
         const thumb = thumbnails[idx];
         ctrl.currentIndex = idx;
@@ -1986,12 +2032,10 @@ function wirePdpInteractions() {
         }
 
         // Warm next slide in browser cache for instant subsequent crossfade
-        if (thumbnails.length > 1) {
-            const nextThumb = thumbnails[(idx + 1) % thumbnails.length];
-            if (nextThumb && nextThumb.src) {
-                const prefetch = new Image();
-                prefetch.src = nextThumb.src;
-            }
+        const nextThumb = thumbnails[(idx + 1) % thumbnails.length];
+        if (nextThumb && nextThumb.src) {
+            const prefetch = new Image();
+            prefetch.src = nextThumb.src;
         }
     }
 
@@ -2004,7 +2048,7 @@ function wirePdpInteractions() {
 
     function canAutoCycle() {
         return Boolean(
-            thumbnails.length > 1 &&
+            isMultiImage &&
             mainImg &&
             !ctrl.isHovered &&
             !document.hidden &&
@@ -2026,6 +2070,7 @@ function wirePdpInteractions() {
     }
 
     function pauseForUserInteraction(ms = 4500) {
+        if (!isMultiImage) return;
         ctrl.manualPauseUntil = Date.now() + ms;
         clearCycleInterval();
         if (ctrl.resumeTimeoutId) clearTimeout(ctrl.resumeTimeoutId);
@@ -2038,48 +2083,76 @@ function wirePdpInteractions() {
     ctrl.startIfReady = startCycleInterval;
     ctrl.pauseNow = clearCycleInterval;
 
-    // Thumbnail click to swap image, update dots, and pause auto-cycle for 4.5s
-    thumbnails.forEach((thumb, idx) => {
-        thumb.addEventListener('click', () => {
-            const parsedIdx = parseInt(thumb.getAttribute('data-index') || String(idx), 10);
-            applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
-            pauseForUserInteraction(4500);
+    if (isMultiImage) {
+        // Thumbnail click to swap image, update dots, and pause auto-cycle for 4.5s
+        thumbnails.forEach((thumb, idx) => {
+            thumb.addEventListener('click', () => {
+                const parsedIdx = parseInt(thumb.getAttribute('data-index') || String(idx), 10);
+                applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
+                pauseForUserInteraction(4500);
+            });
         });
-    });
 
-    // Mobile carousel dots click to jump image and pause auto-cycle for 4.5s
-    dots.forEach((dot, idx) => {
-        dot.addEventListener('click', () => {
-            const parsedIdx = parseInt(dot.getAttribute('data-index') || String(idx), 10);
-            applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
-            pauseForUserInteraction(4500);
+        // Mobile carousel dots click to jump image and pause auto-cycle for 4.5s
+        dots.forEach((dot, idx) => {
+            dot.addEventListener('click', () => {
+                const parsedIdx = parseInt(dot.getAttribute('data-index') || String(idx), 10);
+                applySlideIndex(Number.isFinite(parsedIdx) ? parsedIdx : idx);
+                pauseForUserInteraction(4500);
+            });
         });
-    });
 
-    if (galleryContainer && thumbnails.length > 1) {
-        galleryContainer.addEventListener('mouseenter', () => {
-            ctrl.isHovered = true;
-            clearCycleInterval();
-        });
-        galleryContainer.addEventListener('mouseleave', () => {
-            ctrl.isHovered = false;
-            startCycleInterval();
-        });
-        galleryContainer.addEventListener('touchstart', () => {
-            pauseForUserInteraction(4500);
-        }, { passive: true });
-    }
-
-    ctrl.onVisibilityChange = () => {
-        if (document.hidden) {
-            clearCycleInterval();
-        } else {
-            startCycleInterval();
+        if (galleryContainer) {
+            galleryContainer.addEventListener('mouseenter', () => {
+                ctrl.isHovered = true;
+                clearCycleInterval();
+            });
+            galleryContainer.addEventListener('mouseleave', () => {
+                ctrl.isHovered = false;
+                startCycleInterval();
+            });
+            galleryContainer.addEventListener('touchstart', () => {
+                pauseForUserInteraction(4500);
+            }, { passive: true });
         }
-    };
-    document.addEventListener('visibilitychange', ctrl.onVisibilityChange);
 
-    startCycleInterval();
+        // Mobile Horizontal Touch Swipe (Left = Next, Right = Prev) on Main Image Box
+        if (mainImageBox) {
+            let touchStartX = 0;
+            let touchStartY = 0;
+            mainImageBox.addEventListener('touchstart', (e) => {
+                if (!e.touches || e.touches.length !== 1) return;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                pauseForUserInteraction(4500);
+            }, { passive: true });
+
+            mainImageBox.addEventListener('touchend', (e) => {
+                if (!e.changedTouches || e.changedTouches.length === 0) return;
+                const deltaX = e.changedTouches[0].clientX - touchStartX;
+                const deltaY = e.changedTouches[0].clientY - touchStartY;
+                if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
+                    if (deltaX < -40) {
+                        applySlideIndex(ctrl.currentIndex + 1);
+                    } else if (deltaX > 40) {
+                        applySlideIndex(ctrl.currentIndex - 1);
+                    }
+                    pauseForUserInteraction(4500);
+                }
+            }, { passive: true });
+        }
+
+        ctrl.onVisibilityChange = () => {
+            if (document.hidden) {
+                clearCycleInterval();
+            } else {
+                startCycleInterval();
+            }
+        };
+        document.addEventListener('visibilitychange', ctrl.onVisibilityChange);
+
+        startCycleInterval();
+    }
 
     // Color Swatch Selection (only swap main image when swatch carries a valid non-empty variant photo)
     const colorLabel = document.getElementById('selectedColorName');
@@ -2093,10 +2166,11 @@ function wirePdpInteractions() {
             }
             const varImg = btn.getAttribute('data-variant-img');
             if (mainImg && varImg && !varImg.includes('assets/images/logo.png')) {
-                const matchIdx = thumbnails.findIndex((t) => t.src === varImg);
-                if (matchIdx >= 0) {
+                const targetAbs = normalizeComparableUrl(varImg);
+                const matchIdx = thumbnails.findIndex((t) => normalizeComparableUrl(t.src) === targetAbs);
+                if (isMultiImage && matchIdx >= 0) {
                     applySlideIndex(matchIdx);
-                } else {
+                } else if (targetAbs !== normalizeComparableUrl(mainImg.src)) {
                     crossfadeMainImage(varImg, false);
                 }
             }
@@ -2184,6 +2258,362 @@ function closePdpModal(modalId) {
             pdpGalleryAutoCycleController.startIfReady();
         }
     }
+}
+
+// ==========================================
+// 15B. DYNAMIC PDP REVIEWS SYSTEM
+// ==========================================
+async function initPdpReviews(product) {
+    const reviewsSection = document.getElementById('pdpReviewsSection');
+    if (!reviewsSection || !product) return;
+
+    const API_BASE =
+        typeof window !== 'undefined' &&
+        window.location &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+            ? 'http://localhost:5000/api'
+            : '/hype/api';
+
+    const productKey = encodeURIComponent(product.slug || product._id || '');
+    if (!productKey) return;
+
+    const metaStarEl = document.getElementById('pdpMetaStar');
+    const metaCountEl = document.getElementById('pdpMetaReviewCount');
+    const headingEl = document.getElementById('pdpReviewsHeading');
+    const scoreEl = document.getElementById('pdpReviewScore');
+    const starsEl = document.getElementById('pdpReviewStars');
+    const subtextEl = document.getElementById('pdpReviewSubtext');
+    const barsBox = document.getElementById('pdpRatingBars');
+    const writeWrap = document.getElementById('pdpWriteReviewWrap');
+    const listEl = document.getElementById('pdpReviewsList');
+
+    function escapeRevHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getCustomerAuth() {
+        const token = localStorage.getItem('hype_user_token') || '';
+        let user = null;
+        try {
+            const raw = localStorage.getItem('hype_user_data');
+            if (raw) user = JSON.parse(raw);
+        } catch (_) {}
+        return {
+            token,
+            user,
+            userId: user && (user._id || user.id) ? String(user._id || user.id) : '',
+        };
+    }
+
+    function renderStarString(rating) {
+        const rounded = Math.max(0, Math.min(5, Math.round(Number(rating) || 0)));
+        return '★'.repeat(rounded) + '☆'.repeat(5 - rounded);
+    }
+
+    function formatReviewDate(isoStr) {
+        if (!isoStr) return '';
+        try {
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '';
+            return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+        } catch (_) {
+            return '';
+        }
+    }
+
+    function getInitials(name) {
+        const parts = String(name || 'HY').trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return 'HY';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function applyReviewStats(stats) {
+        const total = Number(stats && stats.totalReviews) || 0;
+        const avg = total > 0 ? Number(stats.averageRating || 0) : 0;
+        const breakdown = (stats && stats.breakdown) || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+
+        if (metaStarEl) {
+            metaStarEl.textContent = total > 0 ? `★ ${avg.toFixed(1)}` : '★ New';
+        }
+        if (metaCountEl) {
+            metaCountEl.textContent = total === 1 ? '(1 Review)' : `(${total} Reviews)`;
+        }
+        if (headingEl) {
+            headingEl.textContent = `Reviews (${total})`;
+        }
+        if (scoreEl) {
+            scoreEl.textContent = avg.toFixed(1);
+        }
+        if (starsEl) {
+            starsEl.textContent = renderStarString(avg);
+        }
+        if (subtextEl) {
+            subtextEl.textContent = total === 0
+                ? 'No reviews yet'
+                : `Based on ${total} verified review${total === 1 ? '' : 's'}`;
+        }
+        if (barsBox) {
+            [5, 4, 3, 2, 1].forEach((star) => {
+                const row = barsBox.querySelector(`.bar-row[data-star="${star}"]`);
+                if (!row) return;
+                const count = Number(breakdown[star]) || 0;
+                const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                const fill = row.querySelector('.progress-fill');
+                const pctLabel = row.querySelector('.bar-pct');
+                if (fill) fill.style.width = `${pct}%`;
+                if (pctLabel) pctLabel.textContent = `${pct}%`;
+            });
+        }
+    }
+
+    let currentReviews = [];
+
+    function renderReviewList(reviews) {
+        if (!listEl) return;
+        currentReviews = Array.isArray(reviews) ? reviews : [];
+        if (currentReviews.length === 0) {
+            listEl.innerHTML = `<div class="pdp-reviews-empty">No reviews yet &mdash; be the first to review!</div>`;
+            return;
+        }
+
+        const { userId } = getCustomerAuth();
+        listEl.innerHTML = currentReviews
+            .map((r) => {
+                const isAuthor = Boolean(r.isOwner || (userId && r.userId && String(r.userId) === userId));
+                const revId = escapeRevHtml(r._id || '');
+                const authorName = escapeRevHtml(r.userName || 'HYPE Customer');
+                const dateLabel = escapeRevHtml(formatReviewDate(r.createdAt));
+                const stars = renderStarString(r.rating);
+                return `
+                    <article class="pdp-review-card" data-review-id="${revId}">
+                        <div class="pdp-review-card-top">
+                            <div class="pdp-review-author-row">
+                                <div class="pdp-review-avatar">${escapeRevHtml(getInitials(r.userName))}</div>
+                                <div class="pdp-review-author-meta">
+                                    <span class="pdp-review-author-name">${authorName}</span>
+                                    <span class="pdp-review-date">${dateLabel}</span>
+                                </div>
+                            </div>
+                            <span class="pdp-review-stars" aria-label="${Number(r.rating) || 5} out of 5 stars">${stars}</span>
+                        </div>
+                        <p class="pdp-review-comment">${escapeRevHtml(r.comment || '')}</p>
+                        ${isAuthor ? `
+                            <div class="pdp-review-card-actions">
+                                <button type="button" class="pdp-review-delete-btn" data-action="delete-review" data-review-id="${revId}">Delete</button>
+                            </div>
+                        ` : ''}
+                    </article>
+                `;
+            })
+            .join('');
+    }
+
+    function renderWriteReviewBox() {
+        if (!writeWrap) return;
+        const { token, user } = getCustomerAuth();
+        if (!token) {
+            const loginUrl = `login.html?redirect=${encodeURIComponent(window.location.href)}`;
+            writeWrap.innerHTML = `
+                <div class="pdp-review-login-card">
+                    <div class="pdp-review-login-copy">
+                        <h4>Have this piece in your rotation?</h4>
+                        <p>Sign in to rate and share your review with the community.</p>
+                    </div>
+                    <a href="${loginUrl}" class="pdp-review-login-btn">Log in to write a review</a>
+                </div>
+            `;
+            return;
+        }
+
+        let selectedRating = 5;
+        const firstName = user && user.name ? escapeRevHtml(String(user.name).split(/\s+/)[0]) : 'You';
+        writeWrap.innerHTML = `
+            <form class="pdp-write-review-card" id="pdpWriteReviewForm">
+                <div class="pdp-write-review-header">
+                    <h4 class="pdp-write-review-title">Write a Review as ${firstName}</h4>
+                    <div class="pdp-star-picker" id="pdpStarPicker" role="radiogroup" aria-label="Select star rating">
+                        ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="pdp-star-pick-btn active" data-rating="${n}" aria-label="${n} star${n > 1 ? 's' : ''}">★</button>`).join('')}
+                    </div>
+                </div>
+                <textarea class="pdp-review-textarea" id="pdpReviewComment" maxlength="2000" placeholder="Share how it fits, feels, and wears..."></textarea>
+                <div class="pdp-write-review-footer">
+                    <span class="pdp-review-form-msg" id="pdpReviewFormMsg"></span>
+                    <button type="submit" class="pdp-review-submit-btn" id="pdpReviewSubmitBtn">Submit Review</button>
+                </div>
+            </form>
+        `;
+
+        const starBtns = Array.from(writeWrap.querySelectorAll('.pdp-star-pick-btn'));
+        const updateStarPicker = (val) => {
+            selectedRating = val;
+            starBtns.forEach((b) => {
+                const bVal = Number(b.getAttribute('data-rating'));
+                b.classList.toggle('active', bVal <= selectedRating);
+            });
+        };
+        starBtns.forEach((b) => {
+            b.addEventListener('click', () => {
+                const val = Number(b.getAttribute('data-rating')) || 5;
+                updateStarPicker(val);
+            });
+        });
+
+        const form = document.getElementById('pdpWriteReviewForm');
+        const commentInput = document.getElementById('pdpReviewComment');
+        const submitBtn = document.getElementById('pdpReviewSubmitBtn');
+        const msgEl = document.getElementById('pdpReviewFormMsg');
+
+        if (form) {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const comment = (commentInput ? commentInput.value : '').trim();
+                if (comment.length < 2) {
+                    if (msgEl) {
+                        msgEl.className = 'pdp-review-form-msg error';
+                        msgEl.textContent = 'Please enter at least 2 characters in your review.';
+                    }
+                    return;
+                }
+
+                const authNow = getCustomerAuth();
+                if (!authNow.token) {
+                    renderWriteReviewBox();
+                    return;
+                }
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Submitting...';
+                }
+                if (msgEl) {
+                    msgEl.className = 'pdp-review-form-msg';
+                    msgEl.textContent = '';
+                }
+
+                try {
+                    const res = await fetch(`${API_BASE}/products/${productKey}/reviews`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${authNow.token}`,
+                        },
+                        body: JSON.stringify({ rating: selectedRating, comment }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.status === 401) {
+                        localStorage.removeItem('hype_user_token');
+                        renderWriteReviewBox();
+                        return;
+                    }
+                    if (!res.ok || !data.success) {
+                        throw new Error(data.error || data.message || 'Could not post review.');
+                    }
+
+                    if (commentInput) commentInput.value = '';
+                    updateStarPicker(5);
+                    if (msgEl) {
+                        msgEl.className = 'pdp-review-form-msg success';
+                        msgEl.textContent = data.message || 'Review posted!';
+                    }
+
+                    if (data.review) {
+                        currentReviews = [data.review, ...currentReviews];
+                        renderReviewList(currentReviews);
+                    }
+                    if (data.stats) {
+                        applyReviewStats(data.stats);
+                    } else {
+                        await loadReviews();
+                    }
+                } catch (err) {
+                    if (msgEl) {
+                        msgEl.className = 'pdp-review-form-msg error';
+                        msgEl.textContent = err.message || 'Failed to submit review.';
+                    }
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = 'Submit Review';
+                    }
+                }
+            });
+        }
+    }
+
+    async function handleDeleteReview(reviewId, btnEl) {
+        const { token } = getCustomerAuth();
+        if (!token || !reviewId) return;
+        const confirmed = window.confirm('Delete your review permanently?');
+        if (!confirmed) return;
+
+        if (btnEl) {
+            btnEl.disabled = true;
+            btnEl.textContent = 'Deleting...';
+        }
+        try {
+            const res = await fetch(`${API_BASE}/reviews/${encodeURIComponent(reviewId)}`, {
+                method: 'DELETE',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.success) {
+                throw new Error(data.error || 'Could not delete review.');
+            }
+            currentReviews = currentReviews.filter((r) => String(r._id) !== String(reviewId));
+            renderReviewList(currentReviews);
+            if (data.stats) applyReviewStats(data.stats);
+        } catch (err) {
+            if (btnEl) {
+                btnEl.disabled = false;
+                btnEl.textContent = 'Delete';
+            }
+            window.alert(err.message || 'Failed to delete review.');
+        }
+    }
+
+    if (listEl && !listEl.dataset.wiredReviewDelete) {
+        listEl.dataset.wiredReviewDelete = 'true';
+        listEl.addEventListener('click', (e) => {
+            const delBtn = e.target.closest('[data-action="delete-review"]');
+            if (!delBtn) return;
+            const reviewId = delBtn.getAttribute('data-review-id');
+            if (reviewId) handleDeleteReview(reviewId, delBtn);
+        });
+    }
+
+    async function loadReviews() {
+        const { token } = getCustomerAuth();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        try {
+            const res = await fetch(`${API_BASE}/products/${productKey}/reviews`, { headers });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            if (data && data.success) {
+                applyReviewStats(data.stats || {});
+                renderReviewList(data.reviews || []);
+                return;
+            }
+        } catch (err) {
+            console.warn('[PDP REVIEWS FETCH FALLBACK]:', err.message);
+        }
+        applyReviewStats({
+            averageRating: Number(product.ratingCount) > 0 ? Number(product.ratingAverage || 0) : 0,
+            totalReviews: Number(product.ratingCount) || 0,
+            breakdown: product.ratingBreakdown || { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+        });
+        renderReviewList([]);
+    }
+
+    renderWriteReviewBox();
+    await loadReviews();
 }
 
 // ==========================================

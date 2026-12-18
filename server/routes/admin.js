@@ -20,6 +20,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const Admin = require('../models/Admin');
 const SiteSettings = require('../models/SiteSettings');
+const Review = require('../models/Review');
 const {
   idToStr,
   buildCategoryTree,
@@ -4807,6 +4808,153 @@ router.put('/settings', async (req, res) => {
   } catch (err) {
     console.error('[Admin Settings PUT Error]:', err);
     return res.status(500).json({ success: false, error: 'Failed to save settings.' });
+  }
+});
+
+// ============================================================================
+// ADMIN REVIEWS MODERATION ROUTES
+// ============================================================================
+
+/**
+ * GET /api/admin/reviews
+ * Lists all product reviews (visible & hidden), filterable by status or search
+ */
+router.get('/reviews', async (req, res) => {
+  try {
+    const status = String((req.query && req.query.status) || 'all').toLowerCase().trim();
+    const search = String((req.query && req.query.search) || '').trim();
+
+    const baseQuery = {};
+    if (status === 'visible') baseQuery.isHidden = { $ne: true };
+    else if (status === 'hidden') baseQuery.isHidden = true;
+
+    const allReviews = await Review.find(baseQuery)
+      .populate('productId', 'name slug images price')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    let filtered = allReviews;
+    if (search) {
+      const q = search.toLowerCase();
+      filtered = allReviews.filter((r) => {
+        const prodName = r.productId && r.productId.name ? String(r.productId.name).toLowerCase() : '';
+        const prodSlug = (r.productId && r.productId.slug ? r.productId.slug : r.productSlug || '').toLowerCase();
+        return (
+          (r.userName && r.userName.toLowerCase().includes(q)) ||
+          (r.userEmail && r.userEmail.toLowerCase().includes(q)) ||
+          (r.comment && r.comment.toLowerCase().includes(q)) ||
+          prodName.includes(q) ||
+          prodSlug.includes(q)
+        );
+      });
+    }
+
+    // Compute overall moderation KPIs across all reviews in DB
+    const allForStats = status === 'all' && !search
+      ? allReviews
+      : await Review.find().select('isHidden rating').lean();
+
+    const total = allForStats.length;
+    const hiddenCount = allForStats.filter((r) => r.isHidden === true).length;
+    const visibleCount = total - hiddenCount;
+    const visibleRatingSum = allForStats
+      .filter((r) => r.isHidden !== true)
+      .reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
+    const averageRating = visibleCount > 0 ? Number((visibleRatingSum / visibleCount).toFixed(1)) : 0;
+
+    return res.json({
+      success: true,
+      count: filtered.length,
+      stats: {
+        total,
+        visible: visibleCount,
+        hidden: hiddenCount,
+        averageRating,
+      },
+      reviews: filtered.map((r) => ({
+        _id: r._id,
+        productId: r.productId && r.productId._id ? r.productId._id : r.productId,
+        productName: (r.productId && r.productId.name) || r.productSlug || 'Deleted Product',
+        productSlug: (r.productId && r.productId.slug) || r.productSlug || '',
+        productImage: (r.productId && Array.isArray(r.productId.images) && r.productId.images[0]) || 'assets/images/logo.png',
+        userId: r.userId,
+        userName: r.userName || 'Customer',
+        userEmail: r.userEmail || '',
+        rating: Number(r.rating) || 5,
+        comment: r.comment || '',
+        isHidden: Boolean(r.isHidden),
+        createdAt: r.createdAt,
+      })),
+    });
+  } catch (err) {
+    console.error('[Admin Reviews GET Error]:', err);
+    return res.status(500).json({ success: false, error: 'Failed to load reviews.' });
+  }
+});
+
+/**
+ * PATCH /api/admin/reviews/:id/visibility
+ * Toggles or sets isHidden on a review and updates live product rating stats
+ */
+router.patch('/reviews/:id/visibility', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, error: 'Invalid review ID.' });
+    }
+
+    const review = await Review.findById(id);
+    if (!review) {
+      return res.status(404).json({ success: false, error: 'Review not found.' });
+    }
+
+    if (req.body && typeof req.body.isHidden === 'boolean') {
+      review.isHidden = req.body.isHidden;
+    } else {
+      review.isHidden = !review.isHidden;
+    }
+
+    await review.save();
+    await Review.computeProductStats(review.productId);
+
+    return res.json({
+      success: true,
+      message: review.isHidden ? 'Review hidden from storefront.' : 'Review is now visible on storefront.',
+      review,
+    });
+  } catch (err) {
+    console.error('[Admin Review Visibility Error]:', err);
+    return res.status(500).json({ success: false, error: 'Failed to update review visibility.' });
+  }
+});
+
+/**
+ * DELETE /api/admin/reviews/:id
+ * Permanently deletes a review and updates live product rating stats
+ */
+router.delete('/reviews/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, error: 'Invalid review ID.' });
+    }
+
+    const review = await Review.findById(id);
+    if (!review) {
+      return res.status(404).json({ success: false, error: 'Review not found.' });
+    }
+
+    const productId = review.productId;
+    await review.deleteOne();
+    await Review.computeProductStats(productId);
+
+    return res.json({
+      success: true,
+      message: 'Review permanently deleted.',
+    });
+  } catch (err) {
+    console.error('[Admin Review Delete Error]:', err);
+    return res.status(500).json({ success: false, error: 'Failed to delete review.' });
   }
 });
 
