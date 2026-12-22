@@ -4515,23 +4515,96 @@ select.form-select::-ms-expand {
     transform: scale(1.005);
 }
 
-/* Tree Row Drag States */
+/* Tree Row 3-Zone Drag States (Before / After Sibling Reorder + Hold-to-Nest Inside) */
 .cat-tree-table tbody tr[draggable="true"] {
     transition: background 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    position: relative;
 }
 
 .cat-tree-table tbody tr.cat-row-dragging {
     opacity: 0.45;
 }
 
+.cat-tree-table tbody tr.drop-before {
+    box-shadow: inset 0 3px 0 0 #FFEABD !important;
+    background: rgba(255, 234, 189, 0.06) !important;
+}
+
+.cat-tree-table tbody tr.drop-after {
+    box-shadow: inset 0 -3px 0 0 #FFEABD !important;
+    background: rgba(255, 234, 189, 0.06) !important;
+}
+
+.cat-tree-table tbody tr.drop-middle-pending {
+    background: rgba(59, 130, 246, 0.07) !important;
+    box-shadow: inset 0 0 0 1px dashed rgba(96, 165, 250, 0.5) !important;
+}
+
+.cat-tree-table tbody tr.drop-inside,
 .cat-tree-table tbody tr.cat-row-drop-valid {
-    background: rgba(59, 130, 246, 0.16) !important;
-    box-shadow: inset 0 0 0 1.5px rgba(96, 165, 250, 0.85);
+    background: rgba(59, 130, 246, 0.2) !important;
+    box-shadow: inset 0 0 0 2px rgba(255, 234, 189, 0.85) !important;
 }
 
 .cat-tree-table tbody tr.cat-row-drop-invalid {
     background: rgba(239, 68, 68, 0.12) !important;
-    box-shadow: inset 0 0 0 1.5px rgba(248, 113, 113, 0.7);
+    box-shadow: inset 0 0 0 1.5px rgba(248, 113, 113, 0.7) !important;
+}
+
+/* Pinned All Categories Special Top Row inside Hierarchy Tree */
+.cat-tree-table tbody tr.cat-row-pinned-allcats {
+    background: linear-gradient(90deg, rgba(255, 234, 189, 0.07) 0%, rgba(15, 23, 42, 0.88) 65%);
+    border-bottom: 1px solid rgba(255, 234, 189, 0.16);
+}
+
+.cat-tree-table tbody tr.cat-row-pinned-allcats:hover {
+    background: linear-gradient(90deg, rgba(255, 234, 189, 0.1) 0%, rgba(20, 29, 50, 0.94) 65%);
+}
+
+.cat-row-pinned-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #FFEABD;
+    background: rgba(255, 234, 189, 0.12);
+    border: 1px solid rgba(255, 234, 189, 0.35);
+    text-transform: uppercase;
+}
+
+.cat-tree-table tbody tr.cat-row-allcat-child.is-hidden-cat {
+    opacity: 0.58;
+}
+
+.btn-save-menu-pill {
+    background: rgba(255, 234, 189, 0.16) !important;
+    color: #FFEABD !important;
+    border-color: rgba(255, 234, 189, 0.55) !important;
+    font-weight: 700;
+}
+
+.btn-save-menu-pill:hover {
+    background: rgba(255, 234, 189, 0.28) !important;
+    color: #FFFFFF !important;
+}
+
+.cat-allcat-vis-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cat-allcat-vis-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #94A3B8;
+}
+
+.cat-allcat-vis-text.is-visible {
+    color: #6EE7B7;
 }
 
 /* Copy / Paste Action Buttons */

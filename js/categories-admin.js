@@ -42,8 +42,14 @@
   const state = {
     categories: [],
     allCatsMenuDraft: [],
+    allCatsRowExpanded: false,
+    allCatsDirty: false,
     clipboard: loadClipboardFromStorage(),
     dragPayload: null,
+    middleHoldTimer: null,
+    middleHoldTargetId: null,
+    middleHoldZone: null,
+    middleHoldArmed: false,
     editId: null,
     collapsedIds: new Set(),
     hasInitializedCollapse: false,
@@ -335,11 +341,15 @@
         _id: c._id,
         name: c.name,
         slug: c.slug,
+        cardImage: c.cardImage || c.heroDesktopImage || '',
+        totalProductCount: c.totalProductCount !== undefined ? c.totalProductCount : (c.productCount || 0),
+        productCount: c.productCount || 0,
         childCount: c.childCount || 0,
         subtreeDepth: c.subtreeDepth || 0,
         showInAllCategories: c.showInAllCategories !== false,
         allCategoriesOrder: idx + 1,
       }));
+    state.allCatsDirty = false;
 
     // Reconcile clipboard if source category was deleted
     if (state.clipboard && !state.categories.some((c) => c._id === state.clipboard.sourceId)) {
@@ -356,7 +366,6 @@
     }
 
     renderDesktopNavbarManager();
-    renderAllCatsMenuManager();
     renderParentSelectorOptions();
     renderCategoriesTable();
     renderClipboardBar();
@@ -950,6 +959,7 @@
     if (btnExpandAll) {
       btnExpandAll.addEventListener('click', () => {
         state.collapsedIds.clear();
+        state.allCatsRowExpanded = true;
         renderCategoriesTable();
       });
     }
@@ -959,6 +969,7 @@
         state.categories.forEach((c) => {
           if (c.childCount > 0) state.collapsedIds.add(c._id);
         });
+        state.allCatsRowExpanded = false;
         renderCategoriesTable();
       });
     }
@@ -974,14 +985,6 @@
           btn.classList.toggle('active', btn === pill);
         });
         renderCategoriesTable();
-      });
-    }
-
-    const btnSaveAllCats = document.getElementById('btnSaveAllCatsMenu');
-    if (btnSaveAllCats) {
-      btnSaveAllCats.addEventListener('click', (e) => {
-        e.preventDefault();
-        handleSaveAllCatsMenu();
       });
     }
   }
@@ -1302,7 +1305,16 @@
     const clip = state.clipboard;
     const pasteDepth = clip ? (clip.includeChildren ? (Number(clip.subtreeDepth) || 0) : 0) : 0;
 
-    tbody.innerHTML = orderedRows
+    // Show pinned "All Categories" special top row in All Levels or L1 view when not searching for something unrelated
+    const showPinnedAllCats =
+      !isIsolatedLevelView || lvlFilter === '1'
+        ? (!q || 'all categories dropdown menu'.includes(q) || (state.allCatsMenuDraft || []).some((d) => d.name.toLowerCase().includes(q)))
+        : false;
+    const pinnedAllCatsHtml = showPinnedAllCats
+      ? buildPinnedAllCategoriesRowsHtml(COPY_SVG, GRIP_SVG, clip, q)
+      : '';
+
+    const regularRowsHtml = orderedRows
       .map((cat) => {
         const level = cat.level || (cat.parent ? 2 : 1);
         const childList = childrenByParent.get(cat._id) || [];
@@ -1376,7 +1388,7 @@
           <tr class="${rowClass}" draggable="true" data-cat-id="${cat._id}" data-cat-level="${level}">
             <td>
               <div class="cat-tree-cell-wrap ${indentClass}">
-                <span class="cat-drag-handle" title="Drag row to Move or Duplicate">${GRIP_SVG}</span>
+                <span class="cat-drag-handle" title="Drag top/bottom edge to reorder, or hold center 0.5s to nest">${GRIP_SVG}</span>
                 ${expandBtn}
                 ${thumbHtml}
                 <div class="cat-tree-meta">
@@ -1410,73 +1422,157 @@
       })
       .join('');
 
+    tbody.innerHTML = pinnedAllCatsHtml + regularRowsHtml;
     attachTreeDragAndDropHandlers();
   }
 
-  // ==========================================================================
-  // 11. ALL CATEGORIES DROPDOWN MANAGER, DRAG-AND-DROP & COPY/PASTE CLIPBOARD
-  // ==========================================================================
-  function renderAllCatsMenuManager() {
-    const listEl = document.getElementById('allCatsMenuList');
-    const pillsEl = document.getElementById('allCatsPreviewPills');
-    const countEl = document.getElementById('allCatsPreviewCount');
-    if (!listEl) return;
-
+  function buildPinnedAllCategoriesRowsHtml(COPY_SVG, GRIP_SVG, clip, q) {
     const draft = state.allCatsMenuDraft || [];
-    if (draft.length === 0) {
-      listEl.innerHTML = `
-        <div style="padding: 18px; text-align:center; color:#64748B; font-size:13px;">
-          No active Level-1 categories found. Create a top-level category below to manage it here.
-        </div>
-      `;
-    } else {
-      const GRIP_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>`;
-      listEl.innerHTML = draft
-        .map((item, idx) => {
-          const isVisible = item.showInAllCategories !== false;
-          const subLabel = item.childCount > 0 ? `${item.childCount} sub` : 'L1';
-          return `
-            <div class="allcats-item-row ${isVisible ? '' : 'is-hidden-cat'}" draggable="true" data-drag-source="all-categories" data-allcat-id="${item._id}" data-index="${idx}">
-              <div class="allcats-item-left">
-                <span class="cat-drag-handle" title="Drag to reorder or drop onto tree to duplicate">${GRIP_SVG}</span>
-                <span class="allcats-order-num">#${idx + 1}</span>
-                <span class="allcats-item-name">${escapeHtml(item.name)}</span>
-                <span class="allcats-item-subcount">${subLabel}</span>
-                <span class="allcats-drag-hint">Drag into tree to duplicate</span>
+    const visibleCount = draft.filter((d) => d.showInAllCategories !== false).length;
+    const isExpanded = Boolean(state.allCatsRowExpanded || q);
+    const hasDraft = draft.length > 0;
+
+    const expandBtn = hasDraft
+      ? `<button type="button" class="cat-expand-btn ${isExpanded ? 'is-expanded' : ''}" onclick="window.CategoriesAdmin.toggleAllCatsRowExpanded()" title="${isExpanded ? 'Collapse' : 'Expand'}" aria-label="${isExpanded ? 'Collapse All Categories' : 'Expand All Categories'}">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>`
+      : `<span class="cat-expand-spacer"></span>`;
+
+    const thumbHtml = `<div class="cat-row-thumb cat-row-thumb-empty" style="border-color:rgba(255,234,189,0.35); color:#FFEABD;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></div>`;
+
+    const summaryPill = `<button type="button" class="cat-child-count-pill" onclick="window.CategoriesAdmin.toggleAllCatsRowExpanded()" title="Expand/collapse storefront All Categories items">${visibleCount}/${draft.length} visible</button>`;
+
+    const saveBtn = state.allCatsDirty
+      ? `<button type="button" class="btn-glass cat-act-btn btn-save-menu-pill" id="btnSaveAllCatsMenuInline" onclick="window.CategoriesAdmin.handleSaveAllCatsMenu()">Save Menu</button>`
+      : '';
+
+    const pasteBtn = clip
+      ? `<button type="button" class="btn-glass cat-act-btn cat-act-paste" onclick="window.CategoriesAdmin.pasteAsTopLevel()" title="Paste &quot;${escapeHtml(clip.name)}&quot; as L1 inside All Categories">Paste Inside</button>`
+      : '';
+
+    const statusCol = state.allCatsDirty
+      ? `<span class="cat-status-indicator is-active"><span class="cat-status-dot"></span>Active</span><span class="cat-nav-badge" style="color:#FDE68A; border-color:rgba(251,191,36,0.45); background:rgba(245,158,11,0.12);">Unsaved</span>`
+      : `<span class="cat-status-indicator is-active"><span class="cat-status-dot"></span>Active</span><span class="cat-nav-badge">Pinned L1</span>`;
+
+    const parentRowHtml = `
+      <tr class="cat-row-l1 cat-row-pinned-allcats" data-pinned-allcats="true">
+        <td>
+          <div class="cat-tree-cell-wrap">
+            <span class="cat-drag-handle" style="opacity:0.3; cursor:default;" title="Pinned top dropdown row">${GRIP_SVG}</span>
+            ${expandBtn}
+            ${thumbHtml}
+            <div class="cat-tree-meta">
+              <div class="cat-tree-title-row">
+                <span class="cat-tree-name">All Categories</span>
+                <span class="cat-row-pinned-badge">Dropdown Menu</span>
+                ${summaryPill}
               </div>
-              <div class="allcats-item-right">
-                <div class="allcats-nudge-group">
-                  <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move ${escapeHtml(item.name)} up">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
-                  </button>
-                  <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, 1)" ${idx === draft.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move ${escapeHtml(item.name)} down">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                  </button>
+              <div class="cat-tree-slug-line"><code>/categories.html</code> <span class="cat-parent-hint">&middot; Expand to reorder, toggle visibility, or drag out to duplicate</span></div>
+            </div>
+          </div>
+        </td>
+        <td><span class="cat-prod-pill has-items" title="Visible top-level categories in storefront dropdown">${visibleCount} shown</span></td>
+        <td><div class="cat-status-nav-cell">${statusCol}</div></td>
+        <td style="text-align:right;">
+          <div class="cat-actions-group">
+            ${saveBtn}
+            ${pasteBtn}
+            <button type="button" class="btn-glass cat-act-btn cat-act-copy" onclick="window.CategoriesAdmin.copyVirtualAllCategoriesNotice()" title="Expand All Categories to copy a category">${COPY_SVG}</button>
+            <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.focusAllCatHeroEditor()" title="Edit All Categories Hero Banner">Edit</button>
+          </div>
+        </td>
+      </tr>
+    `;
+
+    if (!isExpanded || draft.length === 0) {
+      return parentRowHtml;
+    }
+
+    const childrenHtml = draft
+      .filter((item) => !q || item.name.toLowerCase().includes(q) || item.slug.toLowerCase().includes(q))
+      .map((item, idx) => {
+        const isVisible = item.showInAllCategories !== false;
+        const thumb = item.cardImage
+          ? `<img src="${normalizeImgPath(item.cardImage)}" alt="${escapeHtml(item.name)}" class="cat-row-thumb" onerror="this.style.display='none'">`
+          : `<div class="cat-row-thumb cat-row-thumb-empty"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
+        const totalProd = item.totalProductCount || 0;
+        const prodPill = totalProd > 0
+          ? `<span class="cat-prod-pill has-items">${totalProd} item${totalProd === 1 ? '' : 's'}</span>`
+          : `<span class="cat-prod-pill is-zero">0</span>`;
+        const isCopied = clip && clip.sourceId === item._id;
+
+        return `
+          <tr class="cat-row-l2 cat-row-allcat-child ${isVisible ? '' : 'is-hidden-cat'}" draggable="true" data-allcat-child-id="${item._id}" data-allcat-index="${idx}">
+            <td>
+              <div class="cat-tree-cell-wrap cat-indent-l2">
+                <span class="cat-drag-handle" title="Drag to reorder in All Categories or drop into tree below to duplicate">${GRIP_SVG}</span>
+                <span class="allcats-order-num">#${idx + 1}</span>
+                ${thumb}
+                <div class="cat-tree-meta">
+                  <div class="cat-tree-title-row">
+                    <span class="cat-tree-name">${escapeHtml(item.name)}</span>
+                    <span class="cat-level-tag cat-level-tag-l1">L1</span>
+                    ${item.childCount > 0 ? `<span class="cat-child-count-pill" style="cursor:default;">${item.childCount} sub</span>` : ''}
+                  </div>
+                  <div class="cat-tree-slug-line"><code>/${escapeHtml(item.slug)}</code> <span class="cat-parent-hint">&middot; Drag into tree to duplicate</span></div>
                 </div>
+              </div>
+            </td>
+            <td>${prodPill}</td>
+            <td>
+              <div class="cat-allcat-vis-wrap">
                 <label class="switch" title="${isVisible ? 'Visible in All Categories dropdown' : 'Hidden from All Categories dropdown'}">
                   <input type="checkbox" ${isVisible ? 'checked' : ''} onchange="window.CategoriesAdmin.toggleAllCatsDraftItem('${item._id}', this.checked)">
                   <span class="slider"></span>
                 </label>
+                <span class="cat-allcat-vis-text ${isVisible ? 'is-visible' : ''}">${isVisible ? 'Shown' : 'Hidden'}</span>
               </div>
-            </div>
-          `;
-        })
-        .join('');
+            </td>
+            <td style="text-align:right;">
+              <div class="cat-actions-group">
+                <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move ${escapeHtml(item.name)} up">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+                <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, 1)" ${idx === draft.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move ${escapeHtml(item.name)} down">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <button type="button" class="btn-glass cat-act-btn cat-act-copy ${isCopied ? 'is-copied' : ''}" onclick="window.CategoriesAdmin.copyCategory('${item._id}')" title="Copy ${escapeHtml(item.name)}">${COPY_SVG}</button>
+                <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${item._id}')">Edit</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
 
-      attachAllCatsReorderDragHandlers();
-    }
+    return parentRowHtml + childrenHtml;
+  }
 
-    const visibleItems = draft.filter((d) => d.showInAllCategories !== false);
-    if (countEl) {
-      countEl.textContent = `${visibleItems.length} of ${draft.length} visible`;
+  // ==========================================================================
+  // 11. PINNED ALL CATEGORIES MENU, 3-ZONE DRAG-AND-DROP & COPY/PASTE CLIPBOARD
+  // ==========================================================================
+  function toggleAllCatsRowExpanded() {
+    state.allCatsRowExpanded = !state.allCatsRowExpanded;
+    renderCategoriesTable();
+  }
+
+  function focusAllCatHeroEditor() {
+    const heroCard = document.getElementById('allCatHeroCard');
+    if (heroCard) {
+      heroCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      heroCard.style.boxShadow = '0 0 0 2px rgba(255, 234, 189, 0.45)';
+      setTimeout(() => {
+        heroCard.style.boxShadow = '';
+      }, 1400);
     }
-    if (pillsEl) {
-      pillsEl.innerHTML =
-        `<span class="nav-preview-pill active">ALL PRODUCTS</span>` +
-        (visibleItems.length > 0
-          ? visibleItems.map((v) => `<span class="nav-preview-pill">${escapeHtml(v.name)}</span>`).join('')
-          : `<span style="font-size:12px; color:#64748B; padding:4px 8px;">No visible categories selected</span>`);
+  }
+
+  function copyVirtualAllCategoriesNotice() {
+    if (!state.allCatsRowExpanded) {
+      state.allCatsRowExpanded = true;
+      renderCategoriesTable();
     }
+    showToast('Expanded All Categories — click Copy on any category row inside it.', 'warning');
   }
 
   function moveAllCatsDraftItem(index, delta) {
@@ -1488,83 +1584,23 @@
     arr.forEach((entry, i) => {
       entry.allCategoriesOrder = i + 1;
     });
-    renderAllCatsMenuManager();
+    state.allCatsDirty = true;
+    renderCategoriesTable();
   }
 
   function toggleAllCatsDraftItem(categoryId, checked) {
     const found = (state.allCatsMenuDraft || []).find((d) => d._id === categoryId);
     if (!found) return;
     found.showInAllCategories = Boolean(checked);
-    renderAllCatsMenuManager();
-  }
-
-  function attachAllCatsReorderDragHandlers() {
-    const rows = document.querySelectorAll('#allCatsMenuList .allcats-item-row[data-allcat-id]');
-    rows.forEach((row) => {
-      row.addEventListener('dragstart', (e) => {
-        if (e.target.closest('button, input, label')) {
-          e.preventDefault();
-          return;
-        }
-        const catId = row.getAttribute('data-allcat-id');
-        const cat = state.categories.find((c) => c._id === catId);
-        if (!cat) return;
-        state.dragPayload = {
-          source: 'all-categories',
-          categoryId: cat._id,
-          name: cat.name,
-          level: 1,
-          childCount: cat.childCount || 0,
-          subtreeDepth: cat.subtreeDepth || 0,
-        };
-        row.classList.add('is-dragging');
-        const rootDrop = document.getElementById('catRootDropZone');
-        if (rootDrop) rootDrop.classList.add('is-drag-active');
-        if (e.dataTransfer) {
-          e.dataTransfer.effectAllowed = 'copyMove';
-          e.dataTransfer.setData('text/plain', `allcat:${cat._id}`);
-        }
-      });
-
-      row.addEventListener('dragend', () => {
-        clearAllDragHighlights();
-        state.dragPayload = null;
-      });
-
-      row.addEventListener('dragover', (e) => {
-        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
-        e.preventDefault();
-        row.classList.add('is-drag-over');
-      });
-
-      row.addEventListener('dragleave', () => {
-        row.classList.remove('is-drag-over');
-      });
-
-      row.addEventListener('drop', (e) => {
-        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
-        e.preventDefault();
-        row.classList.remove('is-drag-over');
-        const targetId = row.getAttribute('data-allcat-id');
-        if (!targetId || targetId === state.dragPayload.categoryId) return;
-        const fromIdx = state.allCatsMenuDraft.findIndex((d) => d._id === state.dragPayload.categoryId);
-        const toIdx = state.allCatsMenuDraft.findIndex((d) => d._id === targetId);
-        if (fromIdx === -1 || toIdx === -1) return;
-        const [moved] = state.allCatsMenuDraft.splice(fromIdx, 1);
-        state.allCatsMenuDraft.splice(toIdx, 0, moved);
-        state.allCatsMenuDraft.forEach((entry, i) => {
-          entry.allCategoriesOrder = i + 1;
-        });
-        renderAllCatsMenuManager();
-      });
-    });
+    state.allCatsDirty = true;
+    renderCategoriesTable();
   }
 
   async function handleSaveAllCatsMenu() {
-    const btn = document.getElementById('btnSaveAllCatsMenu');
+    const btn = document.getElementById('btnSaveAllCatsMenuInline');
     if (btn) {
       btn.disabled = true;
-      btn.querySelector('span').textContent = 'Saving...';
+      btn.textContent = 'Saving...';
     }
     try {
       const items = (state.allCatsMenuDraft || []).map((entry, idx) => ({
@@ -1581,6 +1617,7 @@
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Failed to save All Categories menu layout.');
       }
+      state.allCatsDirty = false;
       showToast('All Categories dropdown order & visibility saved!');
       await loadCategories();
     } catch (err) {
@@ -1589,23 +1626,41 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.querySelector('span').textContent = 'Save All Categories Menu';
+        btn.textContent = 'Save Menu';
       }
     }
   }
 
+  function clearMiddleHoldTimer() {
+    if (state.middleHoldTimer) {
+      clearTimeout(state.middleHoldTimer);
+      state.middleHoldTimer = null;
+    }
+    state.middleHoldTargetId = null;
+    state.middleHoldZone = null;
+    state.middleHoldArmed = false;
+  }
+
   function clearAllDragHighlights() {
+    clearMiddleHoldTimer();
     document
-      .querySelectorAll('.cat-row-dragging, .cat-row-drop-valid, .cat-row-drop-invalid, .is-dragging, .is-drag-over, .is-drag-active')
+      .querySelectorAll(
+        '.cat-row-dragging, .drop-before, .drop-after, .drop-middle-pending, .drop-inside, .cat-row-drop-valid, .cat-row-drop-invalid, .is-dragging, .is-drag-over, .is-drag-active'
+      )
       .forEach((el) => {
         el.classList.remove(
           'cat-row-dragging',
+          'drop-before',
+          'drop-after',
+          'drop-middle-pending',
+          'drop-inside',
           'cat-row-drop-valid',
           'cat-row-drop-invalid',
           'is-dragging',
           'is-drag-over',
           'is-drag-active'
         );
+        if (el.dataset) delete el.dataset.dropZone;
       });
   }
 
@@ -1634,7 +1689,96 @@
     });
   }
 
+  function clearRowDropVisuals(row) {
+    if (!row) return;
+    row.classList.remove(
+      'drop-before',
+      'drop-after',
+      'drop-middle-pending',
+      'drop-inside',
+      'cat-row-drop-valid',
+      'cat-row-drop-invalid'
+    );
+  }
+
   function attachTreeDragAndDropHandlers() {
+    // 1. Expanded All Categories child rows (reorder inside All Categories OR drag out to duplicate into tree)
+    const allCatRows = document.querySelectorAll('#categoriesTableTbody tr[data-allcat-child-id]');
+    allCatRows.forEach((row) => {
+      row.addEventListener('dragstart', (e) => {
+        if (e.target.closest('button, a, input, label')) {
+          e.preventDefault();
+          return;
+        }
+        const catId = row.getAttribute('data-allcat-child-id');
+        const cat = state.categories.find((c) => c._id === catId);
+        if (!cat) return;
+        state.dragPayload = {
+          source: 'all-categories',
+          categoryId: cat._id,
+          name: cat.name,
+          level: 1,
+          childCount: cat.childCount || 0,
+          subtreeDepth: cat.subtreeDepth || 0,
+        };
+        row.classList.add('is-dragging');
+        const rootDrop = document.getElementById('catRootDropZone');
+        if (rootDrop) rootDrop.classList.add('is-drag-active');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copyMove';
+          e.dataTransfer.setData('text/plain', `allcat:${cat._id}`);
+        }
+      });
+
+      row.addEventListener('dragend', () => {
+        clearAllDragHighlights();
+        state.dragPayload = null;
+      });
+
+      row.addEventListener('dragover', (e) => {
+        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
+        const targetId = row.getAttribute('data-allcat-child-id');
+        if (!targetId || targetId === state.dragPayload.categoryId) return;
+        e.preventDefault();
+        const rect = row.getBoundingClientRect();
+        const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
+        clearRowDropVisuals(row);
+        row.classList.add(isTopHalf ? 'drop-before' : 'drop-after');
+        row.dataset.dropZone = isTopHalf ? 'before' : 'after';
+      });
+
+      row.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+        clearRowDropVisuals(row);
+        delete row.dataset.dropZone;
+      });
+
+      row.addEventListener('drop', (e) => {
+        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
+        e.preventDefault();
+        const targetId = row.getAttribute('data-allcat-child-id');
+        const zone = row.dataset.dropZone || 'after';
+        const sourceId = state.dragPayload.categoryId;
+        clearAllDragHighlights();
+        state.dragPayload = null;
+        if (!targetId || targetId === sourceId) return;
+
+        const fromIdx = state.allCatsMenuDraft.findIndex((d) => d._id === sourceId);
+        if (fromIdx === -1) return;
+        const [moved] = state.allCatsMenuDraft.splice(fromIdx, 1);
+        let toIdx = state.allCatsMenuDraft.findIndex((d) => d._id === targetId);
+        if (toIdx === -1) return;
+        if (zone === 'after') toIdx += 1;
+        state.allCatsMenuDraft.splice(toIdx, 0, moved);
+        state.allCatsMenuDraft.forEach((entry, i) => {
+          entry.allCategoriesOrder = i + 1;
+        });
+        state.allCatsDirty = true;
+        renderCategoriesTable();
+      });
+    });
+
+    // 2. Regular Category Hierarchy Tree rows with 3-zone hit-testing (before 25% / hold-inside 50% / after 25%)
     const rows = document.querySelectorAll('#categoriesTableTbody tr[data-cat-id]');
     rows.forEach((row) => {
       row.addEventListener('dragstart', (e) => {
@@ -1674,29 +1818,215 @@
         if (!targetCat) return;
         e.preventDefault();
 
-        const targetLevel = targetCat.level || 1;
+        const rect = row.getBoundingClientRect();
+        const relY = e.clientY - rect.top;
+        const ratio = relY / Math.max(1, rect.height);
+        const zone = ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside';
+        row.dataset.dropZone = zone;
+
+        // Clear all other rows' highlights so line indicator stays crisp
+        document.querySelectorAll('#categoriesTableTbody tr[data-cat-id]').forEach((other) => {
+          if (other !== row) clearRowDropVisuals(other);
+        });
+
         const isSelf = state.dragPayload.categoryId === targetId;
+
+        if (zone === 'before' || zone === 'after') {
+          if (state.middleHoldTimer) clearMiddleHoldTimer();
+          clearRowDropVisuals(row);
+          if (isSelf) {
+            row.classList.add('cat-row-drop-invalid');
+          } else {
+            row.classList.add(zone === 'before' ? 'drop-before' : 'drop-after');
+          }
+          return;
+        }
+
+        // Middle 50%: arm "drop inside" ONLY after holding 450ms
+        const targetLevel = targetCat.level || 1;
         const canAcceptChild = targetLevel < 3 && !isSelf;
 
-        row.classList.remove('cat-row-drop-valid', 'cat-row-drop-invalid');
-        row.classList.add(canAcceptChild ? 'cat-row-drop-valid' : 'cat-row-drop-invalid');
+        if (state.middleHoldTargetId === targetId && state.middleHoldZone === 'inside') {
+          if (state.middleHoldArmed) {
+            clearRowDropVisuals(row);
+            row.classList.add(canAcceptChild ? 'drop-inside' : 'cat-row-drop-invalid');
+          } else {
+            clearRowDropVisuals(row);
+            row.classList.add(canAcceptChild ? 'drop-middle-pending' : 'cat-row-drop-invalid');
+          }
+          return;
+        }
+
+        clearMiddleHoldTimer();
+        state.middleHoldTargetId = targetId;
+        state.middleHoldZone = 'inside';
+        state.middleHoldArmed = false;
+
+        clearRowDropVisuals(row);
+        row.classList.add(canAcceptChild ? 'drop-middle-pending' : 'cat-row-drop-invalid');
+
+        state.middleHoldTimer = setTimeout(() => {
+          if (!state.dragPayload || state.middleHoldTargetId !== targetId || state.middleHoldZone !== 'inside') {
+            return;
+          }
+          state.middleHoldArmed = true;
+
+          // Auto-expand collapsed parent with children when held over middle 50%
+          if (canAcceptChild && targetCat.childCount > 0 && state.collapsedIds.has(targetId) && !state.treeFilterQuery) {
+            state.collapsedIds.delete(targetId);
+            renderCategoriesTable();
+            state.middleHoldTargetId = targetId;
+            state.middleHoldZone = 'inside';
+            state.middleHoldArmed = true;
+            const refreshedRow = document.querySelector(`#categoriesTableTbody tr[data-cat-id="${targetId}"]`);
+            if (refreshedRow) {
+              clearRowDropVisuals(refreshedRow);
+              refreshedRow.classList.add('drop-inside');
+              refreshedRow.dataset.dropZone = 'inside';
+            }
+          } else {
+            const curRow = document.querySelector(`#categoriesTableTbody tr[data-cat-id="${targetId}"]`);
+            if (curRow) {
+              clearRowDropVisuals(curRow);
+              curRow.classList.add(canAcceptChild ? 'drop-inside' : 'cat-row-drop-invalid');
+            }
+          }
+        }, 450);
       });
 
-      row.addEventListener('dragleave', () => {
-        row.classList.remove('cat-row-drop-valid', 'cat-row-drop-invalid');
+      row.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+        const targetId = row.getAttribute('data-cat-id');
+        if (state.middleHoldTargetId === targetId) {
+          clearMiddleHoldTimer();
+        }
+        clearRowDropVisuals(row);
+        delete row.dataset.dropZone;
       });
 
       row.addEventListener('drop', async (e) => {
         e.preventDefault();
         const targetId = row.getAttribute('data-cat-id');
         const targetCat = state.categories.find((c) => c._id === targetId) || null;
+        const zone = row.dataset.dropZone || 'inside';
+        const wasArmedInside = Boolean(state.middleHoldArmed && state.middleHoldTargetId === targetId && state.middleHoldZone === 'inside');
         const payload = state.dragPayload;
         clearAllDragHighlights();
         state.dragPayload = null;
         if (!payload || !targetCat) return;
+
+        if (zone === 'before' || zone === 'after') {
+          await handleSiblingEdgeDrop(payload, targetCat, zone);
+          return;
+        }
+
+        if (!wasArmedInside) {
+          showToast('Hold over row center (~0.5s) to nest inside, or drop on top/bottom edge to reorder.', 'warning');
+          return;
+        }
+
         await handleCategoryDropOnTarget(payload, targetCat);
       });
     });
+  }
+
+  async function handleSiblingEdgeDrop(payload, targetCat, zone) {
+    const sourceCat = state.categories.find((c) => c._id === payload.categoryId);
+    if (!sourceCat || !targetCat || sourceCat._id === targetCat._id) return;
+
+    const targetParentId = targetCat.parent || null;
+    const targetParentDoc = targetParentId ? state.categories.find((c) => c._id === targetParentId) : null;
+    const targetSiblingLevel = targetParentDoc ? (targetParentDoc.level || 1) + 1 : 1;
+
+    // Collect current sorted siblings under targetParentId
+    const siblings = state.categories
+      .filter((c) => (c.parent || null) === targetParentId)
+      .sort(sortCatsOrder)
+      .map((c) => c._id);
+
+    // Dragging OUT from All Categories edge drops duplicates as sibling right before/after targetCat
+    if (payload.source === 'all-categories') {
+      const canIncludeKids =
+        sourceCat.childCount > 0 && targetSiblingLevel + (sourceCat.subtreeDepth || 0) <= 3;
+      try {
+        const dupRes = await fetch(`${API_BASE}/admin/categories/${sourceCat._id}/duplicate`, {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ targetParentId, includeChildren: canIncludeKids }),
+        });
+        const dupData = await dupRes.json();
+        if (!dupRes.ok || !dupData.success || !dupData.category) {
+          throw new Error(dupData.error || 'Failed to duplicate category here.');
+        }
+        const newId = String(dupData.category._id);
+        const orderedIds = siblings.filter((id) => id !== newId);
+        let tIdx = orderedIds.indexOf(targetCat._id);
+        if (tIdx === -1) {
+          orderedIds.push(newId);
+        } else {
+          orderedIds.splice(zone === 'after' ? tIdx + 1 : tIdx, 0, newId);
+        }
+
+        await fetch(`${API_BASE}/admin/categories/reorder-siblings`, {
+          method: 'PUT',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ parentId: targetParentId, orderedIds }),
+        });
+
+        showToast(`Duplicated "${sourceCat.name}" ${zone === 'before' ? 'above' : 'below'} "${targetCat.name}".`);
+        await loadCategories();
+      } catch (err) {
+        console.warn('[ALLCAT EDGE DUPLICATE ERROR]:', err);
+        showToast(err.message || 'Failed to duplicate category.', 'error');
+      }
+      return;
+    }
+
+    // Regular tree row edge drop: reorder siblings (and reparent first if moving across branches)
+    const isMovingParent = (sourceCat.parent || null) !== targetParentId;
+    if (isMovingParent) {
+      if (targetParentDoc && (targetParentDoc.ancestors || []).includes(sourceCat._id)) {
+        showToast('Cannot move a category inside its own descendant.', 'warning');
+        return;
+      }
+      if (targetSiblingLevel + (sourceCat.subtreeDepth || 0) > 3) {
+        showToast('Cannot move here: subtree depth would exceed Level 3.', 'warning');
+        return;
+      }
+    }
+
+    const orderedIds = siblings.filter((id) => id !== sourceCat._id);
+    const tIdx = orderedIds.indexOf(targetCat._id);
+    if (tIdx === -1) {
+      orderedIds.push(sourceCat._id);
+    } else {
+      orderedIds.splice(zone === 'after' ? tIdx + 1 : tIdx, 0, sourceCat._id);
+    }
+
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories/reorder-siblings`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          parentId: targetParentId,
+          orderedIds,
+          moveCategoryId: isMovingParent ? sourceCat._id : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to reorder category.');
+      }
+      showToast(
+        isMovingParent
+          ? `Moved "${sourceCat.name}" ${zone === 'before' ? 'above' : 'below'} "${targetCat.name}".`
+          : `Reordered "${sourceCat.name}" ${zone === 'before' ? 'above' : 'below'} "${targetCat.name}".`
+      );
+      await loadCategories();
+    } catch (err) {
+      console.warn('[REORDER SIBLINGS ERROR]:', err);
+      showToast(err.message || 'Error reordering categories.', 'error');
+    }
   }
 
   async function handleCategoryDropOnTarget(payload, targetCat) {
@@ -2063,6 +2393,10 @@
     addChildCategory,
     toggleCollapseCategory,
     expandParentAndShow,
+    toggleAllCatsRowExpanded,
+    focusAllCatHeroEditor,
+    copyVirtualAllCategoriesNotice,
+    handleSaveAllCatsMenu,
     moveAllCatsDraftItem,
     toggleAllCatsDraftItem,
     copyCategory,

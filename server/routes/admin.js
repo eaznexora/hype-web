@@ -2649,6 +2649,72 @@ router.put('/categories/all-categories-menu', async (req, res) => {
   }
 });
 
+/**
+ * PUT /api/admin/categories/reorder-siblings
+ * Reorders sibling categories under parentId (and optionally moves moveCategoryId into parentId first).
+ * MUST be defined before /categories/:id
+ */
+router.put('/categories/reorder-siblings', async (req, res) => {
+  try {
+    await Category.ensureHierarchyIndexes();
+    const { parentId = null, orderedIds, moveCategoryId = null } = req.body || {};
+
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({
+        success: false,
+        error: 'orderedIds must be a non-empty array of category IDs.',
+      });
+    }
+
+    const normalizedParent =
+      parentId && String(parentId).trim() !== '' && String(parentId).trim() !== 'null'
+        ? String(parentId).trim()
+        : '';
+
+    if (moveCategoryId && mongoose.Types.ObjectId.isValid(moveCategoryId)) {
+      const movedCat = await Category.findById(moveCategoryId);
+      if (!movedCat) {
+        return res.status(404).json({ success: false, error: 'Category to move not found.' });
+      }
+      const oldParentStr = idToStr(movedCat.parent);
+      if (oldParentStr !== normalizedParent) {
+        try {
+          await applyCategoryParentMove(movedCat, normalizedParent);
+        } catch (moveErr) {
+          return res.status(moveErr.statusCode || 400).json({
+            success: false,
+            error: moveErr.message,
+          });
+        }
+        await movedCat.save();
+        const touchedIds = [movedCat._id];
+        await recursivelySyncCategoryDescendants(movedCat, touchedIds);
+        await syncProductsCategoryChain(touchedIds);
+      }
+    }
+
+    for (let i = 0; i < orderedIds.length; i++) {
+      const cid = orderedIds[i];
+      if (!cid || !mongoose.Types.ObjectId.isValid(cid)) continue;
+      await Category.findByIdAndUpdate(cid, { $set: { displayOrder: i + 1 } });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Category order updated successfully.',
+    });
+  } catch (error) {
+    console.error('[ADMIN REORDER SIBLINGS ERROR]:', error);
+    return res.status(error.code === 11000 ? 400 : 500).json({
+      success: false,
+      error:
+        error.code === 11000
+          ? 'A category with that name already exists at this level.'
+          : error.message || 'Failed to reorder sibling categories.',
+    });
+  }
+});
+
 // Shared helpers for recursive category move depth validation, ancestor sync, product chain sync & duplication
 function computeSubtreeMaxDepth(rootId, allCats) {
   const childrenMap = new Map();
