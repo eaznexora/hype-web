@@ -376,7 +376,7 @@ body::before {
     border-radius: 18px;
     overflow: hidden;
     position: relative;
-    cursor: grab;
+    cursor: pointer;
     touch-action: pan-y;
     user-select: none;
     -webkit-user-select: none;
@@ -408,12 +408,17 @@ body::before {
     width: 100%;
     height: 100%;
     display: block;
+    cursor: pointer;
     text-decoration: none;
     border-radius: inherit;
     overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
     -webkit-user-drag: none;
+}
+
+.hero-banner-card.is-dragging .hero-slide-link {
+    cursor: grabbing;
 }
 
 .hero-slide-link picture,

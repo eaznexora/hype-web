@@ -3974,7 +3974,7 @@ async function initHomepageHeroSlider() {
         let cardWidth = 0;
         let startTranslatePx = 0;
 
-        // Pointer Down (Mouse & Touch unified)
+        // Pointer Down (Mouse & Touch unified) — do NOT capture pointer on pointerdown so normal clicks hit <a> naturally
         bannerCard.addEventListener('pointerdown', (e) => {
             if (N <= 1) return;
             if (e.button !== undefined && e.button !== 0) return; // Primary pointer only
@@ -3993,15 +3993,10 @@ async function initHomepageHeroSlider() {
             isDragging = true;
 
             startTranslatePx = -currentTrackIndex * cardWidth;
-            bannerCard.classList.add('is-dragging');
-
-            try {
-                bannerCard.setPointerCapture(e.pointerId);
-            } catch (_) {}
         });
 
         // Pointer Move
-        bannerCard.addEventListener('pointermove', (e) => {
+        window.addEventListener('pointermove', (e) => {
             if (!isDragging) return;
 
             currentDeltaX = e.clientX - startX;
@@ -4009,19 +4004,17 @@ async function initHomepageHeroSlider() {
 
             // Determine gesture intention (vertical scroll vs horizontal swipe)
             if (!isHorizontalSwipe && !isVerticalScroll) {
-                if (Math.abs(currentDeltaY) > 8 && Math.abs(currentDeltaY) > Math.abs(currentDeltaX)) {
+                if (Math.abs(currentDeltaY) > 10 && Math.abs(currentDeltaY) > Math.abs(currentDeltaX)) {
                     // Vertical page scroll detected -> cancel drag and allow native scroll
                     isVerticalScroll = true;
                     isDragging = false;
                     bannerCard.classList.remove('is-dragging');
-                    try {
-                        bannerCard.releasePointerCapture(e.pointerId);
-                    } catch (_) {}
                     startAutoPlay();
                     return;
-                } else if (Math.abs(currentDeltaX) > 8) {
+                } else if (Math.abs(currentDeltaX) > 10) {
                     isHorizontalSwipe = true;
                     hasDragged = true;
+                    bannerCard.classList.add('is-dragging');
                 }
             }
 
@@ -4036,16 +4029,13 @@ async function initHomepageHeroSlider() {
         });
 
         // Pointer Up
-        function handlePointerEnd(e) {
+        function handlePointerEnd() {
             if (!isDragging) return;
             isDragging = false;
             bannerCard.classList.remove('is-dragging');
 
-            try {
-                bannerCard.releasePointerCapture(e.pointerId);
-            } catch (_) {}
-
-            if (!isHorizontalSwipe) {
+            if (!isHorizontalSwipe || Math.abs(currentDeltaX) <= 10) {
+                hasDragged = false;
                 startAutoPlay();
                 return;
             }
@@ -4072,10 +4062,10 @@ async function initHomepageHeroSlider() {
             }, 80);
         }
 
-        bannerCard.addEventListener('pointerup', handlePointerEnd);
-        bannerCard.addEventListener('pointercancel', handlePointerEnd);
+        window.addEventListener('pointerup', handlePointerEnd);
+        window.addEventListener('pointercancel', handlePointerEnd);
 
-        // Prevent Accidental Click Navigation During Drag & Disable Native Image Drag
+        // Prevent Accidental Click Navigation ONLY When Actually Dragged & Disable Native Image Drag
         slideLinks.forEach((link) => {
             link.addEventListener('click', (e) => {
                 if (hasDragged) {
@@ -4301,7 +4291,37 @@ async function initHomepageAlternatingFlow() {
 
         let touchStartX = 0;
         let touchStartY = 0;
+        let pointerDownX = 0;
+        let pointerActive = false;
+        let customHasDragged = false;
+
         if (bannerCard) {
+            bannerCard.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                pointerActive = true;
+                pointerDownX = e.clientX;
+                customHasDragged = false;
+            });
+            window.addEventListener('pointermove', (e) => {
+                if (!pointerActive) return;
+                if (Math.abs(e.clientX - pointerDownX) > 10) {
+                    customHasDragged = true;
+                }
+            });
+            window.addEventListener('pointerup', (e) => {
+                if (!pointerActive) return;
+                pointerActive = false;
+                const dx = e.clientX - pointerDownX;
+                if (Math.abs(dx) > 40) {
+                    customHasDragged = true;
+                    stopTimer();
+                    goTo(dx < 0 ? currentIdx + 1 : currentIdx - 1);
+                    startTimer();
+                }
+                setTimeout(() => {
+                    customHasDragged = false;
+                }, 80);
+            });
             bannerCard.addEventListener('touchstart', (e) => {
                 if (e.touches && e.touches[0]) {
                     touchStartX = e.touches[0].clientX;
@@ -4314,12 +4334,23 @@ async function initHomepageAlternatingFlow() {
                     const dx = e.changedTouches[0].clientX - touchStartX;
                     const dy = e.changedTouches[0].clientY - touchStartY;
                     if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                        customHasDragged = true;
                         goTo(dx < 0 ? currentIdx + 1 : currentIdx - 1);
                     }
                     startTimer();
                 }
             }, { passive: true });
         }
+
+        section.querySelectorAll('.hero-slide-link').forEach((link) => {
+            link.addEventListener('click', (e) => {
+                if (customHasDragged) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            });
+            link.addEventListener('dragstart', (e) => e.preventDefault());
+        });
 
         startTimer();
         return section;
