@@ -4673,6 +4673,12 @@ router.post('/homepage-layout/reset', async (req, res, next) => {
 const customBlockUploadFields = uploadBanner.fields([
   { name: 'desktopImage', maxCount: 1 },
   { name: 'mobileImage', maxCount: 1 },
+  { name: 'slide1Desktop', maxCount: 1 },
+  { name: 'slide1Mobile', maxCount: 1 },
+  { name: 'slide2Desktop', maxCount: 1 },
+  { name: 'slide2Mobile', maxCount: 1 },
+  { name: 'slide3Desktop', maxCount: 1 },
+  { name: 'slide3Mobile', maxCount: 1 },
   { name: 'card1Image', maxCount: 1 },
   { name: 'card2Image', maxCount: 1 },
   { name: 'card3Image', maxCount: 1 },
@@ -4708,12 +4714,46 @@ router.post('/homepage-layout/custom-block', customBlockUploadFields, async (req
 
     const suffix = Date.now().toString(36);
     if (type === 'hero-carousel') {
-      const desktopImage = req.files && req.files.desktopImage && req.files.desktopImage[0]
-        ? `assets/images/banners/${req.files.desktopImage[0].filename}`
-        : (req.body.desktopImage || 'assets/images/banners/hero-1.png');
-      const mobileImage = req.files && req.files.mobileImage && req.files.mobileImage[0]
-        ? `assets/images/banners/${req.files.mobileImage[0].filename}`
-        : (req.body.mobileImage || desktopImage);
+      const slides = [];
+      for (let i = 1; i <= 3; i++) {
+        const dKey = `slide${i}Desktop`;
+        const mKey = `slide${i}Mobile`;
+        const hasDesktopFile = Boolean(req.files && req.files[dKey] && req.files[dKey][0]);
+        const hasMobileFile = Boolean(req.files && req.files[mKey] && req.files[mKey][0]);
+        const legacyDesktop = i === 1 && req.files && req.files.desktopImage && req.files.desktopImage[0];
+        const legacyMobile = i === 1 && req.files && req.files.mobileImage && req.files.mobileImage[0];
+
+        const desktopImg = hasDesktopFile
+          ? `assets/images/banners/${req.files[dKey][0].filename}`
+          : legacyDesktop
+            ? `assets/images/banners/${legacyDesktop.filename}`
+            : String(req.body[`${dKey}Url`] || (i === 1 ? req.body.desktopImage || '' : '')).trim();
+
+        const mobileImg = hasMobileFile
+          ? `assets/images/banners/${req.files[mKey][0].filename}`
+          : legacyMobile
+            ? `assets/images/banners/${legacyMobile.filename}`
+            : String(req.body[`${mKey}Url`] || (i === 1 ? req.body.mobileImage || '' : '')).trim();
+
+        if (desktopImg || mobileImg) {
+          slides.push({
+            slot: i,
+            desktopImage: desktopImg || mobileImg,
+            mobileImage: mobileImg || desktopImg,
+            redirectUrl: String(req.body[`slide${i}RedirectUrl`] || (i === 1 ? redirectUrl || 'categories.html' : 'categories.html')).trim() || 'categories.html',
+          });
+        }
+      }
+
+      if (slides.length === 0) {
+        slides.push({
+          slot: 1,
+          desktopImage: 'assets/images/banners/hero-1.png',
+          mobileImage: 'assets/images/banners/hero-1.png',
+          redirectUrl: String(redirectUrl || 'categories.html').trim() || 'categories.html',
+        });
+      }
+
       const block = {
         key: `hero-custom-${suffix}`,
         type: 'hero-carousel',
@@ -4723,9 +4763,10 @@ router.post('/homepage-layout/custom-block', customBlockUploadFields, async (req
         bannerType: 'homepage-hero',
         isCustom: true,
         customConfig: {
-          desktopImage,
-          mobileImage,
-          redirectUrl: String(redirectUrl || 'categories.html').trim() || 'categories.html',
+          slides,
+          desktopImage: slides[0].desktopImage,
+          mobileImage: slides[0].mobileImage,
+          redirectUrl: slides[0].redirectUrl,
         },
       };
       settings.homepageLayout.push(block);

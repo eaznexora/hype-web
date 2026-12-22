@@ -206,6 +206,9 @@ async function resolveHomepageLayout(savedLayout = []) {
       seen.add(key);
       const cfg = savedItem.customConfig || {};
       const promoCards = Array.isArray(cfg.cards) ? cfg.cards.map((c) => c && c.image).filter(Boolean).slice(0, 4) : [];
+      const heroSlidesImgs = Array.isArray(cfg.slides) && cfg.slides.length > 0
+        ? cfg.slides.map((s) => s && (s.desktopImage || s.mobileImage)).filter(Boolean)
+        : [cfg.desktopImage || cfg.mobileImage].filter(Boolean);
       merged.push({
         key,
         type: savedItem.type,
@@ -217,9 +220,11 @@ async function resolveHomepageLayout(savedLayout = []) {
         isCustom: true,
         customConfig: cfg,
         editUrl: '',
-        previewImage: savedItem.type === 'hero-carousel' ? (cfg.desktopImage || cfg.mobileImage || '') : (promoCards[0] || ''),
-        previewImages: savedItem.type === 'hero-carousel' ? [cfg.desktopImage || cfg.mobileImage].filter(Boolean) : promoCards,
-        meta: savedItem.type === 'hero-carousel' ? 'Custom Big Banner' : `${promoCards.length || 4} Custom Promo Cards`,
+        previewImage: savedItem.type === 'hero-carousel' ? (heroSlidesImgs[0] || '') : (promoCards[0] || ''),
+        previewImages: savedItem.type === 'hero-carousel' ? heroSlidesImgs.slice(0, 3) : promoCards,
+        meta: savedItem.type === 'hero-carousel'
+          ? `${heroSlidesImgs.length || 1} Custom Slide${heroSlidesImgs.length === 1 ? '' : 's'}`
+          : `${promoCards.length || 4} Custom Promo Cards`,
       });
       continue;
     }

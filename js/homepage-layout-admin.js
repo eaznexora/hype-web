@@ -951,38 +951,205 @@
         return;
       }
 
+      // Reusable Dark Drag-and-Drop Image Dropzone Factory
+      function createDropzoneField({ label, aspectHint = 'Recommended', minHeight = 116, onFileChange }) {
+        let currentFile = null;
+        const wrap = document.createElement('div');
+        wrap.className = 'hype-dropzone';
+        wrap.style.minHeight = `${minHeight}px`;
+
+        const fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.style.display = 'none';
+
+        wrap.innerHTML = `
+          <div class="hype-dropzone-empty">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span class="hype-dropzone-title">${escapeHtml(label || 'Click or drag image here')}</span>
+            <span class="hype-dropzone-badge">${escapeHtml(aspectHint)}</span>
+          </div>
+          <img class="hype-dropzone-preview" alt="">
+          <div class="hype-dropzone-overlay">
+            <button type="button" class="hype-dropzone-action-btn hype-dz-change">Change</button>
+            <button type="button" class="hype-dropzone-clear-btn hype-dz-clear" title="Remove image">&times;</button>
+          </div>
+        `;
+        wrap.appendChild(fileInput);
+
+        const previewImg = wrap.querySelector('.hype-dropzone-preview');
+        const changeBtn = wrap.querySelector('.hype-dz-change');
+        const clearBtn = wrap.querySelector('.hype-dz-clear');
+
+        function applyFile(file) {
+          if (!file || !file.type.startsWith('image/')) {
+            if (file) showToast('Please select a valid image file.', 'warning');
+            return;
+          }
+          currentFile = file;
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            previewImg.src = ev.target.result;
+            wrap.classList.add('has-image');
+          };
+          reader.readAsDataURL(file);
+          if (typeof onFileChange === 'function') onFileChange(file);
+        }
+
+        function clearFile() {
+          currentFile = null;
+          fileInput.value = '';
+          previewImg.src = '';
+          wrap.classList.remove('has-image');
+          if (typeof onFileChange === 'function') onFileChange(null);
+        }
+
+        wrap.addEventListener('click', (e) => {
+          if (e.target.closest('.hype-dz-clear')) {
+            e.stopPropagation();
+            clearFile();
+            return;
+          }
+          fileInput.click();
+        });
+
+        changeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          fileInput.click();
+        });
+
+        fileInput.addEventListener('change', () => {
+          if (fileInput.files && fileInput.files[0]) {
+            applyFile(fileInput.files[0]);
+          }
+        });
+
+        wrap.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          wrap.classList.add('is-dragover');
+        });
+
+        wrap.addEventListener('dragleave', () => {
+          wrap.classList.remove('is-dragover');
+        });
+
+        wrap.addEventListener('drop', (e) => {
+          e.preventDefault();
+          wrap.classList.remove('is-dragover');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            applyFile(e.dataTransfer.files[0]);
+          }
+        });
+
+        return {
+          element: wrap,
+          getFile: () => currentFile,
+          clear: clearFile,
+        };
+      }
+
       if (type === 'hero-carousel') {
-        if (titleEl) titleEl.textContent = 'Add Big Banner (Hero Carousel)';
+        if (titleEl) titleEl.textContent = 'Add Big Banner (3-Slide Hero Carousel)';
         body.innerHTML = `
           <form id="formAddCustomHero">
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;">
-              <div class="form-group">
-                <label class="form-label" for="addHeroLabel">Section Label *</label>
-                <input type="text" id="addHeroLabel" class="form-input" placeholder="e.g. Archive Collection Hero" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="addHeroLink">Click Destination URL</label>
-                <input type="text" id="addHeroLink" class="form-input" value="categories.html">
-              </div>
+            <div class="form-group">
+              <label class="form-label" for="addHeroLabel">Section Label *</label>
+              <input type="text" id="addHeroLabel" class="form-input" placeholder="e.g. Archive Collection Hero" required>
             </div>
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:12px;">
-              <div class="form-group">
-                <label class="form-label" for="addHeroDesktopFile">Desktop Banner Image</label>
-                <input type="file" id="addHeroDesktopFile" accept="image/*" class="form-input">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="addHeroMobileFile">Mobile Banner Image (Optional)</label>
-                <input type="file" id="addHeroMobileFile" accept="image/*" class="form-input">
-              </div>
+            <div class="hero-slide-tabs" role="tablist">
+              ${[1, 2, 3].map((n) => `
+                <button type="button" class="hero-slide-tab ${n === 1 ? 'active' : ''}" data-slide-tab="${n}">
+                  <span class="hero-slide-dot"></span>
+                  <span>Slide ${n}</span>
+                </button>
+              `).join('')}
             </div>
-            <div style="display:flex; justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);">
-              <button type="submit" class="btn-primary" id="btnCreateCustomHero">Add Big Banner</button>
+            <div id="heroSlidesPanelsWrap"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
+              <span style="font-size:12px; color:#94A3B8;">Upload 1, 2, or all 3 slides. Active slides cycle automatically.</span>
+              <button type="submit" class="btn-primary" id="btnCreateCustomHero">Add Hero Banner</button>
             </div>
           </form>
         `;
 
+        const panelsWrap = document.getElementById('heroSlidesPanelsWrap');
+        const slideCtrls = {};
+
+        function refreshSlideTabDots() {
+          [1, 2, 3].forEach((n) => {
+            const tab = body.querySelector(`.hero-slide-tab[data-slide-tab="${n}"]`);
+            const c = slideCtrls[n];
+            if (tab && c) {
+              const hasAny = Boolean(c.desktop.getFile() || c.mobile.getFile());
+              tab.classList.toggle('has-file', hasAny);
+            }
+          });
+        }
+
+        [1, 2, 3].forEach((n) => {
+          const panel = document.createElement('div');
+          panel.className = `hero-slide-panel ${n === 1 ? 'active' : ''}`;
+          panel.setAttribute('data-slide-panel', String(n));
+
+          const dzGrid = document.createElement('div');
+          dzGrid.style.cssText = 'display:grid; grid-template-columns: 1fr 1fr; gap:12px;';
+
+          const dCol = document.createElement('div');
+          dCol.innerHTML = `<label class="form-label" style="margin-bottom:6px; display:block;">Slide ${n} Desktop Image</label>`;
+          const dDz = createDropzoneField({
+            label: 'Click or drag desktop banner',
+            aspectHint: '1440 x 460 px',
+            minHeight: 132,
+            onFileChange: refreshSlideTabDots,
+          });
+          dCol.appendChild(dDz.element);
+
+          const mCol = document.createElement('div');
+          mCol.innerHTML = `<label class="form-label" style="margin-bottom:6px; display:block;">Slide ${n} Mobile Image (Optional)</label>`;
+          const mDz = createDropzoneField({
+            label: 'Click or drag mobile banner',
+            aspectHint: 'Portrait / Square',
+            minHeight: 132,
+            onFileChange: refreshSlideTabDots,
+          });
+          mCol.appendChild(mDz.element);
+
+          dzGrid.appendChild(dCol);
+          dzGrid.appendChild(mCol);
+          panel.appendChild(dzGrid);
+
+          const urlRow = document.createElement('div');
+          urlRow.className = 'form-group';
+          urlRow.style.marginTop = '12px';
+          urlRow.innerHTML = `
+            <label class="form-label" for="addHeroSlideUrl_${n}">Slide ${n} Click Destination URL</label>
+            <input type="text" id="addHeroSlideUrl_${n}" class="form-input" value="categories.html" placeholder="e.g. categories.html?cat=sneakers">
+          `;
+          panel.appendChild(urlRow);
+          panelsWrap.appendChild(panel);
+
+          slideCtrls[n] = { desktop: dDz, mobile: mDz };
+        });
+
+        body.querySelectorAll('.hero-slide-tab').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const target = tab.getAttribute('data-slide-tab');
+            body.querySelectorAll('.hero-slide-tab').forEach((t) => t.classList.toggle('active', t === tab));
+            body.querySelectorAll('.hero-slide-panel').forEach((p) => p.classList.toggle('active', p.getAttribute('data-slide-panel') === target));
+          });
+        });
+
         document.getElementById('formAddCustomHero').addEventListener('submit', async (e) => {
           e.preventDefault();
+          const hasAnyFile = [1, 2, 3].some((n) => slideCtrls[n].desktop.getFile() || slideCtrls[n].mobile.getFile());
+          if (!hasAnyFile) {
+            showToast('Please upload an image for at least Slide 1.', 'warning');
+            return;
+          }
           const btn = document.getElementById('btnCreateCustomHero');
           btn.disabled = true;
           btn.textContent = 'Uploading...';
@@ -990,11 +1157,14 @@
             const fd = new FormData();
             fd.append('type', 'hero-carousel');
             fd.append('label', document.getElementById('addHeroLabel').value.trim());
-            fd.append('redirectUrl', document.getElementById('addHeroLink').value.trim() || 'categories.html');
-            const df = document.getElementById('addHeroDesktopFile').files[0];
-            const mf = document.getElementById('addHeroMobileFile').files[0];
-            if (df) fd.append('desktopImage', df);
-            if (mf) fd.append('mobileImage', mf);
+            [1, 2, 3].forEach((n) => {
+              const df = slideCtrls[n].desktop.getFile();
+              const mf = slideCtrls[n].mobile.getFile();
+              const urlVal = document.getElementById(`addHeroSlideUrl_${n}`).value.trim() || 'categories.html';
+              if (df) fd.append(`slide${n}Desktop`, df);
+              if (mf) fd.append(`slide${n}Mobile`, mf);
+              fd.append(`slide${n}RedirectUrl`, urlVal);
+            });
             const res = await fetch(`${API_BASE}/admin/homepage-layout/custom-block`, {
               method: 'POST',
               headers: { Authorization: `Bearer ${getAdminToken()}` },
@@ -1009,7 +1179,7 @@
             showToast(err.message || 'Error creating banner.', 'error');
           } finally {
             btn.disabled = false;
-            btn.textContent = 'Add Big Banner';
+            btn.textContent = 'Add Hero Banner';
           }
         });
         return;
@@ -1017,26 +1187,37 @@
 
       if (type === 'promo-grid') {
         if (titleEl) titleEl.textContent = 'Add 4-Card Mini Promo Banners';
-        const cardsHtml = [1, 2, 3, 4].map((s) => `
-          <div class="modal-card-slot-box">
-            <span style="font-size:11px; font-weight:700; color:#D8B4FE;">Promo Card #${s}</span>
-            <input type="file" id="addPromoCardFile_${s}" accept="image/*" class="form-input" style="font-size:11.5px; padding:6px;">
-            <input type="text" id="addPromoCardUrl_${s}" class="form-input" value="categories.html" placeholder="Redirect URL" style="font-size:12px;">
-          </div>
-        `).join('');
-
         body.innerHTML = `
           <form id="formAddCustomPromo">
             <div class="form-group">
               <label class="form-label" for="addPromoLabel">Section Label *</label>
               <input type="text" id="addPromoLabel" class="form-input" value="Featured Mini Promos" required>
             </div>
-            <div class="modal-cards-grid">${cardsHtml}</div>
+            <div class="modal-cards-grid" id="addPromoCardsGrid"></div>
             <div style="display:flex; justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);">
               <button type="submit" class="btn-primary" id="btnCreateCustomPromo">Add 4-Card Promos</button>
             </div>
           </form>
         `;
+
+        const promoGrid = document.getElementById('addPromoCardsGrid');
+        const promoCtrls = {};
+        [1, 2, 3, 4].forEach((s) => {
+          const box = document.createElement('div');
+          box.className = 'modal-card-slot-box';
+          box.innerHTML = `<span style="font-size:11.5px; font-weight:700; color:#D8B4FE;">Promo Card #${s}</span>`;
+          const dz = createDropzoneField({
+            label: `Click or drag Card #${s}`,
+            aspectHint: '1:1 Square',
+            minHeight: 112,
+          });
+          box.appendChild(dz.element);
+          const urlWrap = document.createElement('div');
+          urlWrap.innerHTML = `<input type="text" id="addPromoCardUrl_${s}" class="form-input" value="categories.html" placeholder="Click destination URL" style="font-size:12px;">`;
+          box.appendChild(urlWrap);
+          promoGrid.appendChild(box);
+          promoCtrls[s] = dz;
+        });
 
         document.getElementById('formAddCustomPromo').addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -1048,7 +1229,7 @@
             fd.append('type', 'promo-grid');
             fd.append('label', document.getElementById('addPromoLabel').value.trim());
             [1, 2, 3, 4].forEach((s) => {
-              const f = document.getElementById(`addPromoCardFile_${s}`).files[0];
+              const f = promoCtrls[s].getFile();
               if (f) fd.append(`card${s}Image`, f);
               fd.append(`card${s}RedirectUrl`, document.getElementById(`addPromoCardUrl_${s}`).value.trim() || 'categories.html');
             });
@@ -1076,7 +1257,7 @@
         if (titleEl) titleEl.textContent = 'Add Showcase Banner (6-Image / 4-Card)';
         body.innerHTML = `
           <form id="formAddShowcaseBanner">
-            <div style="display:grid; grid-template-columns: 1fr 180px; gap:12px;">
+            <div style="display:grid; grid-template-columns: 1fr 190px; gap:12px;">
               <div class="form-group">
                 <label class="form-label" for="addAttName">Showcase Name *</label>
                 <input type="text" id="addAttName" class="form-input" placeholder="e.g. Curated Archive Showcase" required>
@@ -1089,20 +1270,8 @@
                 </select>
               </div>
             </div>
-            <div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:10px; margin-top:12px;">
-              <div class="form-group">
-                <label class="form-label" for="addAttTitleImg">Title Art (Optional)</label>
-                <input type="file" id="addAttTitleImg" accept="image/*" class="form-input" style="font-size:11px; padding:6px;">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="addAttDesktopBg">Desktop BG</label>
-                <input type="file" id="addAttDesktopBg" accept="image/*" class="form-input" style="font-size:11px; padding:6px;">
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="addAttMobileBg">Mobile BG</label>
-                <input type="file" id="addAttMobileBg" accept="image/*" class="form-input" style="font-size:11px; padding:6px;">
-              </div>
-            </div>
+            <div id="addAttBgGrid" style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:10px; margin-top:12px;"></div>
+            <div style="margin-top:14px; font-size:12px; font-weight:700; color:#7DD3FC;" id="addAttCardsHeading">Showcase Cards (6 Slots)</div>
             <div class="modal-cards-grid" id="addAttCardsGrid"></div>
             <div style="display:flex; justify-content:flex-end; margin-top:18px; padding-top:14px; border-top:1px solid rgba(255,255,255,0.08);">
               <button type="submit" class="btn-primary" id="btnCreateShowcaseBanner">Create Showcase Banner</button>
@@ -1110,22 +1279,53 @@
           </form>
         `;
 
+        const bgGrid = document.getElementById('addAttBgGrid');
+        const bgConfigs = [
+          { key: 'titleImage', title: 'Title Art (Optional)', hint: 'PNG Transparent' },
+          { key: 'desktopBgImage', title: 'Desktop Background', hint: 'Wide BG' },
+          { key: 'mobileBgImage', title: 'Mobile Background', hint: 'Portrait BG' },
+        ];
+        const bgCtrls = {};
+        bgConfigs.forEach((cfg) => {
+          const col = document.createElement('div');
+          col.innerHTML = `<label class="form-label" style="margin-bottom:6px; display:block; font-size:11.5px;">${cfg.title}</label>`;
+          const dz = createDropzoneField({ label: 'Click or drag image', aspectHint: cfg.hint, minHeight: 100 });
+          col.appendChild(dz.element);
+          bgGrid.appendChild(col);
+          bgCtrls[cfg.key] = dz;
+        });
+
         const variantSel = document.getElementById('addAttVariant');
         const cardsGrid = document.getElementById('addAttCardsGrid');
+        const cardsHeading = document.getElementById('addAttCardsHeading');
+        const cardCtrls = {};
 
         function renderCardSlots() {
           const count = variantSel.value === '6-image' ? 6 : 4;
-          let html = '';
+          if (cardsHeading) cardsHeading.textContent = `Showcase Cards (${count} Slots)`;
+          cardsGrid.innerHTML = '';
           for (let s = 1; s <= count; s++) {
-            html += `
-              <div class="modal-card-slot-box">
-                <span style="font-size:11px; font-weight:700; color:#7DD3FC;">Image Card #${s}</span>
-                <input type="file" id="addAttCardFile_${s}" accept="image/*" class="form-input" style="font-size:11.5px; padding:6px;">
-                <input type="text" id="addAttCardUrl_${s}" class="form-input" value="categories.html" placeholder="Redirect URL" style="font-size:12px;">
-              </div>
-            `;
+            const box = document.createElement('div');
+            box.className = 'modal-card-slot-box';
+            box.innerHTML = `<span style="font-size:11.5px; font-weight:700; color:#7DD3FC;">Image Card #${s}</span>`;
+            if (!cardCtrls[s]) {
+              cardCtrls[s] = createDropzoneField({
+                label: `Click or drag Card #${s}`,
+                aspectHint: '1:1 Showcase',
+                minHeight: 108,
+              });
+            }
+            box.appendChild(cardCtrls[s].element);
+            const urlInp = document.createElement('input');
+            urlInp.type = 'text';
+            urlInp.id = `addAttCardUrl_${s}`;
+            urlInp.className = 'form-input';
+            urlInp.value = 'categories.html';
+            urlInp.placeholder = 'Click destination URL';
+            urlInp.style.fontSize = '12px';
+            box.appendChild(urlInp);
+            cardsGrid.appendChild(box);
           }
-          cardsGrid.innerHTML = html;
         }
         variantSel.addEventListener('change', renderCardSlots);
         renderCardSlots();
@@ -1142,14 +1342,14 @@
             fd.append('layoutVariant', variantSel.value);
             fd.append('isActive', 'true');
             fd.append('addToLayout', 'true');
-            const tf = document.getElementById('addAttTitleImg').files[0];
-            const dbf = document.getElementById('addAttDesktopBg').files[0];
-            const mbf = document.getElementById('addAttMobileBg').files[0];
+            const tf = bgCtrls.titleImage.getFile();
+            const dbf = bgCtrls.desktopBgImage.getFile();
+            const mbf = bgCtrls.mobileBgImage.getFile();
             if (tf) fd.append('titleImage', tf);
             if (dbf) fd.append('desktopBgImage', dbf);
             if (mbf) fd.append('mobileBgImage', mbf);
             for (let s = 1; s <= count; s++) {
-              const f = document.getElementById(`addAttCardFile_${s}`).files[0];
+              const f = cardCtrls[s] ? cardCtrls[s].getFile() : null;
               if (f) fd.append(`card${s}Image`, f);
               fd.append(`card${s}RedirectUrl`, document.getElementById(`addAttCardUrl_${s}`).value.trim() || 'categories.html');
             }

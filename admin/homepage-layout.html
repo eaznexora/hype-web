@@ -466,7 +466,7 @@
 
     .layout-modal-card {
       width: 100%;
-      max-width: 680px;
+      max-width: 760px;
       max-height: 90vh;
       overflow-y: auto;
       background: #0f172a;
@@ -475,6 +475,173 @@
       padding: 24px;
       color: #F8FAFC;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Custom Dark Drag-and-Drop Dropzone Component */
+    .hype-dropzone {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 112px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1.5px dashed rgba(255, 255, 255, 0.16);
+      background: rgba(15, 23, 42, 0.72);
+      color: #94A3B8;
+      text-align: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease;
+    }
+
+    .hype-dropzone:hover,
+    .hype-dropzone.is-dragover {
+      border-color: rgba(255, 234, 189, 0.72);
+      background: rgba(255, 234, 189, 0.06);
+      color: #F8FAFC;
+    }
+
+    .hype-dropzone-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .hype-dropzone-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #E2E8F0;
+    }
+
+    .hype-dropzone-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #94A3B8;
+    }
+
+    .hype-dropzone-preview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .hype-dropzone.has-image .hype-dropzone-empty {
+      display: none;
+    }
+
+    .hype-dropzone.has-image .hype-dropzone-preview {
+      display: block;
+    }
+
+    .hype-dropzone-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 17, 0.62);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      backdrop-filter: blur(2px);
+    }
+
+    .hype-dropzone.has-image:hover .hype-dropzone-overlay {
+      display: flex;
+    }
+
+    .hype-dropzone-action-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.9);
+      color: #F8FAFC;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .hype-dropzone-action-btn:hover {
+      border-color: #FFEABD;
+      color: #FFEABD;
+    }
+
+    .hype-dropzone-clear-btn {
+      padding: 5px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      background: rgba(239, 68, 68, 0.22);
+      color: #FCA5A5;
+      cursor: pointer;
+    }
+
+    .hype-dropzone-clear-btn:hover {
+      background: rgba(239, 68, 68, 0.4);
+      color: #FFFFFF;
+    }
+
+    /* Slide Tabs for 3-Slide Hero Modal */
+    .hero-slide-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 14px 0 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 10px;
+    }
+
+    .hero-slide-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #94A3B8;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .hero-slide-tab.active {
+      color: #FFEABD;
+      background: rgba(255, 234, 189, 0.12);
+      border-color: rgba(255, 234, 189, 0.45);
+    }
+
+    .hero-slide-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #475569;
+    }
+
+    .hero-slide-tab.has-file .hero-slide-dot {
+      background: #34D399;
+    }
+
+    .hero-slide-panel {
+      display: none;
+    }
+
+    .hero-slide-panel.active {
+      display: block;
     }
 
     .layout-modal-header {
@@ -798,8 +965,8 @@
     </div>
   </div>
 
-  <script src="../js/custom-ui.js?v=100"></script>
+  <script src="../js/custom-ui.js?v=101"></script>
   <script src="../js/admin-sidebar.js?v=94"></script>
-  <script src="../js/homepage-layout-admin.js?v=100"></script>
+  <script src="../js/homepage-layout-admin.js?v=101"></script>
 </body>
 </html>

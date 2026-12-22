@@ -4185,20 +4185,143 @@ async function initHomepageAlternatingFlow() {
 
     function buildCustomHeroNode(item) {
         const cfg = (item && item.customConfig) || {};
-        const dImg = formatAsset(cfg.desktopImage || cfg.mobileImage || 'assets/images/banners/hero-1.png');
-        const mImg = formatAsset(cfg.mobileImage || cfg.desktopImage || 'assets/images/banners/hero-1.png');
-        const href = formatRedirect(cfg.redirectUrl || 'categories.html');
+        const rawSlides = Array.isArray(cfg.slides) && cfg.slides.length > 0
+            ? cfg.slides
+            : [{ desktopImage: cfg.desktopImage, mobileImage: cfg.mobileImage, redirectUrl: cfg.redirectUrl }];
+        const activeSlides = rawSlides.filter((s) => s && (s.desktopImage || s.mobileImage));
+        if (activeSlides.length === 0) return null;
+
         const section = document.createElement('section');
         section.className = 'hero-carousel-section hype-section-fade-in';
         section.setAttribute('data-custom-hero', item.key || '');
+
+        const N = activeSlides.length;
+        const renderSlideLink = (s, altSuffix) => {
+            const dImg = formatAsset(s.desktopImage || s.mobileImage || 'assets/images/banners/hero-1.png');
+            const mImg = formatAsset(s.mobileImage || s.desktopImage || 'assets/images/banners/hero-1.png');
+            const href = formatRedirect(s.redirectUrl || 'categories.html');
+            return `
+                <a href="${href}" class="hero-slide-link">
+                    <picture class="hero-banner-picture">
+                        <source media="(min-width: 1024px)" srcset="${dImg}">
+                        <img src="${mImg}" onerror="this.src='${prefix}assets/images/banners/hero-1.png'" alt="${escapeHtml(item.label || 'Hero Banner')}${altSuffix}" class="hero-banner-img">
+                    </picture>
+                </a>
+            `;
+        };
+
+        if (N === 1) {
+            section.innerHTML = `<div class="hero-banner-card">${renderSlideLink(activeSlides[0], '')}</div>`;
+            return section;
+        }
+
+        const slidesMarkup = [
+            renderSlideLink(activeSlides[N - 1], ' Preview'),
+            ...activeSlides.map((s, idx) => renderSlideLink(s, ` Slide ${idx + 1}`)),
+            renderSlideLink(activeSlides[0], ' Loop'),
+        ].join('');
+
         section.innerHTML = `
-            <a href="${href}" class="hero-slide" style="display:block; width:100%; border-radius:20px; overflow:hidden;">
-                <picture>
-                    <source media="(min-width: 1024px)" srcset="${dImg}">
-                    <img src="${mImg}" alt="${escapeHtml(item.label || 'Featured Banner')}" style="width:100%; height:auto; display:block; object-fit:cover;">
-                </picture>
-            </a>
+            <div class="hero-banner-card">
+                <div class="hero-slider-track">${slidesMarkup}</div>
+            </div>
+            <div class="hero-controls-bar" style="justify-content:center;">
+                <div class="carousel-dots-container">
+                    ${activeSlides.map((_, idx) => `<span class="dot-pill${idx === 0 ? ' active' : ''}" data-slide-index="${idx}" role="button" aria-label="Go to slide ${idx + 1}"></span>`).join('')}
+                </div>
+            </div>
         `;
+
+        const bannerCard = section.querySelector('.hero-banner-card');
+        const track = section.querySelector('.hero-slider-track');
+        const dots = section.querySelectorAll('.dot-pill');
+        let currentIdx = 1;
+        let isTransitioning = false;
+        let timer = null;
+
+        function setTransform(idx, animate) {
+            if (!track) return;
+            track.style.transition = animate ? 'transform 550ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+            track.style.transform = `translateX(-${idx * 100}%)`;
+        }
+
+        function syncDots(idx) {
+            const realIdx = idx <= 0 ? N - 1 : idx >= N + 1 ? 0 : idx - 1;
+            dots.forEach((d, i) => d.classList.toggle('active', i === realIdx));
+        }
+
+        function goTo(idx) {
+            if (isTransitioning) return;
+            isTransitioning = true;
+            currentIdx = idx;
+            syncDots(currentIdx);
+            setTransform(currentIdx, true);
+        }
+
+        function startTimer() {
+            stopTimer();
+            timer = setInterval(() => {
+                if (!isTransitioning) goTo(currentIdx + 1);
+            }, 4000);
+        }
+
+        function stopTimer() {
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        }
+
+        setTransform(currentIdx, false);
+        if (track) {
+            track.addEventListener('transitionend', (e) => {
+                if (e.target !== track) return;
+                isTransitioning = false;
+                if (currentIdx >= N + 1) {
+                    currentIdx = 1;
+                    setTransform(currentIdx, false);
+                } else if (currentIdx <= 0) {
+                    currentIdx = N;
+                    setTransform(currentIdx, false);
+                }
+            });
+        }
+
+        dots.forEach((dot, idx) => {
+            dot.addEventListener('click', (e) => {
+                e.preventDefault();
+                stopTimer();
+                goTo(idx + 1);
+                startTimer();
+            });
+        });
+
+        section.addEventListener('mouseenter', stopTimer);
+        section.addEventListener('mouseleave', startTimer);
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        if (bannerCard) {
+            bannerCard.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches[0]) {
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                    stopTimer();
+                }
+            }, { passive: true });
+            bannerCard.addEventListener('touchend', (e) => {
+                if (e.changedTouches && e.changedTouches[0]) {
+                    const dx = e.changedTouches[0].clientX - touchStartX;
+                    const dy = e.changedTouches[0].clientY - touchStartY;
+                    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+                        goTo(dx < 0 ? currentIdx + 1 : currentIdx - 1);
+                    }
+                    startTimer();
+                }
+            }, { passive: true });
+        }
+
+        startTimer();
         return section;
     }
 
@@ -4215,7 +4338,7 @@ async function initHomepageAlternatingFlow() {
                 const href = formatRedirect(card.redirectUrl || 'categories.html');
                 return `
                     <a href="${href}" class="category-card-wrapper">
-                        <img src="${imgSrc}" alt="${escapeHtml(card.label || item.label || 'Promo')}" class="category-card-img">
+                        <img src="${imgSrc}" onerror="this.src='${prefix}assets/images/logo.png'" alt="${escapeHtml(card.label || item.label || 'Promo')}" class="category-card-img">
                     </a>
                 `;
             })
