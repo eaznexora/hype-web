@@ -4636,8 +4636,9 @@ select.form-select::-ms-expand {
     border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.cat-tree-table tbody tr.cat-row-allcat-child.is-hidden-cat {
-    opacity: 0.56;
+.cat-tree-table tbody tr.cat-row-allcat-child.is-hidden-cat,
+.cat-tree-table tbody tr.cat-row-hidden {
+    opacity: 0.55;
 }
 
 .btn-save-menu-pill {
@@ -4652,7 +4653,23 @@ select.form-select::-ms-expand {
     color: #FFFFFF !important;
 }
 
-/* Copy / Paste Action Buttons */
+/* Hide/Unhide & Copy / Paste Action Buttons */
+.cat-act-vis {
+    color: #94A3B8;
+    border-color: rgba(148, 163, 184, 0.25);
+}
+
+.cat-act-vis:hover {
+    color: #F8FAFC;
+    border-color: rgba(255, 255, 255, 0.35);
+}
+
+.cat-act-vis.is-hidden-btn {
+    color: #FBBF24;
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.1);
+}
+
 .cat-act-copy {
     color: #CBD5E1;
     border-color: rgba(148, 163, 184, 0.28);

@@ -3418,6 +3418,57 @@ router.post('/categories/:id/duplicate', async (req, res) => {
 });
 
 /**
+ * PATCH /api/admin/categories/:id/visibility
+ * Toggle isActive on a category and cascade recursively to all L2/L3 descendants.
+ */
+router.patch('/categories/:id/visibility', async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, error: 'Invalid category ID.' });
+    }
+
+    const category = await Category.findById(id).lean();
+    if (!category) {
+      return res.status(404).json({ success: false, error: 'Category not found.' });
+    }
+
+    const { isActive } = req.body || {};
+    const nextActive =
+      isActive !== undefined
+        ? (isActive === true || isActive === 'true')
+        : category.isActive === false;
+
+    const allCats = await Category.find({}, '_id parent ancestors').lean();
+    const targetIds = collectDescendantIds(category, allCats);
+
+    const updateRes = await Category.updateMany(
+      { _id: { $in: targetIds } },
+      { $set: { isActive: nextActive } }
+    );
+
+    const updatedCount = updateRes.modifiedCount !== undefined ? updateRes.modifiedCount : targetIds.length;
+    const childCount = Math.max(0, targetIds.length - 1);
+
+    return res.status(200).json({
+      success: true,
+      categoryId: String(category._id),
+      isActive: nextActive,
+      updatedCount: targetIds.length,
+      modifiedCount: updatedCount,
+      descendantCount: childCount,
+      message: `${nextActive ? 'Unhidden' : 'Hidden'} "${category.name}"${childCount > 0 ? ` and ${childCount} child ${childCount === 1 ? 'category' : 'categories'}` : ''}.`,
+    });
+  } catch (error) {
+    console.error('[ADMIN CATEGORY VISIBILITY ERROR]:', error);
+    return res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to update category visibility.',
+    });
+  }
+});
+
+/**
  * DELETE /api/admin/categories/:id
  * Delete category with child category and product assignment safeguards
  */

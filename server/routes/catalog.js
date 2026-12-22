@@ -18,9 +18,16 @@ const {
 // GET /api/categories — Returns active categories (flat + nested 3-level tree) and Level-1 desktop navbar items
 router.get('/categories', async (req, res, next) => {
   try {
-    const allCategories = await Category.find({ isActive: { $ne: false } })
+    const rawActiveCategories = await Category.find({ isActive: { $ne: false } })
       .sort({ level: 1, displayOrder: 1, desktopNavOrder: 1, name: 1 })
       .lean();
+
+    const rawActiveIdSet = new Set(rawActiveCategories.map((c) => String(c._id)));
+    const allCategories = rawActiveCategories.filter(
+      (c) =>
+        (!c.parent || rawActiveIdSet.has(String(c.parent))) &&
+        (!Array.isArray(c.ancestors) || c.ancestors.every((aid) => rawActiveIdSet.has(String(aid))))
+    );
 
     const tree = buildCategoryTree(allCategories);
 
@@ -60,9 +67,16 @@ router.get('/categories', async (req, res, next) => {
 // GET /api/categories/tree — Returns explicit 3-level nested tree
 router.get('/categories/tree', async (req, res, next) => {
   try {
-    const allCategories = await Category.find({ isActive: { $ne: false } })
+    const rawActiveCategories = await Category.find({ isActive: { $ne: false } })
       .sort({ level: 1, displayOrder: 1, desktopNavOrder: 1, name: 1 })
       .lean();
+
+    const rawActiveIdSet = new Set(rawActiveCategories.map((c) => String(c._id)));
+    const allCategories = rawActiveCategories.filter(
+      (c) =>
+        (!c.parent || rawActiveIdSet.has(String(c.parent))) &&
+        (!Array.isArray(c.ancestors) || c.ancestors.every((aid) => rawActiveIdSet.has(String(aid))))
+    );
 
     const tree = buildCategoryTree(allCategories);
     const desktopNav = tree
@@ -96,9 +110,16 @@ router.get('/categories/:slug', async (req, res, next) => {
   try {
     const rawSlug = String(req.params.slug || '').trim();
     const isObjectId = mongoose.Types.ObjectId.isValid(rawSlug);
-    const allCategories = await Category.find({ isActive: { $ne: false } })
+    const rawActiveCategories = await Category.find({ isActive: { $ne: false } })
       .sort({ level: 1, displayOrder: 1, name: 1 })
       .lean();
+
+    const rawActiveIdSet = new Set(rawActiveCategories.map((c) => String(c._id)));
+    const allCategories = rawActiveCategories.filter(
+      (c) =>
+        (!c.parent || rawActiveIdSet.has(String(c.parent))) &&
+        (!Array.isArray(c.ancestors) || c.ancestors.every((aid) => rawActiveIdSet.has(String(aid))))
+    );
 
     const catDoc = allCategories.find(
       (c) =>

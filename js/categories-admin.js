@@ -1489,10 +1489,12 @@
       visualDepth === 2 ? 'cat-indent-l2' : visualDepth === 3 ? 'cat-indent-l3' : visualDepth >= 4 ? 'cat-indent-l4' : '';
 
     const isHiddenInAllCats = Boolean(isAllCatDirectChild && allCatDraftItem && allCatDraftItem.showInAllCategories === false);
+    const isCatHidden = cat.isActive === false;
     const extraClasses = [
       rowBaseClass,
       inAllCatsBranch ? 'cat-row-allcat-child' : '',
       isHiddenInAllCats ? 'is-hidden-cat' : '',
+      isCatHidden ? 'cat-row-hidden' : '',
       justRevealed ? 'cat-row-just-revealed' : '',
     ]
       .filter(Boolean)
@@ -1580,6 +1582,12 @@
       ? `data-in-allcats-branch="true" ${isAllCatDirectChild ? `data-allcat-child-id="${cid}" data-allcat-index="${allCatIndex}"` : ''} data-allcat-node-id="${cid}"`
       : `data-tree-row="true" data-cat-id="${cid}"`;
 
+    const ROW_EYE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+    const ROW_EYE_OFF_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+    const visTitle = isCatHidden
+      ? (level === 3 ? 'Unhide sub-subcategory' : 'Unhide category & subcategories')
+      : (level === 3 ? 'Hide sub-subcategory' : 'Hide category & subcategories');
+
     return `
       <tr class="${extraClasses}" draggable="true" ${rowDataAttrs} data-cat-level="${level}">
         <td>
@@ -1608,6 +1616,7 @@
           <div class="cat-actions-group">
             ${pasteBtn}
             ${quickAddBtn}
+            <button type="button" class="btn-glass cat-act-btn cat-act-vis ${isCatHidden ? 'is-hidden-btn' : ''}" onclick="window.CategoriesAdmin.toggleCategoryVisibility('${cid}')" title="${visTitle}" aria-label="${visTitle}">${isCatHidden ? ROW_EYE_OFF_SVG : ROW_EYE_SVG}</button>
             <button type="button" class="btn-glass cat-act-btn cat-act-copy ${isCopiedSource ? 'is-copied' : ''}" onclick="window.CategoriesAdmin.copyCategory('${cid}')" title="Copy ${escapeHtml(cat.name)}" aria-label="Copy ${escapeHtml(cat.name)}">${COPY_SVG}</button>
             <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${cid}')">Edit</button>
             <button type="button" class="btn-glass btn-icon-danger" onclick="window.CategoriesAdmin.deleteCategory('${cid}')" title="Delete ${escapeHtml(cat.name)}" aria-label="Delete ${escapeHtml(cat.name)}">${TRASH_SVG}</button>
@@ -2542,6 +2551,44 @@
     `;
   }
 
+  async function toggleCategoryVisibility(id) {
+    const cat = state.categories.find((c) => c._id === String(id));
+    if (!cat) return;
+
+    const targetActive = cat.isActive === false;
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories/${cat._id}/visibility`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ isActive: targetActive }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update category visibility.');
+      }
+
+      const subCount = Number(data.descendantCount || 0);
+      const toastMsg =
+        data.message ||
+        `${targetActive ? 'Unhidden' : 'Hidden'} ${cat.name}${subCount > 0 ? ` and ${subCount} subcategor${subCount === 1 ? 'y' : 'ies'}` : ''}`;
+
+      // Reload categories while preserving current state.collapsedIds & allCatsExpandedIds
+      await loadCategories();
+      if (typeof window.hypeToast === 'function') {
+        window.hypeToast(toastMsg, 'success');
+      } else {
+        showToast(toastMsg);
+      }
+    } catch (err) {
+      console.warn('[TOGGLE CATEGORY VISIBILITY ERROR]:', err);
+      if (typeof window.hypeToast === 'function') {
+        window.hypeToast(err.message || 'Error updating visibility.', 'error');
+      } else {
+        showToast(err.message || 'Error updating visibility.', 'error');
+      }
+    }
+  }
+
   // ==========================================================================
   // 12. DELETE CATEGORY WITH PRODUCT ASSIGNMENT SAFEGUARD
   // ==========================================================================
@@ -2639,6 +2686,7 @@
     handleSaveAllCatsMenu,
     moveAllCatsDraftItem,
     toggleAllCatsDraftItem,
+    toggleCategoryVisibility,
     copyCategory,
     pasteIntoCategory,
     pasteAsTopLevel,
