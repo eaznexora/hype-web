@@ -229,17 +229,26 @@
     }
   }
 
+  function normId(val) {
+    if (!val) return '';
+    if (typeof val === 'object') return String(val._id || val.id || '');
+    return String(val);
+  }
+
   function normalizeCatRecord(c) {
+    const rawId = normId(c._id);
+    const rawParent = normId(c.parent);
+    const rawLevel = Number(c.level) || (rawParent ? 2 : 1);
     return {
-      _id: c._id,
+      _id: rawId,
       name: c.name,
       slug: c.slug,
       description: c.description || '',
-      parent: c.parent ? String(c.parent) : null,
-      level: Number(c.level) || (c.parent ? 2 : 1),
-      ancestors: Array.isArray(c.ancestors) ? c.ancestors.map(String) : [],
+      parent: rawParent || null,
+      level: rawLevel,
+      ancestors: Array.isArray(c.ancestors) ? c.ancestors.map((a) => normId(a)).filter(Boolean) : [],
       displayOrder: Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : 0,
-      showInDesktopNav: Boolean(c.showInDesktopNav) && (Number(c.level || 1) === 1 || !c.parent),
+      showInDesktopNav: Boolean(c.showInDesktopNav) && (rawLevel === 1 || !rawParent),
       desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
       showInAllCategories: c.showInAllCategories !== false,
       allCategoriesOrder: Number.isFinite(Number(c.allCategoriesOrder)) ? Number(c.allCategoriesOrder) : 999,
@@ -257,9 +266,10 @@
   function recomputeLocalHierarchyStats() {
     const childMap = new Map();
     state.categories.forEach((c) => {
-      if (c.parent) {
-        if (!childMap.has(c.parent)) childMap.set(c.parent, []);
-        childMap.get(c.parent).push(c._id);
+      const pid = normId(c.parent);
+      if (pid) {
+        if (!childMap.has(pid)) childMap.set(pid, []);
+        childMap.get(pid).push(String(c._id));
       }
     });
 
@@ -889,6 +899,15 @@
       btnAddSub.style.display = level < 3 ? 'inline-flex' : 'none';
       btnAddSub.querySelector('span').textContent = level === 1 ? 'Save & Add Subcategory' : 'Save & Add Sub-Subcategory';
     }
+
+    const showInAllGroup = document.getElementById('catShowInAllCatsGroup');
+    const showInAllToggle = document.getElementById('catShowInAllCatsToggle');
+    if (showInAllGroup) {
+      showInAllGroup.style.display = level === 1 ? 'flex' : 'none';
+    }
+    if (showInAllToggle) {
+      showInAllToggle.disabled = level !== 1;
+    }
   }
 
   function initFormHandlers() {
@@ -1009,6 +1028,12 @@
     formData.append('parent', parent || '');
     formData.append('displayOrder', displayOrder || '0');
     formData.append('description', description);
+    const showInAllToggle = document.getElementById('catShowInAllCatsToggle');
+    if (showInAllToggle && !parent) {
+      formData.append('showInAllCategories', showInAllToggle.checked ? 'true' : 'false');
+    } else if (parent) {
+      formData.append('showInAllCategories', 'false');
+    }
 
     if (!state.editId) {
       formData.append('isActive', 'true');
@@ -1123,6 +1148,11 @@
       `;
     }
 
+    const showInAllToggle = document.getElementById('catShowInAllCatsToggle');
+    if (showInAllToggle) {
+      showInAllToggle.checked = cat.showInAllCategories !== false;
+    }
+
     renderParentSelectorOptions(cat.parent || '');
 
     // Populate image previews
@@ -1183,19 +1213,25 @@
     }
 
     resetCategoryDropzones();
+    const showInAllToggle = document.getElementById('catShowInAllCatsToggle');
+    if (showInAllToggle) {
+      showInAllToggle.checked = true;
+    }
     renderParentSelectorOptions('');
   }
 
   function toggleCollapseCategory(id) {
-    if (state.collapsedIds.has(id)) {
-      state.collapsedIds.delete(id);
+    const cid = String(id);
+    if (state.collapsedIds.has(cid)) {
+      state.collapsedIds.delete(cid);
     } else {
-      state.collapsedIds.add(id);
+      state.collapsedIds.add(cid);
     }
     renderCategoriesTable();
   }
 
   function expandParentAndShow(id) {
+    const cid = String(id);
     state.levelFilter = 'all';
     const levelPillsContainer = document.getElementById('catLevelFilterPills');
     if (levelPillsContainer) {
@@ -1203,7 +1239,16 @@
         btn.classList.toggle('active', btn.getAttribute('data-level') === 'all');
       });
     }
-    state.collapsedIds.delete(id);
+    // Expand this node and all its ancestors so nested children become immediately visible
+    const byId = new Map(state.categories.map((c) => [String(c._id), c]));
+    let cur = byId.get(cid);
+    let guard = 0;
+    while (cur && guard < 5) {
+      state.collapsedIds.delete(String(cur._id));
+      const pKey = normId(cur.parent);
+      cur = pKey ? byId.get(pKey) : null;
+      guard++;
+    }
     renderCategoriesTable();
   }
 
@@ -1227,10 +1272,10 @@
 
     const q = state.treeFilterQuery;
     const lvlFilter = state.levelFilter || 'all';
-    const catById = new Map(state.categories.map((c) => [c._id, c]));
+    const catById = new Map(state.categories.map((c) => [String(c._id), c]));
     const childrenByParent = new Map();
     state.categories.forEach((c) => {
-      const pKey = c.parent || '__root__';
+      const pKey = normId(c.parent) || '__root__';
       if (!childrenByParent.has(pKey)) childrenByParent.set(pKey, []);
       childrenByParent.get(pKey).push(c);
     });
@@ -1243,59 +1288,68 @@
       const targetLevel = Number(lvlFilter);
       orderedRows = state.categories
         .filter((c) => {
-          const cLevel = c.level || (c.parent ? 2 : 1);
+          const cLevel = Number(c.level) || (normId(c.parent) ? 2 : 1);
           if (cLevel !== targetLevel) return false;
           if (!q) return true;
           return (c.name || '').toLowerCase().includes(q) || (c.slug || '').toLowerCase().includes(q);
         })
         .sort(sortCatsOrder);
-    } else {
-      // Tree view: when searching, identify matches + ancestors and temporarily auto-expand matches
+    } else if (q) {
+      // Search mode: auto-expand matching branches along their ancestor path
       const matchingSet = new Set();
-      if (q) {
-        state.categories.forEach((c) => {
-          if (
-            (c.name || '').toLowerCase().includes(q) ||
-            (c.slug || '').toLowerCase().includes(q)
-          ) {
-            matchingSet.add(c._id);
-            (c.ancestors || []).forEach((aid) => matchingSet.add(aid));
-            if (c.parent) matchingSet.add(c.parent);
+      state.categories.forEach((c) => {
+        if (
+          (c.name || '').toLowerCase().includes(q) ||
+          (c.slug || '').toLowerCase().includes(q)
+        ) {
+          matchingSet.add(String(c._id));
+          (c.ancestors || []).forEach((aid) => matchingSet.add(normId(aid)));
+          let pKey = normId(c.parent);
+          let guard = 0;
+          while (pKey && guard < 5) {
+            matchingSet.add(pKey);
+            const pNode = catById.get(pKey);
+            pKey = pNode ? normId(pNode.parent) : '';
+            guard++;
           }
-        });
-      }
+        }
+      });
 
-      function walk(parentKey) {
+      function walkSearch(parentKey, visitedIds) {
         const kids = childrenByParent.get(parentKey) || [];
         kids.forEach((cat) => {
-          if (q && !matchingSet.has(cat._id)) return;
+          const cid = String(cat._id);
+          if (visitedIds.has(cid) || !matchingSet.has(cid)) return;
+          visitedIds.add(cid);
           orderedRows.push(cat);
-          const isCollapsed = !q && state.collapsedIds.has(cat._id);
+          walkSearch(cid, visitedIds);
+        });
+      }
+      walkSearch('__root__', new Set());
+    } else {
+      // Default All Levels tree view: ONLY render L1 roots + recursively render expanded children directly underneath
+      function walkTree(parentKey, visitedIds) {
+        const kids = childrenByParent.get(parentKey) || [];
+        kids.forEach((cat) => {
+          const cid = String(cat._id);
+          if (visitedIds.has(cid)) return;
+          visitedIds.add(cid);
+          orderedRows.push(cat);
+          const isCollapsed = state.collapsedIds.has(cid);
           if (!isCollapsed) {
-            walk(cat._id);
+            walkTree(cid, visitedIds);
           }
         });
       }
-      walk('__root__');
+      walkTree('__root__', new Set());
 
-      // Include any orphaned entries gracefully
-      const visited = new Set(orderedRows.map((r) => r._id));
+      // Only show genuine orphans whose parent ID no longer exists in DB — never dump collapsed L2/L3 children!
       state.categories.forEach((c) => {
-        if (!visited.has(c._id) && (!q || matchingSet.has(c._id))) {
+        const pKey = normId(c.parent);
+        if (pKey && !catById.has(pKey)) {
           orderedRows.push(c);
         }
       });
-    }
-
-    if (orderedRows.length === 0) {
-      tbody.innerHTML = `
-        <tr>
-          <td colspan="4" style="text-align:center; padding:36px; color:#64748B;">
-            No categories match the current filter${q ? ` ("${escapeHtml(state.treeFilterQuery)}")` : ''}.
-          </td>
-        </tr>
-      `;
-      return;
     }
 
     const TRASH_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
@@ -1314,12 +1368,24 @@
       ? buildPinnedAllCategoriesRowsHtml(COPY_SVG, GRIP_SVG, clip, q)
       : '';
 
+    if (orderedRows.length === 0 && !pinnedAllCatsHtml) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="4" style="text-align:center; padding:36px; color:#64748B;">
+            No categories match the current filter${q ? ` ("${escapeHtml(state.treeFilterQuery)}")` : ''}.
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
     const regularRowsHtml = orderedRows
       .map((cat) => {
-        const level = cat.level || (cat.parent ? 2 : 1);
-        const childList = childrenByParent.get(cat._id) || [];
+        const cid = String(cat._id);
+        const level = Number(cat.level) || (normId(cat.parent) ? 2 : 1);
+        const childList = childrenByParent.get(cid) || [];
         const hasChildren = childList.length > 0;
-        const isCollapsed = !q && state.collapsedIds.has(cat._id);
+        const isCollapsed = !q && state.collapsedIds.has(cid);
         const rowClass = isIsolatedLevelView ? 'cat-row-l1' : `cat-row-l${level}`;
         const indentClass = isIsolatedLevelView ? '' : (level === 2 ? 'cat-indent-l2' : level === 3 ? 'cat-indent-l3' : '');
 

@@ -2874,7 +2874,7 @@ const uploadCategoryImages = uploadBanner.fields([
 router.post('/categories', uploadCategoryImages, async (req, res) => {
   try {
     await Category.ensureHierarchyIndexes();
-    let { name, slug, parent, displayOrder, description, showInDesktopNav, desktopNavOrder, isActive } = req.body;
+    let { name, slug, parent, displayOrder, description, showInDesktopNav, desktopNavOrder, showInAllCategories, isActive } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({
@@ -2952,6 +2952,7 @@ router.post('/categories', uploadCategoryImages, async (req, res) => {
       displayOrder: Number.isFinite(Number(displayOrder)) ? Number(displayOrder) : 0,
       showInDesktopNav: level === 1 && (showInDesktopNav === true || showInDesktopNav === 'true'),
       desktopNavOrder: Number(desktopNavOrder) || 99,
+      showInAllCategories: level === 1 ? (showInAllCategories === undefined ? true : (showInAllCategories === true || showInAllCategories === 'true')) : false,
       isActive: isActive !== undefined ? (isActive === true || isActive === 'true') : true,
       heroDesktopImage,
       heroMobileImage,
@@ -2974,6 +2975,8 @@ router.post('/categories', uploadCategoryImages, async (req, res) => {
         displayOrder: newCategory.displayOrder || 0,
         showInDesktopNav: newCategory.showInDesktopNav,
         desktopNavOrder: newCategory.desktopNavOrder,
+        showInAllCategories: newCategory.showInAllCategories !== false,
+        allCategoriesOrder: newCategory.allCategoriesOrder !== undefined ? newCategory.allCategoriesOrder : 999,
         isActive: newCategory.isActive,
         heroDesktopImage: newCategory.heroDesktopImage || '',
         heroMobileImage: newCategory.heroMobileImage || '',
@@ -3003,7 +3006,7 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
   try {
     await Category.ensureHierarchyIndexes();
     const { id } = req.params;
-    let { name, slug, parent, displayOrder, description, showInDesktopNav, desktopNavOrder, isActive } = req.body;
+    let { name, slug, parent, displayOrder, description, showInDesktopNav, desktopNavOrder, showInAllCategories, isActive } = req.body;
 
     const category = await Category.findById(id);
     if (!category) {
@@ -3051,6 +3054,13 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
     }
     if (desktopNavOrder !== undefined) {
       category.desktopNavOrder = Number(desktopNavOrder) || 99;
+    }
+    if (category.level === 1 || !category.parent) {
+      if (showInAllCategories !== undefined) {
+        category.showInAllCategories = showInAllCategories === true || showInAllCategories === 'true';
+      }
+    } else {
+      category.showInAllCategories = false;
     }
     if (isActive !== undefined) {
       category.isActive = isActive === true || isActive === 'true';
