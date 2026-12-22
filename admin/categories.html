@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Urbanist:wght@500;600;700;800&display=swap" rel="stylesheet">
   <!-- Admin Stylesheet -->
-  <link rel="stylesheet" href="../css/admin.css?v=93">
+  <link rel="stylesheet" href="../css/admin.css?v=96">
 </head>
 <body>
 
@@ -240,6 +240,37 @@
             <div class="desktop-nav-preview-pills" id="desktopNavPreviewPills">
               <span class="nav-preview-pill active">Home</span>
               <!-- 6 category pills rendered dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 1B. ALL CATEGORIES DROPDOWN MANAGER (INDEPENDENT FROM 6 NAVBAR SLOTS) -->
+        <div class="admin-card allcats-manager-card" id="allCatsMenuCard" style="margin-bottom: 24px;">
+          <div class="admin-card-header" style="flex-wrap: wrap; gap: 14px;">
+            <div class="card-title-box">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                <h2 class="card-title">All Categories Dropdown Manager</h2>
+              </div>
+              <span class="card-subtitle">Control which L1 categories appear inside the storefront <strong>All Categories</strong> dropdown and their exact order. Drag items to reorder, or drag an item onto any row in the Hierarchy Tree below to duplicate it there.</span>
+            </div>
+            <button type="button" class="btn-primary" id="btnSaveAllCatsMenu">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span>Save All Categories Menu</span>
+            </button>
+          </div>
+
+          <div class="allcats-manager-list" id="allCatsMenuList" style="margin-top: 16px;">
+            <!-- Dynamically rendered L1 items with drag handle, up/down nudges & visibility switch -->
+          </div>
+
+          <div class="navbar-preview-bar" style="margin-top: 16px; padding: 12px 16px; background: rgba(8, 13, 26, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 8px; flex-wrap:wrap; gap:6px;">
+              <span style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #FFEABD;">Storefront "All Categories" Dropdown Preview</span>
+              <span style="font-size: 11px; color: #94A3B8;" id="allCatsPreviewCount">0 visible categories</span>
+            </div>
+            <div class="desktop-nav-preview-pills" id="allCatsPreviewPills">
+              <!-- Live ordered preview pills -->
             </div>
           </div>
         </div>
@@ -478,8 +509,14 @@
               </div>
             </div>
           </div>
+          <!-- Root Drop Zone for moving/duplicating any node back to Level 1 -->
+          <div id="catRootDropZone" class="cat-root-dropzone" aria-label="Drop here to place category at Top-Level (L1)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 11 12 6 7 11"></polyline><line x1="12" y1="18" x2="12" y2="6"></line></svg>
+            <span>Drop here to make <strong>Top-Level (L1)</strong></span>
+          </div>
+
           <!-- Tree Categories Table -->
-          <div class="table-responsive" style="margin-top: 18px;">
+          <div class="table-responsive" style="margin-top: 14px;">
             <table class="admin-table cat-tree-table">
               <thead>
                 <tr>
@@ -500,10 +537,13 @@
     </main>
   </div>
 
+  <!-- Floating Copy / Paste Clipboard Bar -->
+  <div id="catClipboardBar" class="cat-clipboard-bar" style="display:none;" role="region" aria-label="Category Clipboard"></div>
+
   <!-- Dedicated Categories Controller Script -->
-  <script src="../js/custom-ui.js?v=93"></script>
+  <script src="../js/custom-ui.js?v=96"></script>
   <script src="../js/admin-sidebar.js?v=94"></script>
-  <script src="../js/categories-admin.js?v=85"></script>
+  <script src="../js/categories-admin.js?v=96"></script>
 </body>
 </html>
 

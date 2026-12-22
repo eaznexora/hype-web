@@ -2514,6 +2514,8 @@ router.get('/categories', async (req, res) => {
         displayOrder: Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : 0,
         showInDesktopNav: Boolean(c.showInDesktopNav) && (c.level === 1 || !c.parent),
         desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
+        showInAllCategories: c.showInAllCategories !== false,
+        allCategoriesOrder: Number.isFinite(Number(c.allCategoriesOrder)) ? Number(c.allCategoriesOrder) : 999,
         isActive: c.isActive !== false,
         productCount: directCount,
         totalProductCount: rolledUpSet.size,
@@ -2596,6 +2598,202 @@ router.put('/categories/desktop-nav', async (req, res) => {
     });
   }
 });
+
+/**
+ * PUT /api/admin/categories/all-categories-menu
+ * Configures visibility and exact ordering for Level-1 categories inside the storefront "All Categories" dropdown.
+ * Independent from the 6 Desktop Header Navbar slots. MUST be defined before /categories/:id
+ */
+router.put('/categories/all-categories-menu', async (req, res) => {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items)) {
+      return res.status(400).json({
+        success: false,
+        error: 'items must be an array of { categoryId, showInAllCategories, allCategoriesOrder }.',
+      });
+    }
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i] || {};
+      const catId = item.categoryId || item._id || item.id;
+      if (!catId || !mongoose.Types.ObjectId.isValid(catId)) continue;
+      const visible = item.showInAllCategories !== false && item.showInAllCategories !== 'false';
+      const order = Number.isFinite(Number(item.allCategoriesOrder)) ? Number(item.allCategoriesOrder) : i + 1;
+      await Category.findOneAndUpdate(
+        { _id: catId, $or: [{ level: 1 }, { parent: null }] },
+        {
+          $set: {
+            showInAllCategories: visible,
+            allCategoriesOrder: order,
+          },
+        }
+      );
+    }
+
+    const updated = await Category.find({ $or: [{ level: 1 }, { parent: null }] })
+      .sort({ allCategoriesOrder: 1, displayOrder: 1, name: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: 'All Categories dropdown layout saved.',
+      allCategoriesNav: updated,
+    });
+  } catch (error) {
+    console.error('[ADMIN ALL CATEGORIES MENU ERROR]:', error);
+    return res.status(500).json({
+      success: false,
+      error: error.message || 'Failed to update All Categories dropdown layout.',
+    });
+  }
+});
+
+// Shared helpers for recursive category move depth validation, ancestor sync, product chain sync & duplication
+function computeSubtreeMaxDepth(rootId, allCats) {
+  const childrenMap = new Map();
+  allCats.forEach((c) => {
+    const pid = idToStr(c.parent);
+    if (!pid) return;
+    if (!childrenMap.has(pid)) childrenMap.set(pid, []);
+    childrenMap.get(pid).push(idToStr(c._id));
+  });
+
+  function depthFrom(nodeId, seen) {
+    if (seen.has(nodeId)) return 0;
+    seen.add(nodeId);
+    const kids = childrenMap.get(nodeId) || [];
+    if (kids.length === 0) return 0;
+    let maxChild = 0;
+    for (const kid of kids) {
+      const d = 1 + depthFrom(kid, seen);
+      if (d > maxChild) maxChild = d;
+    }
+    return maxChild;
+  }
+
+  return depthFrom(idToStr(rootId), new Set());
+}
+
+async function recursivelySyncCategoryDescendants(parentDoc, touchedIds) {
+  const directChildren = await Category.find({ parent: parentDoc._id });
+  for (const child of directChildren) {
+    const nextLevel = Math.min(3, (parentDoc.level || 1) + 1);
+    const nextAncestors = [...(parentDoc.ancestors || []), parentDoc._id];
+    child.level = nextLevel;
+    child.ancestors = nextAncestors;
+    child.showInDesktopNav = false;
+    child.desktopNavOrder = 99;
+    await child.save();
+    touchedIds.push(child._id);
+    await recursivelySyncCategoryDescendants(child, touchedIds);
+  }
+}
+
+async function syncProductsCategoryChain(touchedCategoryIds) {
+  if (!Array.isArray(touchedCategoryIds) || touchedCategoryIds.length === 0) return;
+  const allCats = await Category.find({}, '_id parent level ancestors').lean();
+  const catMap = new Map(allCats.map((c) => [idToStr(c._id), c]));
+
+  const affectedProducts = await Product.find({
+    $or: [
+      { category: { $in: touchedCategoryIds } },
+      { subcategory: { $in: touchedCategoryIds } },
+      { subSubcategory: { $in: touchedCategoryIds } },
+    ],
+  });
+
+  for (const prod of affectedProducts) {
+    const deepestId = prod.subSubcategory || prod.subcategory || prod.category;
+    const node = deepestId ? catMap.get(idToStr(deepestId)) : null;
+    if (!node) continue;
+
+    const lvl = Number(node.level) || (node.parent ? 2 : 1);
+    const anc = Array.isArray(node.ancestors) ? node.ancestors : [];
+    let nextCat = prod.category;
+    let nextSub = null;
+    let nextSubSub = null;
+
+    if (lvl === 1) {
+      nextCat = node._id;
+      nextSub = null;
+      nextSubSub = null;
+    } else if (lvl === 2) {
+      nextCat = anc[0] || node.parent || prod.category;
+      nextSub = node._id;
+      nextSubSub = null;
+    } else {
+      nextCat = anc[0] || prod.category;
+      nextSub = anc[1] || node.parent || null;
+      nextSubSub = node._id;
+    }
+
+    const changed =
+      idToStr(prod.category) !== idToStr(nextCat) ||
+      idToStr(prod.subcategory) !== idToStr(nextSub) ||
+      idToStr(prod.subSubcategory) !== idToStr(nextSubSub);
+
+    if (changed) {
+      prod.category = nextCat;
+      prod.subcategory = nextSub;
+      prod.subSubcategory = nextSubSub;
+      await prod.save();
+    }
+  }
+}
+
+async function applyCategoryParentMove(category, normalizedParent) {
+  const allCats = await Category.find({}, '_id parent level ancestors').lean();
+  const idStr = idToStr(category._id);
+
+  if (!normalizedParent) {
+    category.parent = null;
+    category.level = 1;
+    category.ancestors = [];
+    return;
+  }
+
+  if (normalizedParent === idStr) {
+    const err = new Error('A category cannot be its own parent.');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!mongoose.Types.ObjectId.isValid(normalizedParent)) {
+    const err = new Error('Invalid parent category ID.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parentDoc = await Category.findById(normalizedParent);
+  if (!parentDoc) {
+    const err = new Error('Parent category not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  if ((parentDoc.ancestors || []).map(idToStr).includes(idStr)) {
+    const err = new Error('Circular parent reference is not allowed.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const parentLevel = parentDoc.level || (parentDoc.parent ? 2 : 1);
+  const subtreeDepth = computeSubtreeMaxDepth(idStr, allCats);
+  if (parentLevel + 1 + subtreeDepth > 3) {
+    const err = new Error(
+      `Cannot move "${category.name}" here because its branch depth would exceed 3 levels (L1 → L2 → L3).`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
+  category.parent = parentDoc._id;
+  category.level = parentLevel + 1;
+  category.ancestors = [...(parentDoc.ancestors || []), parentDoc._id];
+  if (category.level > 1) {
+    category.showInDesktopNav = false;
+    category.desktopNavOrder = 99;
+  }
+}
 
 const uploadCategoryImages = uploadBanner.fields([
   { name: 'heroDesktopImage', maxCount: 1 },
@@ -2750,46 +2948,26 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
     }
 
     const oldParentStr = idToStr(category.parent);
-    if (parent !== undefined) {
-      const normalizedParent = parent && String(parent).trim() !== '' && String(parent).trim() !== 'null'
+    const parentChanged =
+      parent !== undefined &&
+      (parent && String(parent).trim() !== '' && String(parent).trim() !== 'null'
         ? String(parent).trim()
-        : '';
+        : '') !== oldParentStr;
+
+    if (parent !== undefined) {
+      const normalizedParent =
+        parent && String(parent).trim() !== '' && String(parent).trim() !== 'null'
+          ? String(parent).trim()
+          : '';
 
       if (normalizedParent !== oldParentStr) {
-        if (!normalizedParent) {
-          category.parent = null;
-          category.level = 1;
-          category.ancestors = [];
-        } else {
-          if (normalizedParent === id) {
-            return res.status(400).json({ success: false, error: 'A category cannot be its own parent.' });
-          }
-          if (!mongoose.Types.ObjectId.isValid(normalizedParent)) {
-            return res.status(400).json({ success: false, error: 'Invalid parent category ID.' });
-          }
-          const parentDoc = await Category.findById(normalizedParent);
-          if (!parentDoc) {
-            return res.status(404).json({ success: false, error: 'Parent category not found.' });
-          }
-          if ((parentDoc.ancestors || []).map(idToStr).includes(id)) {
-            return res.status(400).json({ success: false, error: 'Circular parent reference is not allowed.' });
-          }
-          const parentLevel = parentDoc.level || (parentDoc.parent ? 2 : 1);
-          const hasChildren = await Category.countDocuments({ parent: id });
-          const maxChildDepth = hasChildren > 0 ? 1 : 0;
-          if (parentLevel + 1 + maxChildDepth > 3) {
-            return res.status(400).json({
-              success: false,
-              error: 'Cannot move category here because total depth would exceed 3 levels.',
-            });
-          }
-          category.parent = parentDoc._id;
-          category.level = parentLevel + 1;
-          category.ancestors = [...(parentDoc.ancestors || []), parentDoc._id];
-          if (category.level > 1) {
-            category.showInDesktopNav = false;
-            category.desktopNavOrder = 99;
-          }
+        try {
+          await applyCategoryParentMove(category, normalizedParent);
+        } catch (moveErr) {
+          return res.status(moveErr.statusCode || 400).json({
+            success: false,
+            error: moveErr.message,
+          });
         }
       }
     }
@@ -2835,15 +3013,11 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
 
     await category.save();
 
-    // Propagate updated ancestors/level to any direct children if hierarchy changed
-    if (parent !== undefined && idToStr(category.parent) !== oldParentStr) {
-      const directChildren = await Category.find({ parent: category._id });
-      for (const child of directChildren) {
-        child.level = Math.min(3, (category.level || 1) + 1);
-        child.ancestors = [...(category.ancestors || []), category._id];
-        child.showInDesktopNav = false;
-        await child.save();
-      }
+    // Recursively propagate updated ancestors/level to all descendants and sync product chains when hierarchy moved
+    if (parentChanged) {
+      const touchedIds = [category._id];
+      await recursivelySyncCategoryDescendants(category, touchedIds);
+      await syncProductsCategoryChain(touchedIds);
     }
 
     return res.status(200).json({
@@ -2860,6 +3034,8 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
         displayOrder: category.displayOrder || 0,
         showInDesktopNav: category.showInDesktopNav,
         desktopNavOrder: category.desktopNavOrder,
+        showInAllCategories: category.showInAllCategories !== false,
+        allCategoriesOrder: category.allCategoriesOrder !== undefined ? category.allCategoriesOrder : 999,
         isActive: category.isActive,
         heroDesktopImage: category.heroDesktopImage || '',
         heroMobileImage: category.heroMobileImage || '',
@@ -2874,6 +3050,248 @@ router.put('/categories/:id', uploadCategoryImages, async (req, res) => {
         error.code === 11000
           ? 'A category with this name or slug already exists at this level.'
           : error.message || 'Failed to update category.',
+    });
+  }
+});
+
+/**
+ * POST /api/admin/categories/:id/move
+ * Moves a category (and its valid subtree) under targetParentId or root (null),
+ * recursively syncing child/grandchild ancestors & affected products.
+ */
+router.post('/categories/:id/move', async (req, res) => {
+  try {
+    await Category.ensureHierarchyIndexes();
+    const { id } = req.params;
+    const { targetParentId, displayOrder } = req.body;
+
+    const category = await Category.findById(id);
+    if (!category) {
+      return res.status(404).json({ success: false, error: 'Category not found.' });
+    }
+
+    const oldParentStr = idToStr(category.parent);
+    const normalizedParent =
+      targetParentId && String(targetParentId).trim() !== '' && String(targetParentId).trim() !== 'null'
+        ? String(targetParentId).trim()
+        : '';
+
+    if (normalizedParent !== oldParentStr) {
+      try {
+        await applyCategoryParentMove(category, normalizedParent);
+      } catch (moveErr) {
+        return res.status(moveErr.statusCode || 400).json({
+          success: false,
+          error: moveErr.message,
+        });
+      }
+    }
+
+    if (displayOrder !== undefined && Number.isFinite(Number(displayOrder))) {
+      category.displayOrder = Number(displayOrder);
+    }
+
+    await category.save();
+
+    if (normalizedParent !== oldParentStr) {
+      const touchedIds = [category._id];
+      await recursivelySyncCategoryDescendants(category, touchedIds);
+      await syncProductsCategoryChain(touchedIds);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Moved "${category.name}" cleanly to Level ${category.level}.`,
+      category,
+    });
+  } catch (error) {
+    console.error('[ADMIN MOVE CATEGORY ERROR]:', error);
+    return res.status(error.code === 11000 ? 400 : 500).json({
+      success: false,
+      error:
+        error.code === 11000
+          ? 'A category with that name already exists inside the target parent.'
+          : error.message || 'Failed to move category.',
+    });
+  }
+});
+
+/**
+ * POST /api/admin/categories/:id/duplicate
+ * Duplicates a category (and optionally its child subcategories/sub-subcategories) under targetParentId or root.
+ * Keeps existing Product documents safely linked to the original category IDs.
+ */
+router.post('/categories/:id/duplicate', async (req, res) => {
+  try {
+    await Category.ensureHierarchyIndexes();
+    const { id } = req.params;
+    const { targetParentId = null, includeChildren = true } = req.body || {};
+
+    const sourceCat = await Category.findById(id).lean();
+    if (!sourceCat) {
+      return res.status(404).json({ success: false, error: 'Source category not found.' });
+    }
+
+    const allCats = await Category.find({}).lean();
+    const shouldIncludeChildren = includeChildren !== false && includeChildren !== 'false';
+    const copyDepth = shouldIncludeChildren ? computeSubtreeMaxDepth(id, allCats) : 0;
+
+    let targetParentDoc = null;
+    let targetLevel = 1;
+    let targetAncestors = [];
+    const normalizedTargetId =
+      targetParentId && String(targetParentId).trim() !== '' && String(targetParentId).trim() !== 'null'
+        ? String(targetParentId).trim()
+        : '';
+
+    if (normalizedTargetId) {
+      if (!mongoose.Types.ObjectId.isValid(normalizedTargetId)) {
+        return res.status(400).json({ success: false, error: 'Invalid target parent category ID.' });
+      }
+      targetParentDoc = allCats.find((c) => idToStr(c._id) === normalizedTargetId) || null;
+      if (!targetParentDoc) {
+        return res.status(404).json({ success: false, error: 'Target parent category not found.' });
+      }
+      // Prevent duplicating a node into itself or its own descendant when copying with children
+      if (
+        normalizedTargetId === idToStr(sourceCat._id) ||
+        (shouldIncludeChildren && (targetParentDoc.ancestors || []).map(idToStr).includes(idToStr(sourceCat._id)))
+      ) {
+        return res.status(400).json({
+          success: false,
+          error: 'Cannot duplicate a category branch inside itself.',
+        });
+      }
+      const pLevel = Number(targetParentDoc.level) || (targetParentDoc.parent ? 2 : 1);
+      targetLevel = pLevel + 1;
+      targetAncestors = [...(targetParentDoc.ancestors || []), targetParentDoc._id];
+    }
+
+    if (targetLevel + copyDepth > 3) {
+      return res.status(400).json({
+        success: false,
+        error: `Cannot duplicate "${sourceCat.name}" here: resulting depth (${targetLevel + copyDepth}) would exceed Level 3. Uncheck "Include children" or pick a higher parent.`,
+      });
+    }
+
+    const usedSlugs = new Set(allCats.map((c) => String(c.slug || '').toLowerCase()).filter(Boolean));
+    const siblingsByParent = new Map();
+    allCats.forEach((c) => {
+      const pk = idToStr(c.parent) || '__root__';
+      if (!siblingsByParent.has(pk)) siblingsByParent.set(pk, new Set());
+      siblingsByParent.get(pk).add(String(c.name || '').trim().toLowerCase());
+    });
+
+    const pickUniqueSiblingName = (baseName, parentObjId) => {
+      const pk = idToStr(parentObjId) || '__root__';
+      if (!siblingsByParent.has(pk)) siblingsByParent.set(pk, new Set());
+      const taken = siblingsByParent.get(pk);
+      const trimmed = String(baseName || 'Category').trim();
+      if (!taken.has(trimmed.toLowerCase())) {
+        taken.add(trimmed.toLowerCase());
+        return trimmed;
+      }
+      let candidate = `${trimmed} (Copy)`;
+      let counter = 2;
+      while (taken.has(candidate.toLowerCase())) {
+        candidate = `${trimmed} (Copy ${counter})`;
+        counter += 1;
+      }
+      taken.add(candidate.toLowerCase());
+      return candidate;
+    };
+
+    const pickUniqueSlug = (nameText, parentSlugStr) => {
+      const cleanName = String(nameText || 'category')
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '') || 'category';
+      const base = parentSlugStr ? `${parentSlugStr}-${cleanName}` : cleanName;
+      let candidate = base;
+      if (usedSlugs.has(candidate)) {
+        candidate = `${base}-copy`;
+      }
+      let idx = 2;
+      while (usedSlugs.has(candidate)) {
+        candidate = `${base}-copy-${idx}`;
+        idx += 1;
+      }
+      usedSlugs.add(candidate);
+      return candidate;
+    };
+
+    const childrenByParent = new Map();
+    allCats.forEach((c) => {
+      const pk = idToStr(c.parent);
+      if (!pk) return;
+      if (!childrenByParent.has(pk)) childrenByParent.set(pk, []);
+      childrenByParent.get(pk).push(c);
+    });
+    childrenByParent.forEach((list) =>
+      list.sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0) || String(a.name).localeCompare(String(b.name)))
+    );
+
+    let createdCount = 0;
+    async function cloneNode(node, parentIdObj, parentSlugStr, levelNum, ancestorIds) {
+      const finalName = pickUniqueSiblingName(node.name, parentIdObj);
+      const finalSlug = pickUniqueSlug(node.name, parentSlugStr);
+      const created = await Category.create({
+        name: finalName,
+        slug: finalSlug,
+        description: node.description || '',
+        parent: parentIdObj || null,
+        level: levelNum,
+        ancestors: ancestorIds,
+        displayOrder: Number.isFinite(Number(node.displayOrder)) ? Number(node.displayOrder) : 0,
+        showInDesktopNav: false,
+        desktopNavOrder: 99,
+        showInAllCategories: levelNum === 1,
+        allCategoriesOrder: 999,
+        isActive: node.isActive !== false,
+        heroDesktopImage: node.heroDesktopImage || '',
+        heroMobileImage: node.heroMobileImage || '',
+        cardImage: node.cardImage || '',
+      });
+      createdCount += 1;
+
+      if (shouldIncludeChildren && levelNum < 3) {
+        const kids = childrenByParent.get(idToStr(node._id)) || [];
+        for (const kid of kids) {
+          await cloneNode(
+            kid,
+            created._id,
+            created.slug,
+            levelNum + 1,
+            [...ancestorIds, created._id]
+          );
+        }
+      }
+      return created;
+    }
+
+    const clonedRoot = await cloneNode(
+      sourceCat,
+      targetParentDoc ? targetParentDoc._id : null,
+      targetParentDoc ? targetParentDoc.slug : '',
+      targetLevel,
+      targetAncestors
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: `Duplicated "${sourceCat.name}"${createdCount > 1 ? ` with ${createdCount - 1} child categories` : ''}.`,
+      createdCount,
+      category: clonedRoot,
+    });
+  } catch (error) {
+    console.error('[ADMIN DUPLICATE CATEGORY ERROR]:', error);
+    return res.status(error.code === 11000 ? 400 : 500).json({
+      success: false,
+      error:
+        error.code === 11000
+          ? 'Duplicate category name or slug conflict.'
+          : error.message || 'Failed to duplicate category.',
     });
   }
 });

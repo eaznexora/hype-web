@@ -33,10 +33,20 @@ router.get('/categories', async (req, res, next) => {
         return treeNode || { ...navCat, children: [] };
       });
 
+    const allCategoriesNav = tree
+      .filter((c) => c.showInAllCategories !== false)
+      .sort((a, b) => {
+        const oa = Number.isFinite(Number(a.allCategoriesOrder)) ? Number(a.allCategoriesOrder) : 999;
+        const ob = Number.isFinite(Number(b.allCategoriesOrder)) ? Number(b.allCategoriesOrder) : 999;
+        if (oa !== ob) return oa - ob;
+        return compareCategories(a, b);
+      });
+
     res.json({
       success: true,
       count: allCategories.length,
       desktopNav,
+      allCategoriesNav,
       tree,
       all: allCategories,
       data: allCategories,
@@ -60,11 +70,21 @@ router.get('/categories/tree', async (req, res, next) => {
       .sort((a, b) => (a.desktopNavOrder || 99) - (b.desktopNavOrder || 99))
       .slice(0, 6);
 
+    const allCategoriesNav = tree
+      .filter((c) => c.showInAllCategories !== false)
+      .sort((a, b) => {
+        const oa = Number.isFinite(Number(a.allCategoriesOrder)) ? Number(a.allCategoriesOrder) : 999;
+        const ob = Number.isFinite(Number(b.allCategoriesOrder)) ? Number(b.allCategoriesOrder) : 999;
+        if (oa !== ob) return oa - ob;
+        return compareCategories(a, b);
+      });
+
     res.json({
       success: true,
       count: tree.length,
       tree,
       desktopNav,
+      allCategoriesNav,
     });
   } catch (error) {
     next(error);

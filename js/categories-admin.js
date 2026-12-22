@@ -16,8 +16,34 @@
       : '/hype/api';
 
   // State Management
+  const CLIPBOARD_STORAGE_KEY = 'hype_cat_clipboard';
+
+  function loadClipboardFromStorage() {
+    try {
+      const raw = sessionStorage.getItem(CLIPBOARD_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && parsed.sourceId ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveClipboardToStorage(clip) {
+    try {
+      if (!clip) {
+        sessionStorage.removeItem(CLIPBOARD_STORAGE_KEY);
+      } else {
+        sessionStorage.setItem(CLIPBOARD_STORAGE_KEY, JSON.stringify(clip));
+      }
+    } catch (_) {}
+  }
+
   const state = {
     categories: [],
+    allCatsMenuDraft: [],
+    clipboard: loadClipboardFromStorage(),
+    dragPayload: null,
     editId: null,
     collapsedIds: new Set(),
     hasInitializedCollapse: false,
@@ -145,6 +171,7 @@
     initAllCatHeroDropzones();
     initAllCatHeroToggle();
     initCategoryDropzones();
+    initRootDropZone();
 
     await Promise.all([loadCategories(), loadAllCatHero()]);
   });
@@ -208,6 +235,8 @@
       displayOrder: Number.isFinite(Number(c.displayOrder)) ? Number(c.displayOrder) : 0,
       showInDesktopNav: Boolean(c.showInDesktopNav) && (Number(c.level || 1) === 1 || !c.parent),
       desktopNavOrder: c.desktopNavOrder !== undefined ? c.desktopNavOrder : 99,
+      showInAllCategories: c.showInAllCategories !== false,
+      allCategoriesOrder: Number.isFinite(Number(c.allCategoriesOrder)) ? Number(c.allCategoriesOrder) : 999,
       isActive: c.isActive !== false,
       heroDesktopImage: c.heroDesktopImage || '',
       heroMobileImage: c.heroMobileImage || '',
@@ -215,18 +244,35 @@
       productCount: c.productCount || 0,
       totalProductCount: c.totalProductCount !== undefined ? c.totalProductCount : (c.productCount || 0),
       childCount: c.childCount || 0,
+      subtreeDepth: 0,
     };
   }
 
   function recomputeLocalHierarchyStats() {
-    const childCounts = {};
+    const childMap = new Map();
     state.categories.forEach((c) => {
       if (c.parent) {
-        childCounts[c.parent] = (childCounts[c.parent] || 0) + 1;
+        if (!childMap.has(c.parent)) childMap.set(c.parent, []);
+        childMap.get(c.parent).push(c._id);
       }
     });
+
+    function getDepth(id, seen = new Set()) {
+      if (seen.has(id)) return 0;
+      seen.add(id);
+      const kids = childMap.get(id) || [];
+      if (kids.length === 0) return 0;
+      let maxD = 0;
+      kids.forEach((k) => {
+        const d = 1 + getDepth(k, seen);
+        if (d > maxD) maxD = d;
+      });
+      return maxD;
+    }
+
     state.categories.forEach((c) => {
-      c.childCount = childCounts[c._id] || 0;
+      c.childCount = (childMap.get(c._id) || []).length;
+      c.subtreeDepth = getDepth(c._id);
     });
   }
 
@@ -271,9 +317,49 @@
       sidebarCount.textContent = state.categories.length;
     }
 
+    // Sync All Categories Dropdown Draft from active L1 categories
+    const l1Cats = state.categories.filter(
+      (c) => c.isActive !== false && (c.level === 1 || !c.parent)
+    );
+    state.allCatsMenuDraft = [...l1Cats]
+      .sort((a, b) => {
+        const oa = Number.isFinite(Number(a.allCategoriesOrder)) ? Number(a.allCategoriesOrder) : 999;
+        const ob = Number.isFinite(Number(b.allCategoriesOrder)) ? Number(b.allCategoriesOrder) : 999;
+        if (oa !== ob) return oa - ob;
+        const da = Number.isFinite(Number(a.displayOrder)) ? Number(a.displayOrder) : 0;
+        const db = Number.isFinite(Number(b.displayOrder)) ? Number(b.displayOrder) : 0;
+        if (da !== db) return da - db;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      })
+      .map((c, idx) => ({
+        _id: c._id,
+        name: c.name,
+        slug: c.slug,
+        childCount: c.childCount || 0,
+        subtreeDepth: c.subtreeDepth || 0,
+        showInAllCategories: c.showInAllCategories !== false,
+        allCategoriesOrder: idx + 1,
+      }));
+
+    // Reconcile clipboard if source category was deleted
+    if (state.clipboard && !state.categories.some((c) => c._id === state.clipboard.sourceId)) {
+      state.clipboard = null;
+      saveClipboardToStorage(null);
+    } else if (state.clipboard) {
+      const freshSource = state.categories.find((c) => c._id === state.clipboard.sourceId);
+      if (freshSource) {
+        state.clipboard.name = freshSource.name;
+        state.clipboard.level = freshSource.level;
+        state.clipboard.childCount = freshSource.childCount;
+        state.clipboard.subtreeDepth = freshSource.subtreeDepth;
+      }
+    }
+
     renderDesktopNavbarManager();
+    renderAllCatsMenuManager();
     renderParentSelectorOptions();
     renderCategoriesTable();
+    renderClipboardBar();
   }
 
   // ==========================================================================
@@ -890,6 +976,14 @@
         renderCategoriesTable();
       });
     }
+
+    const btnSaveAllCats = document.getElementById('btnSaveAllCatsMenu');
+    if (btnSaveAllCats) {
+      btnSaveAllCats.addEventListener('click', (e) => {
+        e.preventDefault();
+        handleSaveAllCatsMenu();
+      });
+    }
   }
 
   async function handleFormSubmit(e, addChildAfter = false) {
@@ -1202,6 +1296,11 @@
     }
 
     const TRASH_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+    const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>`;
+    const GRIP_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>`;
+
+    const clip = state.clipboard;
+    const pasteDepth = clip ? (clip.includeChildren ? (Number(clip.subtreeDepth) || 0) : 0) : 0;
 
     tbody.innerHTML = orderedRows
       .map((cat) => {
@@ -1260,10 +1359,24 @@
             ? `<button type="button" class="btn-glass cat-act-btn cat-act-subsub" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Sub-Sub</button>`
             : '';
 
+        const isCopiedSource = clip && clip.sourceId === cat._id;
+        const canPasteInside = Boolean(
+          clip &&
+          clip.sourceId !== cat._id &&
+          level < 3 &&
+          level + 1 + pasteDepth <= 3 &&
+          !(clip.includeChildren && (cat.ancestors || []).includes(clip.sourceId))
+        );
+
+        const pasteBtn = canPasteInside
+          ? `<button type="button" class="btn-glass cat-act-btn cat-act-paste" onclick="window.CategoriesAdmin.pasteIntoCategory('${cat._id}')" title="Paste &quot;${escapeHtml(clip.name)}&quot; inside ${escapeHtml(cat.name)}">Paste Inside</button>`
+          : '';
+
         return `
-          <tr class="${rowClass}">
+          <tr class="${rowClass}" draggable="true" data-cat-id="${cat._id}" data-cat-level="${level}">
             <td>
               <div class="cat-tree-cell-wrap ${indentClass}">
+                <span class="cat-drag-handle" title="Drag row to Move or Duplicate">${GRIP_SVG}</span>
                 ${expandBtn}
                 ${thumbHtml}
                 <div class="cat-tree-meta">
@@ -1285,7 +1398,9 @@
             </td>
             <td style="text-align:right;">
               <div class="cat-actions-group">
+                ${pasteBtn}
                 ${quickAddBtn}
+                <button type="button" class="btn-glass cat-act-btn cat-act-copy ${isCopiedSource ? 'is-copied' : ''}" onclick="window.CategoriesAdmin.copyCategory('${cat._id}')" title="Copy ${escapeHtml(cat.name)}" aria-label="Copy ${escapeHtml(cat.name)}">${COPY_SVG}</button>
                 <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
                 <button type="button" class="btn-glass btn-icon-danger" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')" title="Delete ${escapeHtml(cat.name)}" aria-label="Delete ${escapeHtml(cat.name)}">${TRASH_SVG}</button>
               </div>
@@ -1294,10 +1409,574 @@
         `;
       })
       .join('');
+
+    attachTreeDragAndDropHandlers();
   }
 
   // ==========================================================================
-  // 10. DELETE CATEGORY WITH PRODUCT ASSIGNMENT SAFEGUARD
+  // 11. ALL CATEGORIES DROPDOWN MANAGER, DRAG-AND-DROP & COPY/PASTE CLIPBOARD
+  // ==========================================================================
+  function renderAllCatsMenuManager() {
+    const listEl = document.getElementById('allCatsMenuList');
+    const pillsEl = document.getElementById('allCatsPreviewPills');
+    const countEl = document.getElementById('allCatsPreviewCount');
+    if (!listEl) return;
+
+    const draft = state.allCatsMenuDraft || [];
+    if (draft.length === 0) {
+      listEl.innerHTML = `
+        <div style="padding: 18px; text-align:center; color:#64748B; font-size:13px;">
+          No active Level-1 categories found. Create a top-level category below to manage it here.
+        </div>
+      `;
+    } else {
+      const GRIP_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.5"></circle><circle cx="15" cy="6" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="9" cy="18" r="1.5"></circle><circle cx="15" cy="18" r="1.5"></circle></svg>`;
+      listEl.innerHTML = draft
+        .map((item, idx) => {
+          const isVisible = item.showInAllCategories !== false;
+          const subLabel = item.childCount > 0 ? `${item.childCount} sub` : 'L1';
+          return `
+            <div class="allcats-item-row ${isVisible ? '' : 'is-hidden-cat'}" draggable="true" data-drag-source="all-categories" data-allcat-id="${item._id}" data-index="${idx}">
+              <div class="allcats-item-left">
+                <span class="cat-drag-handle" title="Drag to reorder or drop onto tree to duplicate">${GRIP_SVG}</span>
+                <span class="allcats-order-num">#${idx + 1}</span>
+                <span class="allcats-item-name">${escapeHtml(item.name)}</span>
+                <span class="allcats-item-subcount">${subLabel}</span>
+                <span class="allcats-drag-hint">Drag into tree to duplicate</span>
+              </div>
+              <div class="allcats-item-right">
+                <div class="allcats-nudge-group">
+                  <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move ${escapeHtml(item.name)} up">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                  </button>
+                  <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, 1)" ${idx === draft.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move ${escapeHtml(item.name)} down">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                  </button>
+                </div>
+                <label class="switch" title="${isVisible ? 'Visible in All Categories dropdown' : 'Hidden from All Categories dropdown'}">
+                  <input type="checkbox" ${isVisible ? 'checked' : ''} onchange="window.CategoriesAdmin.toggleAllCatsDraftItem('${item._id}', this.checked)">
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      attachAllCatsReorderDragHandlers();
+    }
+
+    const visibleItems = draft.filter((d) => d.showInAllCategories !== false);
+    if (countEl) {
+      countEl.textContent = `${visibleItems.length} of ${draft.length} visible`;
+    }
+    if (pillsEl) {
+      pillsEl.innerHTML =
+        `<span class="nav-preview-pill active">ALL PRODUCTS</span>` +
+        (visibleItems.length > 0
+          ? visibleItems.map((v) => `<span class="nav-preview-pill">${escapeHtml(v.name)}</span>`).join('')
+          : `<span style="font-size:12px; color:#64748B; padding:4px 8px;">No visible categories selected</span>`);
+    }
+  }
+
+  function moveAllCatsDraftItem(index, delta) {
+    const arr = state.allCatsMenuDraft;
+    const nextIdx = index + delta;
+    if (!arr || index < 0 || index >= arr.length || nextIdx < 0 || nextIdx >= arr.length) return;
+    const [item] = arr.splice(index, 1);
+    arr.splice(nextIdx, 0, item);
+    arr.forEach((entry, i) => {
+      entry.allCategoriesOrder = i + 1;
+    });
+    renderAllCatsMenuManager();
+  }
+
+  function toggleAllCatsDraftItem(categoryId, checked) {
+    const found = (state.allCatsMenuDraft || []).find((d) => d._id === categoryId);
+    if (!found) return;
+    found.showInAllCategories = Boolean(checked);
+    renderAllCatsMenuManager();
+  }
+
+  function attachAllCatsReorderDragHandlers() {
+    const rows = document.querySelectorAll('#allCatsMenuList .allcats-item-row[data-allcat-id]');
+    rows.forEach((row) => {
+      row.addEventListener('dragstart', (e) => {
+        if (e.target.closest('button, input, label')) {
+          e.preventDefault();
+          return;
+        }
+        const catId = row.getAttribute('data-allcat-id');
+        const cat = state.categories.find((c) => c._id === catId);
+        if (!cat) return;
+        state.dragPayload = {
+          source: 'all-categories',
+          categoryId: cat._id,
+          name: cat.name,
+          level: 1,
+          childCount: cat.childCount || 0,
+          subtreeDepth: cat.subtreeDepth || 0,
+        };
+        row.classList.add('is-dragging');
+        const rootDrop = document.getElementById('catRootDropZone');
+        if (rootDrop) rootDrop.classList.add('is-drag-active');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copyMove';
+          e.dataTransfer.setData('text/plain', `allcat:${cat._id}`);
+        }
+      });
+
+      row.addEventListener('dragend', () => {
+        clearAllDragHighlights();
+        state.dragPayload = null;
+      });
+
+      row.addEventListener('dragover', (e) => {
+        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
+        e.preventDefault();
+        row.classList.add('is-drag-over');
+      });
+
+      row.addEventListener('dragleave', () => {
+        row.classList.remove('is-drag-over');
+      });
+
+      row.addEventListener('drop', (e) => {
+        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
+        e.preventDefault();
+        row.classList.remove('is-drag-over');
+        const targetId = row.getAttribute('data-allcat-id');
+        if (!targetId || targetId === state.dragPayload.categoryId) return;
+        const fromIdx = state.allCatsMenuDraft.findIndex((d) => d._id === state.dragPayload.categoryId);
+        const toIdx = state.allCatsMenuDraft.findIndex((d) => d._id === targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+        const [moved] = state.allCatsMenuDraft.splice(fromIdx, 1);
+        state.allCatsMenuDraft.splice(toIdx, 0, moved);
+        state.allCatsMenuDraft.forEach((entry, i) => {
+          entry.allCategoriesOrder = i + 1;
+        });
+        renderAllCatsMenuManager();
+      });
+    });
+  }
+
+  async function handleSaveAllCatsMenu() {
+    const btn = document.getElementById('btnSaveAllCatsMenu');
+    if (btn) {
+      btn.disabled = true;
+      btn.querySelector('span').textContent = 'Saving...';
+    }
+    try {
+      const items = (state.allCatsMenuDraft || []).map((entry, idx) => ({
+        categoryId: entry._id,
+        showInAllCategories: entry.showInAllCategories !== false,
+        allCategoriesOrder: idx + 1,
+      }));
+      const res = await fetch(`${API_BASE}/admin/categories/all-categories-menu`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ items }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save All Categories menu layout.');
+      }
+      showToast('All Categories dropdown order & visibility saved!');
+      await loadCategories();
+    } catch (err) {
+      console.warn('[SAVE ALL CATS MENU ERROR]:', err);
+      showToast(err.message || 'Failed to save All Categories menu.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.querySelector('span').textContent = 'Save All Categories Menu';
+      }
+    }
+  }
+
+  function clearAllDragHighlights() {
+    document
+      .querySelectorAll('.cat-row-dragging, .cat-row-drop-valid, .cat-row-drop-invalid, .is-dragging, .is-drag-over, .is-drag-active')
+      .forEach((el) => {
+        el.classList.remove(
+          'cat-row-dragging',
+          'cat-row-drop-valid',
+          'cat-row-drop-invalid',
+          'is-dragging',
+          'is-drag-over',
+          'is-drag-active'
+        );
+      });
+  }
+
+  function initRootDropZone() {
+    const rootDrop = document.getElementById('catRootDropZone');
+    if (!rootDrop) return;
+
+    rootDrop.addEventListener('dragover', (e) => {
+      if (!state.dragPayload) return;
+      e.preventDefault();
+      rootDrop.classList.add('is-drag-over');
+    });
+
+    rootDrop.addEventListener('dragleave', () => {
+      rootDrop.classList.remove('is-drag-over');
+    });
+
+    rootDrop.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      rootDrop.classList.remove('is-drag-over');
+      const payload = state.dragPayload;
+      clearAllDragHighlights();
+      state.dragPayload = null;
+      if (!payload) return;
+      await handleCategoryDropOnTarget(payload, null);
+    });
+  }
+
+  function attachTreeDragAndDropHandlers() {
+    const rows = document.querySelectorAll('#categoriesTableTbody tr[data-cat-id]');
+    rows.forEach((row) => {
+      row.addEventListener('dragstart', (e) => {
+        if (e.target.closest('button, a, input, label')) {
+          e.preventDefault();
+          return;
+        }
+        const catId = row.getAttribute('data-cat-id');
+        const cat = state.categories.find((c) => c._id === catId);
+        if (!cat) return;
+        state.dragPayload = {
+          source: 'tree',
+          categoryId: cat._id,
+          name: cat.name,
+          level: cat.level || 1,
+          childCount: cat.childCount || 0,
+          subtreeDepth: cat.subtreeDepth || 0,
+        };
+        row.classList.add('cat-row-dragging');
+        const rootDrop = document.getElementById('catRootDropZone');
+        if (rootDrop) rootDrop.classList.add('is-drag-active');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copyMove';
+          e.dataTransfer.setData('text/plain', `tree:${cat._id}`);
+        }
+      });
+
+      row.addEventListener('dragend', () => {
+        clearAllDragHighlights();
+        state.dragPayload = null;
+      });
+
+      row.addEventListener('dragover', (e) => {
+        if (!state.dragPayload) return;
+        const targetId = row.getAttribute('data-cat-id');
+        const targetCat = state.categories.find((c) => c._id === targetId);
+        if (!targetCat) return;
+        e.preventDefault();
+
+        const targetLevel = targetCat.level || 1;
+        const isSelf = state.dragPayload.categoryId === targetId;
+        const canAcceptChild = targetLevel < 3 && !isSelf;
+
+        row.classList.remove('cat-row-drop-valid', 'cat-row-drop-invalid');
+        row.classList.add(canAcceptChild ? 'cat-row-drop-valid' : 'cat-row-drop-invalid');
+      });
+
+      row.addEventListener('dragleave', () => {
+        row.classList.remove('cat-row-drop-valid', 'cat-row-drop-invalid');
+      });
+
+      row.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        const targetId = row.getAttribute('data-cat-id');
+        const targetCat = state.categories.find((c) => c._id === targetId) || null;
+        const payload = state.dragPayload;
+        clearAllDragHighlights();
+        state.dragPayload = null;
+        if (!payload || !targetCat) return;
+        await handleCategoryDropOnTarget(payload, targetCat);
+      });
+    });
+  }
+
+  async function handleCategoryDropOnTarget(payload, targetCat) {
+    const sourceCat = state.categories.find((c) => c._id === payload.categoryId);
+    if (!sourceCat) return;
+
+    const targetLevel = targetCat ? (targetCat.level || 1) : 0;
+    if (targetLevel >= 3) {
+      showToast('Level-3 sub-subcategories cannot contain nested children.', 'warning');
+      return;
+    }
+
+    // Dragging from All Categories card into the tree always duplicates cleanly
+    if (payload.source === 'all-categories') {
+      if (targetCat && targetCat._id === sourceCat._id) {
+        const dupSelf = await window.hypeConfirm({
+          title: 'Duplicate Category',
+          message: `Duplicate "${sourceCat.name}" at Top-Level (L1)?`,
+          confirmText: 'Duplicate Here',
+          isDanger: false,
+        });
+        if (!dupSelf) return;
+        await executeCategoryDuplicate(sourceCat._id, null, sourceCat.childCount > 0);
+        return;
+      }
+
+      const nextLevel = targetLevel + 1;
+      const canIncludeKids = sourceCat.childCount > 0 && nextLevel + (sourceCat.subtreeDepth || 0) <= 3;
+      await executeCategoryDuplicate(sourceCat._id, targetCat ? targetCat._id : null, canIncludeKids);
+      return;
+    }
+
+    // Dragging inside the tree opens our custom dark Move vs. Duplicate modal
+    if (targetCat && targetCat._id === sourceCat._id) return;
+
+    const choice = await showDropActionModal(sourceCat, targetCat);
+    if (!choice || choice.action === 'cancel') return;
+
+    if (choice.action === 'move') {
+      await executeCategoryMove(sourceCat._id, targetCat ? targetCat._id : null);
+    } else if (choice.action === 'duplicate') {
+      await executeCategoryDuplicate(
+        sourceCat._id,
+        targetCat ? targetCat._id : null,
+        Boolean(choice.includeChildren)
+      );
+    }
+  }
+
+  function showDropActionModal(sourceCat, targetCat) {
+    return new Promise((resolve) => {
+      const existing = document.getElementById('hypeCustomModalBackdrop');
+      if (existing) existing.remove();
+
+      const targetLevel = targetCat ? (targetCat.level || 1) : 0;
+      const nextLevel = targetLevel + 1;
+      const subtreeDepth = sourceCat.subtreeDepth || 0;
+      const targetParentId = targetCat ? targetCat._id : null;
+
+      const isAlreadyHere = (sourceCat.parent || null) === targetParentId;
+      const isCircular = Boolean(targetCat && (targetCat.ancestors || []).includes(sourceCat._id));
+      const moveExceedsDepth = nextLevel + subtreeDepth > 3;
+      const moveDisabled = isAlreadyHere || isCircular || moveExceedsDepth;
+
+      let moveDisabledReason = '';
+      if (isAlreadyHere) moveDisabledReason = 'Already in this parent';
+      else if (isCircular) moveDisabledReason = 'Cannot move into its own descendant';
+      else if (moveExceedsDepth) moveDisabledReason = `Subtree depth would exceed L3`;
+
+      const canIncludeChildren = sourceCat.childCount > 0 && nextLevel + subtreeDepth <= 3;
+      const hasChildren = sourceCat.childCount > 0;
+      const dupCircular = Boolean(targetCat && (targetCat.ancestors || []).includes(sourceCat._id));
+      const targetLabel = targetCat ? `"${targetCat.name}" (L${targetLevel})` : 'Top-Level (L1)';
+
+      const backdrop = document.createElement('div');
+      backdrop.id = 'hypeCustomModalBackdrop';
+      backdrop.className = 'hype-modal-backdrop';
+
+      const dialog = document.createElement('div');
+      dialog.className = 'hype-modal-dialog';
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+
+      const childToggleHtml = hasChildren
+        ? `<label class="hype-drop-choice-options">
+            <input type="checkbox" id="hypeDropIncludeChildren" ${canIncludeChildren && !dupCircular ? 'checked' : ''} ${!canIncludeChildren || dupCircular ? 'disabled' : ''}>
+            <span>Include child categories when duplicating (${sourceCat.childCount})${(!canIncludeChildren || dupCircular) ? ' &mdash; disabled (depth/nesting limit)' : ''}</span>
+          </label>`
+        : '';
+
+      const moveHintHtml = moveDisabledReason
+        ? `<div style="margin-top:8px; font-size:12px; color:#FCA5A5;">Move unavailable: ${escapeHtml(moveDisabledReason)}. You can still Duplicate here.</div>`
+        : '';
+
+      dialog.innerHTML = `
+        <div class="hype-modal-header">
+          <div class="hype-modal-icon-badge" style="background: rgba(255, 234, 189, 0.14); border: 1px solid rgba(255, 234, 189, 0.35);">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"></polyline><polyline points="9 5 12 2 15 5"></polyline><polyline points="15 19 12 22 9 19"></polyline><polyline points="19 9 22 12 19 15"></polyline><line x1="2" y1="12" x2="22" y2="12"></line><line x1="12" y1="2" x2="12" y2="22"></line></svg>
+          </div>
+          <button type="button" class="hype-modal-close-btn" id="hypeDropCloseX" title="Cancel">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+        <div class="hype-modal-body">
+          <h3 class="hype-modal-title">Move or Duplicate "${escapeHtml(sourceCat.name)}"</h3>
+          <p class="hype-modal-message">Destination: <strong>${escapeHtml(targetLabel)}</strong><br>Existing products remain safely linked to their categories.</p>
+          ${childToggleHtml}
+          ${moveHintHtml}
+        </div>
+        <div class="hype-modal-footer hype-modal-footer-triple">
+          <button type="button" class="hype-btn-modal-cancel" id="hypeDropCancelBtn">Cancel</button>
+          <button type="button" class="hype-btn-modal-secondary" id="hypeDropDupBtn">Duplicate here</button>
+          <button type="button" class="hype-btn-modal-confirm gold" id="hypeDropMoveBtn" ${moveDisabled ? `disabled title="${escapeHtml(moveDisabledReason)}"` : ''}>Move here</button>
+        </div>
+      `;
+
+      backdrop.appendChild(dialog);
+      document.body.appendChild(backdrop);
+      document.body.style.overflow = 'hidden';
+
+      requestAnimationFrame(() => {
+        backdrop.classList.add('active');
+        dialog.classList.add('active');
+      });
+
+      function finish(result) {
+        window.removeEventListener('keydown', onKey);
+        backdrop.classList.remove('active');
+        dialog.classList.remove('active');
+        document.body.style.overflow = '';
+        setTimeout(() => backdrop.remove(), 220);
+        resolve(result);
+      }
+
+      function onKey(e) {
+        if (e.key === 'Escape') finish({ action: 'cancel' });
+      }
+      window.addEventListener('keydown', onKey);
+
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) finish({ action: 'cancel' });
+      });
+
+      dialog.querySelector('#hypeDropCloseX').addEventListener('click', () => finish({ action: 'cancel' }));
+      dialog.querySelector('#hypeDropCancelBtn').addEventListener('click', () => finish({ action: 'cancel' }));
+      dialog.querySelector('#hypeDropDupBtn').addEventListener('click', () => {
+        const chk = dialog.querySelector('#hypeDropIncludeChildren');
+        finish({ action: 'duplicate', includeChildren: Boolean(chk && chk.checked) });
+      });
+      dialog.querySelector('#hypeDropMoveBtn').addEventListener('click', () => {
+        if (!moveDisabled) finish({ action: 'move' });
+      });
+    });
+  }
+
+  async function executeCategoryMove(sourceId, targetParentId) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories/${sourceId}/move`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ targetParentId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to move category.');
+      }
+      if (targetParentId) state.collapsedIds.delete(targetParentId);
+      showToast(data.message || 'Category moved successfully!');
+      await loadCategories();
+    } catch (err) {
+      console.warn('[MOVE CATEGORY ERROR]:', err);
+      showToast(err.message || 'Error moving category.', 'error');
+    }
+  }
+
+  async function executeCategoryDuplicate(sourceId, targetParentId, includeChildren = true) {
+    try {
+      const res = await fetch(`${API_BASE}/admin/categories/${sourceId}/duplicate`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ targetParentId, includeChildren }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to duplicate category.');
+      }
+      if (targetParentId) state.collapsedIds.delete(targetParentId);
+      showToast(data.message || 'Category duplicated successfully!');
+      await loadCategories();
+    } catch (err) {
+      console.warn('[DUPLICATE CATEGORY ERROR]:', err);
+      showToast(err.message || 'Error duplicating category.', 'error');
+    }
+  }
+
+  // Copy & Paste Clipboard Operations
+  function copyCategory(id) {
+    const cat = state.categories.find((c) => c._id === id);
+    if (!cat) return;
+    state.clipboard = {
+      sourceId: cat._id,
+      name: cat.name,
+      level: cat.level || 1,
+      childCount: cat.childCount || 0,
+      subtreeDepth: cat.subtreeDepth || 0,
+      includeChildren: (cat.childCount || 0) > 0,
+    };
+    saveClipboardToStorage(state.clipboard);
+    renderCategoriesTable();
+    renderClipboardBar();
+    showToast(`Copied "${cat.name}" (L${state.clipboard.level}) — click "Paste Inside" on any target row.`);
+  }
+
+  function clearClipboard() {
+    state.clipboard = null;
+    saveClipboardToStorage(null);
+    renderCategoriesTable();
+    renderClipboardBar();
+  }
+
+  function toggleClipboardIncludeChildren(checked) {
+    if (!state.clipboard) return;
+    state.clipboard.includeChildren = Boolean(checked);
+    saveClipboardToStorage(state.clipboard);
+    renderCategoriesTable();
+    renderClipboardBar();
+  }
+
+  async function pasteIntoCategory(targetParentId) {
+    if (!state.clipboard) return;
+    await executeCategoryDuplicate(
+      state.clipboard.sourceId,
+      targetParentId,
+      Boolean(state.clipboard.includeChildren)
+    );
+  }
+
+  async function pasteAsTopLevel() {
+    if (!state.clipboard) return;
+    await executeCategoryDuplicate(
+      state.clipboard.sourceId,
+      null,
+      Boolean(state.clipboard.includeChildren)
+    );
+  }
+
+  function renderClipboardBar() {
+    const bar = document.getElementById('catClipboardBar');
+    if (!bar) return;
+
+    const clip = state.clipboard;
+    if (!clip) {
+      bar.style.display = 'none';
+      bar.innerHTML = '';
+      return;
+    }
+
+    const childToggle = clip.childCount > 0
+      ? `<label class="cat-clipboard-toggle">
+          <input type="checkbox" ${clip.includeChildren ? 'checked' : ''} onchange="window.CategoriesAdmin.toggleClipboardIncludeChildren(this.checked)">
+          <span>Include children (${clip.childCount})</span>
+        </label>`
+      : '';
+
+    bar.style.display = 'flex';
+    bar.innerHTML = `
+      <div class="cat-clipboard-info">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFEABD" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        <span>Copied: <strong>${escapeHtml(clip.name)}</strong> <span class="cat-level-tag cat-level-tag-l${clip.level}">L${clip.level}</span></span>
+      </div>
+      ${childToggle}
+      <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+        <button type="button" class="btn-glass cat-act-btn cat-act-paste" onclick="window.CategoriesAdmin.pasteAsTopLevel()">Paste as Top-Level (L1)</button>
+        <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.clearClipboard()" title="Clear clipboard" aria-label="Clear clipboard">&times;</button>
+      </div>
+    `;
+  }
+
+  // ==========================================================================
+  // 12. DELETE CATEGORY WITH PRODUCT ASSIGNMENT SAFEGUARD
   // ==========================================================================
   async function deleteCategory(id) {
     const cat = state.categories.find((c) => c._id === id);
@@ -1384,5 +2063,12 @@
     addChildCategory,
     toggleCollapseCategory,
     expandParentAndShow,
+    moveAllCatsDraftItem,
+    toggleAllCatsDraftItem,
+    copyCategory,
+    pasteIntoCategory,
+    pasteAsTopLevel,
+    clearClipboard,
+    toggleClipboardIncludeChildren,
   };
 })();

@@ -47,6 +47,14 @@ const categorySchema = new mongoose.Schema(
       type: Number,
       default: 99,
     },
+    showInAllCategories: {
+      type: Boolean,
+      default: true,
+    },
+    allCategoriesOrder: {
+      type: Number,
+      default: 999,
+    },
     isActive: {
       type: Boolean,
       default: true,
@@ -84,6 +92,7 @@ categorySchema.index({ parent: 1, displayOrder: 1 });
 categorySchema.index({ level: 1, isActive: 1 });
 categorySchema.index({ ancestors: 1 });
 categorySchema.index({ showInDesktopNav: 1, desktopNavOrder: 1 });
+categorySchema.index({ showInAllCategories: 1, allCategoriesOrder: 1 });
 categorySchema.index({ isActive: 1 });
 
 let _legacyNameIndexChecked = false;

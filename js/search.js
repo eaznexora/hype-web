@@ -2756,6 +2756,17 @@ async function initStorefrontCategories() {
         ? categoriesData.desktopNav.map((c) => treeNodeById.get(String(c._id)) || c)
         : categoryTree.filter((c) => c.showInDesktopNav).slice(0, 6);
 
+    const allCategoriesMenuTree = Array.isArray(categoriesData.allCategoriesNav)
+        ? categoriesData.allCategoriesNav.map((c) => treeNodeById.get(String(c._id)) || c)
+        : categoryTree
+            .filter((c) => c.showInAllCategories !== false)
+            .sort((a, b) => {
+                const oa = Number.isFinite(Number(a.allCategoriesOrder)) ? Number(a.allCategoriesOrder) : 999;
+                const ob = Number.isFinite(Number(b.allCategoriesOrder)) ? Number(b.allCategoriesOrder) : 999;
+                if (oa !== ob) return oa - ob;
+                return String(a.name || '').localeCompare(String(b.name || ''));
+            });
+
     const currentPath = window.location.pathname.toLowerCase();
     const isHome = currentPath.endsWith('index.html') || currentPath.endsWith('/') || currentPath === '' || currentPath.endsWith('/pages/') || currentPath.endsWith('/pages/index.html');
     const isCategoriesPage = currentPath.endsWith('categories.html');
@@ -2822,8 +2833,16 @@ async function initStorefrontCategories() {
         const isAllCategoriesActive = isCategoriesPage && (!currentCatSlug || currentCatSlug === 'all');
 
         const buildAllCatsMegaDropdown = () => {
-            if (categoryTree.length === 0) return '';
-            const itemsHtml = categoryTree.map((l1) => {
+            if (allCategoriesMenuTree.length === 0) {
+                return `
+                    <div class="hype-cat-dropdown" role="menu">
+                        <a href="${categoriesPageUrl}" class="hype-dropdown-all-link" data-nav-cat="all">
+                            <span>ALL PRODUCTS</span><span>&rsaquo;</span>
+                        </a>
+                    </div>
+                `;
+            }
+            const itemsHtml = allCategoriesMenuTree.map((l1) => {
                 const l2Kids = Array.isArray(l1.children) ? l1.children : [];
                 const flyoutHtml = l2Kids.length > 0
                     ? `<div class="hype-flyout-panel">
