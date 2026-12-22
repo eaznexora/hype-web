@@ -6,7 +6,7 @@ const cardSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: 1,
-      max: 4,
+      max: 6,
     },
     image: {
       type: String,
@@ -39,13 +39,18 @@ const attentionBannerSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Mobile background image is required'],
     },
+    layoutVariant: {
+      type: String,
+      enum: ['4-card', '6-image'],
+      default: '4-card',
+    },
     cards: {
       type: [cardSchema],
       validate: {
         validator: function (val) {
-          return Array.isArray(val) && val.length === 4;
+          return Array.isArray(val) && (val.length === 4 || val.length === 6);
         },
-        message: 'Attention banners must contain exactly 4 cards.',
+        message: 'Attention banners must contain 4 or 6 cards.',
       },
       required: true,
     },

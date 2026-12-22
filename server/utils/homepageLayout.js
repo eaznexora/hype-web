@@ -47,7 +47,7 @@ async function buildLiveHomepageBlocks() {
       ];
 
   const secBySlot = new Map(secDocs.map((s) => [Number(s.slotNumber), s]));
-  const effectiveSections = [1, 2, 3, 4].map((slot) => {
+  const baseSections = [1, 2, 3, 4].map((slot) => {
     const dbSec = secBySlot.get(slot);
     if (dbSec) return dbSec;
     const def = DEFAULT_SECTION_TITLES[slot];
@@ -58,8 +58,12 @@ async function buildLiveHomepageBlocks() {
       categorySlug: def.categorySlug,
       maxItems: 6,
       isActive: true,
+      isCustom: false,
     };
   });
+  const customSections = secDocs
+    .filter((s) => Number(s.slotNumber) > 4)
+    .sort((a, b) => Number(a.slotNumber) - Number(b.slotNumber));
 
   const blocks = [];
 
@@ -100,30 +104,34 @@ async function buildLiveHomepageBlocks() {
     meta: `${promoBanners.length || 4} Mini Promo Cards`,
   });
 
-  const makeAttBlock = (banner) => {
+  const makeAttBlock = (banner, idx = 0) => {
     const attId = String(banner._id);
-    const cardImgs = Array.isArray(banner.cards)
-      ? banner.cards.map((c) => c && c.image).filter(Boolean).slice(0, 4)
-      : [];
+    const cardList = Array.isArray(banner.cards) ? banner.cards : [];
+    const variant = banner.layoutVariant === '6-image' || cardList.length === 6 ? '6-image' : '4-card';
+    const cardImgs = cardList.map((c) => c && c.image).filter(Boolean).slice(0, 6);
     const bgOrTitle = banner.desktopBgImage || banner.titleImage || cardImgs[0] || '';
+    const isCustomAtt = attId !== 'default-fresh-drops' && (variant === '6-image' || idx >= 3 || Boolean(banner.isCustom));
     return {
       key: `attention-banner-${attId}`,
       type: 'attention-banner',
-      label: banner.name || 'Attention Banner',
-      bannerType: '',
+      label: banner.name || (variant === '6-image' ? '6-Image Showcase Banner' : 'Attention Banner'),
+      bannerType: variant,
+      layoutVariant: variant,
       slotNumber: null,
       attentionBannerId: attId,
       isVisible: banner.isActive !== false,
+      isCustom: isCustomAtt,
       editUrl: 'attention-banners.html',
       previewImage: bgOrTitle,
-      previewImages: cardImgs.length > 0 ? cardImgs : (bgOrTitle ? [bgOrTitle] : []),
-      meta: `${Array.isArray(banner.cards) ? banner.cards.length : 4} Card Showcase`,
+      previewImages: cardImgs.length > 0 ? cardImgs.slice(0, 4) : (bgOrTitle ? [bgOrTitle] : []),
+      meta: `${cardList.length || (variant === '6-image' ? 6 : 4)} Card Showcase (${variant})`,
     };
   };
 
   const makeSecBlock = (sec) => {
     const slot = Number(sec.slotNumber);
     const maxItems = Number(sec.maxItems) || 6;
+    const isCustomSec = slot > 4 || Boolean(sec.isCustom);
     let filterSummary = 'Latest Drops';
     if (sec.filterType === 'category' && sec.categorySlug) {
       filterSummary = `Category: ${sec.categorySlug}`;
@@ -141,6 +149,11 @@ async function buildLiveHomepageBlocks() {
       slotNumber: slot,
       attentionBannerId: '',
       isVisible: sec.isActive !== false,
+      isCustom: isCustomSec,
+      filterType: sec.filterType || 'latest',
+      categorySlug: sec.categorySlug || '',
+      maxItems,
+      viewAllUrl: sec.viewAllUrl || 'categories.html',
       editUrl: 'homepage-sections.html',
       previewImage: '',
       previewImages: [],
@@ -148,17 +161,18 @@ async function buildLiveHomepageBlocks() {
     };
   };
 
-  // Match current storefront interleaving order: Att0, Sec1, Att1, Sec2, Att2, Sec3, Sec4, Att3+
-  if (effectiveAtt[0]) blocks.push(makeAttBlock(effectiveAtt[0]));
-  if (effectiveSections[0]) blocks.push(makeSecBlock(effectiveSections[0]));
-  if (effectiveAtt[1]) blocks.push(makeAttBlock(effectiveAtt[1]));
-  if (effectiveSections[1]) blocks.push(makeSecBlock(effectiveSections[1]));
-  if (effectiveAtt[2]) blocks.push(makeAttBlock(effectiveAtt[2]));
-  if (effectiveSections[2]) blocks.push(makeSecBlock(effectiveSections[2]));
-  if (effectiveSections[3]) blocks.push(makeSecBlock(effectiveSections[3]));
+  // Match current storefront interleaving order: Att0, Sec1, Att1, Sec2, Att2, Sec3, Sec4, Att3+, CustomSecs
+  if (effectiveAtt[0]) blocks.push(makeAttBlock(effectiveAtt[0], 0));
+  if (baseSections[0]) blocks.push(makeSecBlock(baseSections[0]));
+  if (effectiveAtt[1]) blocks.push(makeAttBlock(effectiveAtt[1], 1));
+  if (baseSections[1]) blocks.push(makeSecBlock(baseSections[1]));
+  if (effectiveAtt[2]) blocks.push(makeAttBlock(effectiveAtt[2], 2));
+  if (baseSections[2]) blocks.push(makeSecBlock(baseSections[2]));
+  if (baseSections[3]) blocks.push(makeSecBlock(baseSections[3]));
   if (effectiveAtt.length > 3) {
-    effectiveAtt.slice(3).forEach((extra) => blocks.push(makeAttBlock(extra)));
+    effectiveAtt.slice(3).forEach((extra, i) => blocks.push(makeAttBlock(extra, i + 3)));
   }
+  customSections.forEach((extraSec) => blocks.push(makeSecBlock(extraSec)));
 
   return blocks.map((b, idx) => ({ ...b, order: idx }));
 }
@@ -185,9 +199,33 @@ async function resolveHomepageLayout(savedLayout = []) {
   for (const savedItem of sortedSaved) {
     if (!savedItem || !savedItem.key) continue;
     const key = String(savedItem.key).trim();
+    if (seen.has(key)) continue;
+
+    // Custom hero-carousel / promo-grid blocks stored directly on homepageLayout
+    if (savedItem.isCustom && (savedItem.type === 'hero-carousel' || savedItem.type === 'promo-grid') && savedItem.customConfig) {
+      seen.add(key);
+      const cfg = savedItem.customConfig || {};
+      const promoCards = Array.isArray(cfg.cards) ? cfg.cards.map((c) => c && c.image).filter(Boolean).slice(0, 4) : [];
+      merged.push({
+        key,
+        type: savedItem.type,
+        label: savedItem.label || (savedItem.type === 'hero-carousel' ? 'Custom Hero Banner' : 'Custom 4-Card Promo'),
+        bannerType: savedItem.bannerType || '',
+        slotNumber: null,
+        attentionBannerId: '',
+        isVisible: savedItem.isVisible !== false,
+        isCustom: true,
+        customConfig: cfg,
+        editUrl: '',
+        previewImage: savedItem.type === 'hero-carousel' ? (cfg.desktopImage || cfg.mobileImage || '') : (promoCards[0] || ''),
+        previewImages: savedItem.type === 'hero-carousel' ? [cfg.desktopImage || cfg.mobileImage].filter(Boolean) : promoCards,
+        meta: savedItem.type === 'hero-carousel' ? 'Custom Big Banner' : `${promoCards.length || 4} Custom Promo Cards`,
+      });
+      continue;
+    }
+
     const liveMatch = liveByKey.get(key);
     if (!liveMatch) continue; // Deleted banner drops cleanly
-    if (seen.has(key)) continue;
     seen.add(key);
 
     merged.push({

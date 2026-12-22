@@ -4146,21 +4146,23 @@ async function initHomepageAlternatingFlow() {
 
     function buildAttentionBannerNode(banner) {
         const section = document.createElement('section');
-        section.className = 'fresh-drops-section has-dynamic-bg hype-section-fade-in';
+        const cardList = Array.isArray(banner.cards) ? banner.cards.filter((c) => c && c.image) : [];
+        const isSix = banner.layoutVariant === '6-image' || cardList.length === 6;
+        section.className = `fresh-drops-section has-dynamic-bg hype-section-fade-in${isSix ? ' is-six-showcase' : ''}`;
         section.setAttribute('data-attention-banner-id', banner._id || '');
 
         const desktopBg = formatAsset(banner.desktopBgImage || 'assets/images/banners/freshdrop-background.jpg');
         const mobileBg = formatAsset(banner.mobileBgImage || banner.desktopBgImage || 'assets/images/banners/freshdrop-background.jpg');
         const titleImg = formatAsset(banner.titleImage || 'assets/images/FRESHDROP.png');
 
-        const cards = (banner.cards || []).slice(0, 4);
+        const cards = cardList.slice(0, isSix ? 6 : 4);
         const cardsHtml = cards
             .map((card) => {
-                const cardImg = formatAsset(card.image || `assets/images/fd-${card.slot || 1}.png`);
+                const cardImg = formatAsset(card.image || `assets/images/fd-${((card.slot || 1) - 1) % 4 + 1}.png`);
                 const redirect = formatRedirect(card.redirectUrl || 'categories.html');
                 return `
                     <a href="${redirect}" class="fresh-drop-card" title="${escapeHtml(banner.name)} - Slot ${card.slot}">
-                        <img src="${cardImg}" onerror="this.src='${prefix}assets/images/fd-${card.slot || 1}.png'" alt="${escapeHtml(banner.name)} Card ${card.slot}" class="fresh-drop-img">
+                        <img src="${cardImg}" onerror="this.src='${prefix}assets/images/fd-${((card.slot || 1) - 1) % 4 + 1}.png'" alt="${escapeHtml(banner.name)} Card ${card.slot}" class="fresh-drop-img">
                     </a>
                 `;
             })
@@ -4174,10 +4176,50 @@ async function initHomepageAlternatingFlow() {
             <div class="fresh-drops-header">
                 <img src="${titleImg}" onerror="this.src='${prefix}assets/images/FRESHDROP.png'" alt="${escapeHtml(banner.name)}" class="fresh-drops-title-img">
             </div>
-            <div class="fresh-drops-grid">
+            <div class="fresh-drops-grid${isSix ? ' fresh-drops-grid-6' : ''}">
                 ${cardsHtml}
             </div>
         `;
+        return section;
+    }
+
+    function buildCustomHeroNode(item) {
+        const cfg = (item && item.customConfig) || {};
+        const dImg = formatAsset(cfg.desktopImage || cfg.mobileImage || 'assets/images/banners/hero-1.png');
+        const mImg = formatAsset(cfg.mobileImage || cfg.desktopImage || 'assets/images/banners/hero-1.png');
+        const href = formatRedirect(cfg.redirectUrl || 'categories.html');
+        const section = document.createElement('section');
+        section.className = 'hero-carousel-section hype-section-fade-in';
+        section.setAttribute('data-custom-hero', item.key || '');
+        section.innerHTML = `
+            <a href="${href}" class="hero-slide" style="display:block; width:100%; border-radius:20px; overflow:hidden;">
+                <picture>
+                    <source media="(min-width: 1024px)" srcset="${dImg}">
+                    <img src="${mImg}" alt="${escapeHtml(item.label || 'Featured Banner')}" style="width:100%; height:auto; display:block; object-fit:cover;">
+                </picture>
+            </a>
+        `;
+        return section;
+    }
+
+    function buildCustomPromoNode(item) {
+        const cfg = (item && item.customConfig) || {};
+        const cards = Array.isArray(cfg.cards) ? cfg.cards.slice(0, 4) : [];
+        if (cards.length === 0) return null;
+        const section = document.createElement('section');
+        section.className = 'categories-grid-2x2 hype-section-fade-in';
+        section.setAttribute('data-custom-promo', item.key || '');
+        section.innerHTML = cards
+            .map((card, i) => {
+                const imgSrc = formatAsset(card.image || `assets/images/categories/men${(i % 2) + 1}.png`);
+                const href = formatRedirect(card.redirectUrl || 'categories.html');
+                return `
+                    <a href="${href}" class="category-card-wrapper">
+                        <img src="${imgSrc}" alt="${escapeHtml(card.label || item.label || 'Promo')}" class="category-card-img">
+                    </a>
+                `;
+            })
+            .join('');
         return section;
     }
 
@@ -4328,8 +4370,8 @@ async function initHomepageAlternatingFlow() {
         const dynamicFlowEl = document.getElementById('homepageDynamicFlow');
         const footerMount = document.getElementById('hypeFooterMount');
 
-        // Remove old static, skeleton, or previously hydrated attention and product sections
-        mainWrapper.querySelectorAll('.hype-homepage-skeleton, .fresh-drops-section, .products-section').forEach((el) => el.remove());
+        // Remove old static, skeleton, or previously hydrated dynamic sections
+        mainWrapper.querySelectorAll('.hype-homepage-skeleton, .fresh-drops-section, .products-section, .hero-carousel-section[data-custom-hero], .categories-grid-2x2[data-custom-promo]').forEach((el) => el.remove());
 
         if (hasCustomLayout) {
             const activeAttNodes = new Map();
@@ -4348,15 +4390,16 @@ async function initHomepageAlternatingFlow() {
 
             const activeSecNodes = new Map();
             const activeSecOrder = [];
-            [1, 2, 3, 4].forEach((slot) => {
-                if (!secMap.has(slot)) return;
-                const node = buildProductSectionNode(secMap.get(slot));
-                if (node) {
-                    const secKey = `product-section-${slot}`;
-                    activeSecNodes.set(secKey, node);
-                    activeSecOrder.push(secKey);
-                }
-            });
+            [...secMap.keys()]
+                .sort((a, b) => a - b)
+                .forEach((slot) => {
+                    const node = buildProductSectionNode(secMap.get(slot));
+                    if (node) {
+                        const secKey = `product-section-${slot}`;
+                        activeSecNodes.set(secKey, node);
+                        activeSecOrder.push(secKey);
+                    }
+                });
 
             const fragment = document.createDocumentFragment();
             const consumedKeys = new Set();
@@ -4368,7 +4411,7 @@ async function initHomepageAlternatingFlow() {
                 const visible = item.isVisible !== false;
                 consumedKeys.add(key);
 
-                if (item.type === 'hero-carousel' || key === 'hero-carousel') {
+                if (key === 'hero-carousel') {
                     if (heroSection) {
                         heroSection.classList.toggle('hype-layout-hidden', !visible);
                         if (!visible) heroSection.setAttribute('data-layout-hidden', 'true');
@@ -4380,7 +4423,7 @@ async function initHomepageAlternatingFlow() {
                     return;
                 }
 
-                if (item.type === 'promo-grid' || key === 'promo-grid') {
+                if (key === 'promo-grid') {
                     if (promoRow) {
                         promoRow.classList.toggle('hype-layout-hidden', !visible);
                         if (!visible) promoRow.setAttribute('data-layout-hidden', 'true');
@@ -4394,7 +4437,13 @@ async function initHomepageAlternatingFlow() {
 
                 if (!visible) return;
 
-                if (item.type === 'attention-banner' && activeAttNodes.has(key)) {
+                if (item.type === 'hero-carousel' && item.isCustom && item.customConfig) {
+                    const customHero = buildCustomHeroNode(item);
+                    if (customHero) fragment.appendChild(customHero);
+                } else if (item.type === 'promo-grid' && item.isCustom && item.customConfig) {
+                    const customPromo = buildCustomPromoNode(item);
+                    if (customPromo) fragment.appendChild(customPromo);
+                } else if (item.type === 'attention-banner' && activeAttNodes.has(key)) {
                     fragment.appendChild(activeAttNodes.get(key));
                 } else if (item.type === 'product-section' && activeSecNodes.has(key)) {
                     fragment.appendChild(activeSecNodes.get(key));
@@ -4466,6 +4515,13 @@ async function initHomepageAlternatingFlow() {
                     }
                 });
             }
+            [...secMap.keys()]
+                .filter((s) => s > 4)
+                .sort((a, b) => a - b)
+                .forEach((extraSlot) => {
+                    const node = buildProductSectionNode(secMap.get(extraSlot));
+                    if (node) fragment.appendChild(node);
+                });
 
             if (dynamicFlowEl) {
                 dynamicFlowEl.style.display = '';

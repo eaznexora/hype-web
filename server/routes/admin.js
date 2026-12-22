@@ -2139,6 +2139,51 @@ router.delete('/products/:id', async (req, res) => {
 });
 
 /**
+ * GET /api/admin/products/search?q=<query>&limit=20
+ * Fast lightweight product search for manual product picker in Homepage Sections & Layout Builder.
+ * MUST be defined before GET /products/:id
+ */
+router.get('/products/search', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 40);
+    const filter = { isActive: { $ne: false } };
+
+    if (q) {
+      const safe = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { name: { $regex: safe, $options: 'i' } },
+        { slug: { $regex: safe, $options: 'i' } },
+      ];
+    }
+
+    const docs = await Product.find(filter, 'name slug price originalPrice images badge category')
+      .populate('category', 'name slug')
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    const products = docs.map((p) => ({
+      _id: String(p._id),
+      name: p.name,
+      slug: p.slug,
+      price: Number(p.price || 0),
+      sellingPrice: Number(p.price || 0),
+      originalPrice: p.originalPrice ? Number(p.originalPrice) : null,
+      image: Array.isArray(p.images) && p.images[0] ? p.images[0] : '',
+      images: Array.isArray(p.images) ? p.images : [],
+      badge: p.badge || '',
+      categoryName: p.category && p.category.name ? p.category.name : '',
+    }));
+
+    return res.json({ success: true, count: products.length, products });
+  } catch (error) {
+    console.error('[ADMIN PRODUCT SEARCH ERROR]:', error);
+    return res.status(500).json({ success: false, error: 'Failed to search products.' });
+  }
+});
+
+/**
  * GET /api/admin/products/:id
  * Retrieve a single product by ID
  */
@@ -3973,6 +4018,8 @@ const attentionBannerUploadFields = uploadAttentionBanner.fields([
   { name: 'card2Image', maxCount: 1 },
   { name: 'card3Image', maxCount: 1 },
   { name: 'card4Image', maxCount: 1 },
+  { name: 'card5Image', maxCount: 1 },
+  { name: 'card6Image', maxCount: 1 },
 ]);
 
 // GET /api/admin/attention-banners — List all Attention Banners
@@ -4044,13 +4091,16 @@ router.get('/attention-banners/:id', async (req, res, next) => {
   }
 });
 
-// POST /api/admin/attention-banners — Create new Attention Banner
+// POST /api/admin/attention-banners — Create new Attention Banner (supports 4-card & 6-image variants)
 router.post('/attention-banners', attentionBannerUploadFields, async (req, res, next) => {
   try {
-    const { name, displayOrder, isActive } = req.body;
+    const { name, displayOrder, isActive, layoutVariant, addToLayout } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, error: 'Banner section name is required.' });
     }
+
+    const variant = layoutVariant === '6-image' ? '6-image' : '4-card';
+    const cardSlots = variant === '6-image' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4];
 
     const titlePath = req.files && req.files.titleImage && req.files.titleImage[0]
       ? `assets/images/banners/${req.files.titleImage[0].filename}`
@@ -4064,11 +4114,12 @@ router.post('/attention-banners', attentionBannerUploadFields, async (req, res, 
       ? `assets/images/banners/${req.files.mobileBgImage[0].filename}`
       : (req.body.mobileBgImage || 'assets/images/banners/freshdrop-background.jpg');
 
-    const cards = [1, 2, 3, 4].map((slot) => {
+    const cards = cardSlots.map((slot) => {
       const fileKey = `card${slot}Image`;
+      const fallbackSlot = ((slot - 1) % 4) + 1;
       const image = req.files && req.files[fileKey] && req.files[fileKey][0]
         ? `assets/images/banners/${req.files[fileKey][0].filename}`
-        : (req.body[fileKey] || `assets/images/fd-${slot}.png`);
+        : (req.body[fileKey] || `assets/images/fd-${fallbackSlot}.png`);
       const redirectInput = req.body[`card${slot}RedirectUrl`] || req.body[`card${slot}Url`];
       return {
         slot,
@@ -4079,20 +4130,40 @@ router.post('/attention-banners', attentionBannerUploadFields, async (req, res, 
 
     const banner = new AttentionBanner({
       name: name.trim(),
+      layoutVariant: variant,
       titleImage: titlePath,
       desktopBgImage: desktopBgPath,
       mobileBgImage: mobileBgPath,
       cards,
       displayOrder: parseInt(displayOrder, 10) || 1,
-      isActive: isActive === true || isActive === 'true',
+      isActive: isActive !== false && isActive !== 'false',
     });
 
     await banner.save();
 
+    const layoutKey = `attention-banner-${String(banner._id)}`;
+    if (addToLayout === true || addToLayout === 'true') {
+      const settings = await SiteSettings.getSingleton();
+      if (Array.isArray(settings.homepageLayout) && settings.homepageLayout.length > 0) {
+        settings.homepageLayout.push({
+          key: layoutKey,
+          type: 'attention-banner',
+          label: banner.name,
+          order: settings.homepageLayout.length,
+          isVisible: banner.isActive !== false,
+          attentionBannerId: String(banner._id),
+          bannerType: variant,
+          isCustom: true,
+        });
+        await settings.save();
+      }
+    }
+
     res.status(201).json({
       success: true,
-      message: `Attention Banner "${banner.name}" created successfully.`,
+      message: `${variant === '6-image' ? '6-Image Showcase Banner' : 'Attention Banner'} "${banner.name}" created successfully.`,
       data: banner,
+      layoutKey,
     });
   } catch (error) {
     next(error);
@@ -4127,10 +4198,14 @@ router.put('/attention-banners/:id', attentionBannerUploadFields, async (req, re
       return res.status(404).json({ success: false, error: 'Attention Banner not found.' });
     }
 
-    const { name, displayOrder, isActive } = req.body;
+    const { name, displayOrder, isActive, layoutVariant } = req.body;
     if (name !== undefined) banner.name = name.trim();
     if (displayOrder !== undefined) banner.displayOrder = parseInt(displayOrder, 10) || banner.displayOrder;
     if (isActive !== undefined) banner.isActive = isActive === true || isActive === 'true';
+    const nextVariant = layoutVariant === '6-image' || layoutVariant === '4-card'
+      ? layoutVariant
+      : (banner.layoutVariant === '6-image' || (banner.cards && banner.cards.length === 6) ? '6-image' : '4-card');
+    banner.layoutVariant = nextVariant;
 
     if (req.files && req.files.titleImage && req.files.titleImage[0]) {
       banner.titleImage = `assets/images/banners/${req.files.titleImage[0].filename}`;
@@ -4151,10 +4226,12 @@ router.put('/attention-banners/:id', attentionBannerUploadFields, async (req, re
     }
 
     const existingCardsMap = new Map((banner.cards || []).map((c) => [c.slot, c]));
-    banner.cards = [1, 2, 3, 4].map((slot) => {
+    const slotList = nextVariant === '6-image' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4];
+    banner.cards = slotList.map((slot) => {
       const fileKey = `card${slot}Image`;
       const existingCard = existingCardsMap.get(slot) || {};
-      let image = existingCard.image || `assets/images/fd-${slot}.png`;
+      const fallbackSlot = ((slot - 1) % 4) + 1;
+      let image = existingCard.image || `assets/images/fd-${fallbackSlot}.png`;
 
       if (req.files && req.files[fileKey] && req.files[fileKey][0]) {
         image = `assets/images/banners/${req.files[fileKey][0].filename}`;
@@ -4214,7 +4291,7 @@ router.delete('/attention-banners/:id', async (req, res, next) => {
 // 6. HOMEPAGE PRODUCT SECTIONS (SLOTS 1-4)
 // ==========================================================================
 
-// GET /api/admin/homepage-sections — List all 4 Homepage Product Sections
+// GET /api/admin/homepage-sections — List all 4 default + unlimited custom Homepage Product Sections
 router.get('/homepage-sections', async (req, res, next) => {
   try {
     const defaultSections = [
@@ -4227,6 +4304,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         maxItems: 6,
         viewAllUrl: 'categories.html',
         isActive: true,
+        isCustom: false,
       },
       {
         slotNumber: 2,
@@ -4237,6 +4315,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         maxItems: 6,
         viewAllUrl: 'categories.html',
         isActive: true,
+        isCustom: false,
       },
       {
         slotNumber: 3,
@@ -4247,6 +4326,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         maxItems: 6,
         viewAllUrl: 'categories.html?cat=clothing',
         isActive: true,
+        isCustom: false,
       },
       {
         slotNumber: 4,
@@ -4257,19 +4337,25 @@ router.get('/homepage-sections', async (req, res, next) => {
         maxItems: 6,
         viewAllUrl: 'categories.html',
         isActive: true,
+        isCustom: false,
       },
     ];
 
     const dbSections = await HomepageSection.find()
-      .populate('productIds', 'name slug price images badge')
+      .populate('productIds', 'name slug price originalPrice images badge category')
       .lean();
-    const dbMap = new Map(dbSections.map((s) => [s.slotNumber, s]));
+    const dbMap = new Map(dbSections.map((s) => [Number(s.slotNumber), s]));
 
-    const sections = [1, 2, 3, 4].map((slot) => {
+    const baseSections = [1, 2, 3, 4].map((slot) => {
       const fromDb = dbMap.get(slot);
       if (fromDb) return fromDb;
       return defaultSections[slot - 1];
     });
+    const customSections = dbSections
+      .filter((s) => Number(s.slotNumber) > 4)
+      .sort((a, b) => Number(a.slotNumber) - Number(b.slotNumber));
+
+    const sections = [...baseSections, ...customSections];
 
     res.json({
       success: true,
@@ -4281,14 +4367,118 @@ router.get('/homepage-sections', async (req, res, next) => {
   }
 });
 
-// PUT /api/admin/homepage-sections/:slotNumber — Update Homepage Product Section (1-4)
+// POST /api/admin/homepage-sections — Create a new dynamic Product Grid Row (slot >= 5) and add to layout
+router.post('/homepage-sections', async (req, res, next) => {
+  try {
+    const { title, filterType, categorySlug, productIds, maxItems, viewAllUrl, isActive } = req.body || {};
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({ success: false, error: 'Section title is required.' });
+    }
+
+    const chosenFilter = ['latest', 'trending', 'category', 'manual'].includes(filterType)
+      ? filterType
+      : 'latest';
+
+    const existingAll = await HomepageSection.find({}, 'slotNumber').lean();
+    const maxExistingSlot = existingAll.reduce((m, s) => Math.max(m, Number(s.slotNumber) || 0), 4);
+    const nextSlot = Math.max(5, maxExistingSlot + 1);
+
+    const cleanIds = Array.isArray(productIds)
+      ? productIds.filter((id) => mongoose.Types.ObjectId.isValid(id))
+      : [];
+
+    const created = await HomepageSection.create({
+      slotNumber: nextSlot,
+      isCustom: true,
+      title: String(title).trim(),
+      filterType: chosenFilter,
+      categorySlug: String(categorySlug || '').trim(),
+      productIds: cleanIds,
+      maxItems: Math.min(Math.max(parseInt(maxItems, 10) || 6, 1), 12),
+      viewAllUrl: String(viewAllUrl || 'categories.html').trim() || 'categories.html',
+      isActive: isActive !== false && isActive !== 'false',
+    });
+
+    const populated = await HomepageSection.findById(created._id)
+      .populate('productIds', 'name slug price originalPrice images badge')
+      .lean();
+
+    const settings = await SiteSettings.getSingleton();
+    if (Array.isArray(settings.homepageLayout) && settings.homepageLayout.length > 0) {
+      settings.homepageLayout.push({
+        key: `product-section-${nextSlot}`,
+        type: 'product-section',
+        label: populated.title,
+        order: settings.homepageLayout.length,
+        isVisible: populated.isActive !== false,
+        slotNumber: nextSlot,
+        isCustom: true,
+      });
+      await settings.save();
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: `Product Grid Row "${populated.title}" (Slot #${nextSlot}) created successfully.`,
+      data: populated,
+      layoutKey: `product-section-${nextSlot}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/admin/homepage-sections/:slotOrId — Delete custom Product Grid Row (slot > 4)
+router.delete('/homepage-sections/:slotOrId', async (req, res, next) => {
+  try {
+    const param = String(req.params.slotOrId || '').trim();
+    let section = null;
+    if (/^\d+$/.test(param)) {
+      section = await HomepageSection.findOne({ slotNumber: Number(param) });
+    } else if (mongoose.Types.ObjectId.isValid(param)) {
+      section = await HomepageSection.findById(param);
+    }
+
+    if (!section) {
+      return res.status(404).json({ success: false, error: 'Homepage section not found.' });
+    }
+    if (Number(section.slotNumber) <= 4 && !section.isCustom) {
+      return res.status(400).json({
+        success: false,
+        error: 'Default homepage slots 1-4 cannot be deleted. Hide them using the visibility toggle instead.',
+      });
+    }
+
+    const removedSlot = Number(section.slotNumber);
+    const removedTitle = section.title;
+    await HomepageSection.findByIdAndDelete(section._id);
+
+    const settings = await SiteSettings.getSingleton();
+    if (Array.isArray(settings.homepageLayout) && settings.homepageLayout.length > 0) {
+      const targetKey = `product-section-${removedSlot}`;
+      settings.homepageLayout = settings.homepageLayout
+        .filter((b) => b.key !== targetKey)
+        .map((b, i) => ({ ...(b.toObject ? b.toObject() : b), order: i }));
+      await settings.save();
+    }
+
+    return res.json({
+      success: true,
+      message: `Deleted Product Grid Row "${removedTitle}".`,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /api/admin/homepage-sections/:slotNumber — Update any Homepage Product Section (unlimited slots)
 router.put('/homepage-sections/:slotNumber', async (req, res, next) => {
   try {
     const slotNumber = parseInt(req.params.slotNumber, 10);
-    if (![1, 2, 3, 4].includes(slotNumber)) {
+    if (!Number.isFinite(slotNumber) || slotNumber < 1) {
       return res.status(400).json({
         success: false,
-        error: 'Invalid slotNumber. Must be 1, 2, 3, or 4.',
+        error: 'Invalid slotNumber. Must be a positive integer.',
       });
     }
 
@@ -4391,11 +4581,21 @@ router.put('/homepage-layout', async (req, res, next) => {
       const seenKeys = new Set();
       const sanitized = [];
 
+      const existingCustomByKey = new Map(
+        (settings.homepageLayout || [])
+          .filter((ex) => ex && ex.isCustom)
+          .map((ex) => [ex.key, ex])
+      );
+
       for (const item of rawItems) {
         if (!item || !item.key || !allowedTypes.has(item.type)) continue;
         const key = String(item.key).trim();
         if (!key || seenKeys.has(key)) continue;
         seenKeys.add(key);
+
+        const prevCustom = existingCustomByKey.get(key);
+        const isCustomBlock = Boolean(item.isCustom || (prevCustom && prevCustom.isCustom));
+        const customConfig = item.customConfig !== undefined ? item.customConfig : (prevCustom ? prevCustom.customConfig : null);
 
         sanitized.push({
           key,
@@ -4406,6 +4606,8 @@ router.put('/homepage-layout', async (req, res, next) => {
           attentionBannerId: item.attentionBannerId ? String(item.attentionBannerId).trim() : '',
           bannerType: item.bannerType ? String(item.bannerType).trim() : '',
           slotNumber: item.slotNumber !== undefined && item.slotNumber !== null ? Number(item.slotNumber) : null,
+          isCustom: isCustomBlock,
+          customConfig,
         });
       }
 
@@ -4461,6 +4663,142 @@ router.post('/homepage-layout/reset', async (req, res, next) => {
       success: true,
       message: 'Homepage layout reset to default order.',
       isCustomized: false,
+      homepageLayout: resolved.layout,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const customBlockUploadFields = uploadBanner.fields([
+  { name: 'desktopImage', maxCount: 1 },
+  { name: 'mobileImage', maxCount: 1 },
+  { name: 'card1Image', maxCount: 1 },
+  { name: 'card2Image', maxCount: 1 },
+  { name: 'card3Image', maxCount: 1 },
+  { name: 'card4Image', maxCount: 1 },
+]);
+
+/**
+ * POST /api/admin/homepage-layout/custom-block
+ * Creates a custom Hero Carousel or 4-Card Mini Promo block from the "+ Add Section" modal.
+ */
+router.post('/homepage-layout/custom-block', customBlockUploadFields, async (req, res, next) => {
+  try {
+    const { type, label, redirectUrl } = req.body || {};
+    if (type !== 'hero-carousel' && type !== 'promo-grid') {
+      return res.status(400).json({ success: false, error: 'Unsupported custom block type.' });
+    }
+
+    const settings = await SiteSettings.getSingleton();
+    if (!Array.isArray(settings.homepageLayout) || settings.homepageLayout.length === 0) {
+      const baseLive = await buildLiveHomepageBlocks();
+      settings.homepageLayout = baseLive.map((b, idx) => ({
+        key: b.key,
+        type: b.type,
+        label: b.label || '',
+        order: idx,
+        isVisible: b.isVisible !== false,
+        attentionBannerId: b.attentionBannerId || '',
+        bannerType: b.bannerType || '',
+        slotNumber: b.slotNumber !== undefined && b.slotNumber !== null ? Number(b.slotNumber) : null,
+        isCustom: Boolean(b.isCustom),
+      }));
+    }
+
+    const suffix = Date.now().toString(36);
+    if (type === 'hero-carousel') {
+      const desktopImage = req.files && req.files.desktopImage && req.files.desktopImage[0]
+        ? `assets/images/banners/${req.files.desktopImage[0].filename}`
+        : (req.body.desktopImage || 'assets/images/banners/hero-1.png');
+      const mobileImage = req.files && req.files.mobileImage && req.files.mobileImage[0]
+        ? `assets/images/banners/${req.files.mobileImage[0].filename}`
+        : (req.body.mobileImage || desktopImage);
+      const block = {
+        key: `hero-custom-${suffix}`,
+        type: 'hero-carousel',
+        label: String(label || 'Featured Hero Banner').trim(),
+        order: settings.homepageLayout.length,
+        isVisible: true,
+        bannerType: 'homepage-hero',
+        isCustom: true,
+        customConfig: {
+          desktopImage,
+          mobileImage,
+          redirectUrl: String(redirectUrl || 'categories.html').trim() || 'categories.html',
+        },
+      };
+      settings.homepageLayout.push(block);
+    } else {
+      const cards = [1, 2, 3, 4].map((slot) => {
+        const fileKey = `card${slot}Image`;
+        const image = req.files && req.files[fileKey] && req.files[fileKey][0]
+          ? `assets/images/banners/${req.files[fileKey][0].filename}`
+          : (req.body[fileKey] || `assets/images/categories/men${((slot - 1) % 2) + 1}.png`);
+        const urlInput = req.body[`card${slot}RedirectUrl`];
+        return {
+          slot,
+          image,
+          redirectUrl: urlInput ? String(urlInput).trim() : 'categories.html',
+          label: String(req.body[`card${slot}Label`] || '').trim(),
+        };
+      });
+      const block = {
+        key: `promo-custom-${suffix}`,
+        type: 'promo-grid',
+        label: String(label || '4-Card Mini Promo Banners').trim(),
+        order: settings.homepageLayout.length,
+        isVisible: true,
+        bannerType: 'promo-banner',
+        isCustom: true,
+        customConfig: { cards },
+      };
+      settings.homepageLayout.push(block);
+    }
+
+    await settings.save();
+    const resolved = await resolveHomepageLayout(settings.homepageLayout);
+    return res.status(201).json({
+      success: true,
+      message: 'Custom banner section added to homepage stack!',
+      isCustomized: resolved.isCustomized,
+      homepageLayout: resolved.layout,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * DELETE /api/admin/homepage-layout/custom-block/:key
+ * Removes a custom Hero Carousel or Promo Grid block from SiteSettings.homepageLayout
+ */
+router.delete('/homepage-layout/custom-block/:key', async (req, res, next) => {
+  try {
+    const key = String(req.params.key || '').trim();
+    if (!key || key === 'hero-carousel' || key === 'promo-grid') {
+      return res.status(400).json({
+        success: false,
+        error: 'Core homepage blocks cannot be deleted. Hide them with the visibility toggle instead.',
+      });
+    }
+
+    const settings = await SiteSettings.getSingleton();
+    const beforeLen = (settings.homepageLayout || []).length;
+    settings.homepageLayout = (settings.homepageLayout || [])
+      .filter((b) => b.key !== key)
+      .map((b, i) => ({ ...(b.toObject ? b.toObject() : b), order: i }));
+
+    if (settings.homepageLayout.length === beforeLen) {
+      return res.status(404).json({ success: false, error: 'Custom block not found.' });
+    }
+
+    await settings.save();
+    const resolved = await resolveHomepageLayout(settings.homepageLayout);
+    return res.json({
+      success: true,
+      message: 'Custom section deleted.',
+      isCustomized: resolved.isCustomized,
       homepageLayout: resolved.layout,
     });
   } catch (error) {

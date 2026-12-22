@@ -4,11 +4,14 @@ const homepageSectionSchema = new mongoose.Schema(
   {
     slotNumber: {
       type: Number,
-      required: [true, 'Slot number is required (1-4)'],
+      required: [true, 'Slot number is required'],
       unique: true,
-      min: [1, 'Slot number must be between 1 and 4'],
-      max: [4, 'Slot number must be between 1 and 4'],
+      min: [1, 'Slot number must be at least 1'],
       index: true,
+    },
+    isCustom: {
+      type: Boolean,
+      default: false,
     },
     title: {
       type: String,

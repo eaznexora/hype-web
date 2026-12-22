@@ -20,12 +20,9 @@
     sections: [],
     categories: [],
     products: [],
-    manualSelections: {
-      1: new Set(),
-      2: new Set(),
-      3: new Set(),
-      4: new Set(),
-    },
+    manualSelections: {},
+    manualOrdered: {},
+    searchTimers: {},
   };
 
   // Helper: Token retrieval
@@ -173,14 +170,25 @@
       state.categories = catJson.categories || [];
       state.products = prodJson.products || prodJson.data || [];
 
-      // Initialize manual selections state for slots 1-4
+      // Initialize ordered manual selections state for all slots (1-4 + dynamic custom slots 5+)
+      state.manualOrdered = {};
+      state.manualSelections = {};
       state.sections.forEach((sec) => {
         const slot = Number(sec.slotNumber);
-        if ([1, 2, 3, 4].includes(slot) && Array.isArray(sec.productIds)) {
-          state.manualSelections[slot] = new Set(
-            sec.productIds.map((p) => (p._id ? p._id.toString() : p.toString()))
-          );
-        }
+        const list = Array.isArray(sec.productIds)
+          ? sec.productIds.map((p) =>
+              typeof p === 'object' && p !== null
+                ? {
+                    _id: String(p._id),
+                    name: p.name || 'Product',
+                    price: Number(p.price || 0),
+                    image: Array.isArray(p.images) && p.images[0] ? p.images[0] : '',
+                  }
+                : { _id: String(p), name: 'Product', price: 0, image: '' }
+            )
+          : [];
+        state.manualOrdered[slot] = list;
+        state.manualSelections[slot] = new Set(list.map((p) => p._id));
       });
 
       renderSectionCards();
@@ -197,9 +205,47 @@
     }
   }
 
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   // ==========================================================================
-  // 4. RENDER 4 SECTION CARDS
+  // 4. RENDER ALL SECTION CARDS (SLOTS 1-4 + CUSTOM SLOTS 5+)
   // ==========================================================================
+  function renderManualSelectedHtml(slot) {
+    const items = state.manualOrdered[slot] || [];
+    if (items.length === 0) {
+      return `<div style="padding:10px; text-align:center; font-size:12px; color:var(--text-muted);">No products pinned yet. Search above and click + Add.</div>`;
+    }
+    return items
+      .map((p, idx) => {
+        const thumbSrc = resolveAdminAsset(p.image || '');
+        return `
+          <div class="manual-product-item selected" style="justify-content:space-between;">
+            <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+              <span style="font-size:11px; color:#64748B;">#${idx + 1}</span>
+              <img src="${thumbSrc}" alt="${escapeHtml(p.name)}" class="manual-product-thumb" onerror="this.onerror=null;this.src='../assets/images/logo.png';">
+              <div style="min-width:0; flex:1;">
+                <div style="font-size:12.5px; font-weight:600; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</div>
+                <div style="font-size:11px; color:var(--text-muted);">₹${Number(p.price || 0).toLocaleString('en-IN')}</div>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+              <button type="button" class="btn-glass" style="padding:3px 7px; font-size:11px;" onclick="window.moveManualProduct(${slot}, ${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+              <button type="button" class="btn-glass" style="padding:3px 7px; font-size:11px;" onclick="window.moveManualProduct(${slot}, ${idx}, 1)" ${idx === items.length - 1 ? 'disabled' : ''}>&darr;</button>
+              <button type="button" class="btn-glass" style="padding:3px 7px; font-size:11px; color:#F87171;" onclick="window.removeManualProduct(${slot}, ${idx})">&times;</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderSectionCards() {
     const grid = document.getElementById('homepageSectionsGrid');
     if (!grid) return;
@@ -213,17 +259,25 @@
       4: 'Best Sellers',
     };
 
-    [1, 2, 3, 4].forEach((slot) => {
+    const allSlots = Array.from(
+      new Set([1, 2, 3, 4, ...state.sections.map((s) => Number(s.slotNumber))])
+    )
+      .filter((n) => Number.isFinite(n) && n >= 1)
+      .sort((a, b) => a - b);
+
+    allSlots.forEach((slot) => {
       const sec = state.sections.find((s) => Number(s.slotNumber) === slot) || {
         slotNumber: slot,
-        title: defaultNames[slot] || 'Featured Drops',
+        title: defaultNames[slot] || `Custom Section #${slot}`,
         filterType: 'latest',
         categorySlug: '',
         productIds: [],
         maxItems: 6,
         viewAllUrl: 'categories.html',
         isActive: true,
+        isCustom: slot > 4,
       };
+      const isCustomSlot = slot > 4 || Boolean(sec.isCustom);
 
       const isActive = sec.isActive !== false;
       const statusBadge = isActive
@@ -238,32 +292,7 @@
         })
         .join('');
 
-      // Manual Products checklist items
-      const selectedSet = state.manualSelections[slot] || new Set();
-      const productListHtml = state.products
-        .map((p) => {
-          const pId = p._id.toString();
-          const isChecked = selectedSet.has(pId);
-          const thumbSrc = resolveAdminAsset(p.images && p.images[0] ? p.images[0] : '');
-          const badgePill = p.badge
-            ? `<span style="font-size:10px; background:rgba(255,196,0,0.15); color:#FBBF24; padding:2px 6px; border-radius:10px; border:1px solid rgba(255,196,0,0.3);">${p.badge}</span>`
-            : '';
-
-          return `
-            <label class="manual-product-item ${isChecked ? 'selected' : ''}" data-product-id="${pId}">
-              <input type="checkbox" value="${pId}" ${isChecked ? 'checked' : ''} onchange="window.toggleProductSelection(${slot}, '${pId}', this)" style="accent-color: var(--color-primary); width:15px; height:15px; cursor:pointer;">
-              <img src="${thumbSrc}" alt="${p.name}" class="manual-product-thumb" onerror="this.onerror=null;this.src='../assets/images/logo.png';this.classList.add('hype-logo-fallback');">
-              <div style="flex:1; min-width:0;">
-                <div style="font-size:12.5px; font-weight:600; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${p.name}</div>
-                <div style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:8px;">
-                  <span>₹${(p.price || 0).toLocaleString()}</span>
-                  ${badgePill}
-                </div>
-              </div>
-            </label>
-          `;
-        })
-        .join('');
+      const selectedItems = state.manualOrdered[slot] || [];
 
       html += `
         <div class="homepage-section-card" id="sectionCard_${slot}">
@@ -271,9 +300,12 @@
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid var(--admin-border); padding-bottom: 14px;">
             <div style="display:flex; align-items:center; gap:10px;">
               <span class="banner-slot-badge">SECTION #${slot}</span>
-              <span style="font-size:12px; color:var(--text-muted);">Slot ${slot}</span>
+              <span style="font-size:12px; color:var(--text-muted);">${isCustomSlot ? 'Custom Row' : `Slot ${slot}`}</span>
             </div>
-            ${statusBadge}
+            <div style="display:flex; align-items:center; gap:8px;">
+              ${statusBadge}
+              ${isCustomSlot ? `<button type="button" class="btn-glass" style="padding:4px 9px; font-size:11px; color:#FCA5A5; border-color:rgba(248,113,113,0.35);" onclick="window.deleteCustomSection(${slot})">Delete</button>` : ''}
+            </div>
           </div>
 
           <!-- Section Heading (Title) -->
@@ -292,7 +324,7 @@
                 <option value="latest" ${sec.filterType === 'latest' ? 'selected' : ''}>Latest Arrivals</option>
                 <option value="trending" ${sec.filterType === 'trending' ? 'selected' : ''}>Trending Drops Only</option>
                 <option value="category" ${sec.filterType === 'category' ? 'selected' : ''}>Specific Category</option>
-                <option value="manual" ${sec.filterType === 'manual' ? 'selected' : ''}>Hand-Picked Products</option>
+                <option value="manual" ${sec.filterType === 'manual' ? 'selected' : ''}>Manual Selection (Hand-pick Products)</option>
               </select>
             </div>
 
@@ -316,17 +348,20 @@
             </select>
           </div>
 
-          <!-- Conditional: Manual Products Picker Row -->
-          <div class="manual-products-picker" id="manualRow_${slot}" style="display: ${sec.filterType === 'manual' ? 'flex' : 'none'};">
+          <!-- Conditional: Search-and-Add Manual Products Picker -->
+          <div class="manual-products-picker" id="manualRow_${slot}" style="display: ${sec.filterType === 'manual' ? 'flex' : 'none'}; flex-direction:column; gap:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span style="font-size:11.5px; font-weight:600; color:#E2E8F0;">Hand-Pick Products</span>
-              <span style="font-size:11px; color:#60A5FA; background:rgba(59,130,246,0.15); padding:2px 8px; border-radius:10px;" id="selectedCount_${slot}">
-                ${selectedSet.size} selected
+              <span style="font-size:11.5px; font-weight:600; color:#E2E8F0;">Hand-Pick Products (Search &amp; Add)</span>
+              <span style="font-size:11px; color:#FFEABD; background:rgba(255,234,189,0.14); padding:2px 8px; border-radius:10px;" id="selectedCount_${slot}">
+                ${selectedItems.length} selected
               </span>
             </div>
-            <input type="text" class="banner-url-input" placeholder="Search products by title..." oninput="window.filterProductChecklist(${slot}, this.value)" style="padding: 7px 10px; font-size:12px;">
+            <div style="position:relative;">
+              <input type="text" id="manualSearchInput_${slot}" class="banner-url-input" placeholder="Search products by title..." oninput="window.searchManualProducts(${slot}, this.value)" onfocus="window.searchManualProducts(${slot}, this.value)" style="padding: 7px 10px; font-size:12px;">
+              <div id="manualSearchDropdown_${slot}" style="display:none; position:absolute; left:0; right:0; top:100%; margin-top:4px; z-index:30; max-height:210px; overflow-y:auto; background:#0b1120; border:1px solid rgba(255,255,255,0.15); border-radius:10px; box-shadow:0 12px 28px rgba(0,0,0,0.65);"></div>
+            </div>
             <div class="manual-products-list" id="manualList_${slot}">
-              ${productListHtml || '<div style="padding:10px; text-align:center; font-size:12px; color:var(--text-muted);">No products found</div>'}
+              ${renderManualSelectedHtml(slot)}
             </div>
           </div>
 
@@ -418,24 +453,154 @@
     });
   };
 
-  window.toggleProductSelection = (slot, productId, checkbox) => {
-    if (!state.manualSelections[slot]) {
-      state.manualSelections[slot] = new Set();
-    }
-
-    if (checkbox.checked) {
-      state.manualSelections[slot].add(productId);
-      checkbox.closest('.manual-product-item').classList.add('selected');
-    } else {
-      state.manualSelections[slot].delete(productId);
-      checkbox.closest('.manual-product-item').classList.remove('selected');
-    }
-
+  function syncManualSelectionUi(slot) {
+    const listEl = document.getElementById(`manualList_${slot}`);
     const countEl = document.getElementById(`selectedCount_${slot}`);
-    if (countEl) {
-      countEl.textContent = `${state.manualSelections[slot].size} selected`;
+    const items = state.manualOrdered[slot] || [];
+    state.manualSelections[slot] = new Set(items.map((p) => p._id));
+    if (listEl) listEl.innerHTML = renderManualSelectedHtml(slot);
+    if (countEl) countEl.textContent = `${items.length} selected`;
+  }
+
+  window.searchManualProducts = (slot, query) => {
+    if (state.searchTimers[slot]) clearTimeout(state.searchTimers[slot]);
+    state.searchTimers[slot] = setTimeout(async () => {
+      const dd = document.getElementById(`manualSearchDropdown_${slot}`);
+      if (!dd) return;
+      try {
+        const res = await fetch(
+          `${API_BASE}/admin/products/search?q=${encodeURIComponent(String(query || '').trim())}&limit=15`,
+          { headers: { Authorization: `Bearer ${getAdminToken()}` } }
+        );
+        const data = await res.json();
+        const results = (data && data.products) || [];
+        const pickedSet = state.manualSelections[slot] || new Set();
+        if (results.length === 0) {
+          dd.innerHTML = `<div style="padding:10px; font-size:12px; color:#64748B; text-align:center;">No matching products found.</div>`;
+        } else {
+          dd.innerHTML = results
+            .map((p) => {
+              const isAdded = pickedSet.has(String(p._id));
+              const thumb = resolveAdminAsset(p.image || '');
+              return `
+                <div style="display:flex; align-items:center; gap:8px; padding:7px 10px; border-bottom:1px solid rgba(255,255,255,0.06);">
+                  <img src="${thumb}" style="width:32px; height:32px; border-radius:6px; object-fit:cover; background:#0d1220;" onerror="this.src='../assets/images/logo.png'">
+                  <div style="flex:1; min-width:0;">
+                    <div style="font-size:12px; font-weight:600; color:#F8FAFC; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.name)}</div>
+                    <div style="font-size:10.5px; color:#94A3B8;">₹${Number(p.price || 0).toLocaleString('en-IN')}</div>
+                  </div>
+                  <button type="button" class="btn-glass" style="padding:3px 9px; font-size:11px; color:${isAdded ? '#64748B' : '#FFEABD'};" ${isAdded ? 'disabled' : ''} onclick='window.addManualProduct(${slot}, ${JSON.stringify(p).replace(/'/g, "&#39;")})'>${isAdded ? 'Added' : '+ Add'}</button>
+                </div>
+              `;
+            })
+            .join('');
+        }
+        dd.style.display = 'block';
+      } catch (err) {
+        console.warn('[MANUAL SEARCH ERROR]:', err);
+      }
+    }, 220);
+  };
+
+  window.addManualProduct = (slot, prod) => {
+    if (!state.manualOrdered[slot]) state.manualOrdered[slot] = [];
+    const pid = String(prod._id);
+    if (!state.manualOrdered[slot].some((p) => p._id === pid)) {
+      state.manualOrdered[slot].push({
+        _id: pid,
+        name: prod.name,
+        price: Number(prod.price || 0),
+        image: prod.image || '',
+      });
+      syncManualSelectionUi(slot);
+      const inp = document.getElementById(`manualSearchInput_${slot}`);
+      window.searchManualProducts(slot, inp ? inp.value : '');
     }
   };
+
+  window.moveManualProduct = (slot, idx, delta) => {
+    const arr = state.manualOrdered[slot];
+    if (!arr) return;
+    const nextIdx = idx + delta;
+    if (nextIdx < 0 || nextIdx >= arr.length) return;
+    const [m] = arr.splice(idx, 1);
+    arr.splice(nextIdx, 0, m);
+    syncManualSelectionUi(slot);
+  };
+
+  window.removeManualProduct = (slot, idx) => {
+    const arr = state.manualOrdered[slot];
+    if (!arr) return;
+    arr.splice(idx, 1);
+    syncManualSelectionUi(slot);
+  };
+
+  window.deleteCustomSection = async (slot) => {
+    const ok = typeof window.hypeConfirm === 'function'
+      ? await window.hypeConfirm({
+          title: 'Delete Section',
+          message: `Delete Custom Section #${slot}? This removes it from the storefront homepage.`,
+          confirmText: 'Delete',
+          danger: true,
+        })
+      : false;
+    if (!ok) return;
+    try {
+      const res = await fetch(`${API_BASE}/admin/homepage-sections/${slot}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${getAdminToken()}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || 'Failed to delete section.');
+      showToast(data.message || 'Section deleted.');
+      await loadInitialData();
+    } catch (err) {
+      showToast(err.message || 'Failed to delete section.', 'error');
+    }
+  };
+
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll('[id^="manualSearchDropdown_"]').forEach((dd) => {
+      const slot = dd.id.replace('manualSearchDropdown_', '');
+      const inp = document.getElementById(`manualSearchInput_${slot}`);
+      if (dd.style.display === 'block' && !dd.contains(e.target) && e.target !== inp) {
+        dd.style.display = 'none';
+      }
+    });
+  });
+
+  // Wire Add New Product Row button on admin/homepage-sections.html
+  document.addEventListener('DOMContentLoaded', () => {
+    const addBtn = document.getElementById('btnAddNewProductSection');
+    if (addBtn) {
+      addBtn.addEventListener('click', async () => {
+        try {
+          addBtn.disabled = true;
+          const res = await fetch(`${API_BASE}/admin/homepage-sections`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${getAdminToken()}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              title: 'Featured Collection',
+              filterType: 'manual',
+              maxItems: 6,
+              viewAllUrl: 'categories.html',
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || 'Failed to create section.');
+          showToast(data.message || 'New Product Grid Row added!');
+          await loadInitialData();
+        } catch (err) {
+          showToast(err.message || 'Failed to add product row.', 'error');
+        } finally {
+          addBtn.disabled = false;
+        }
+      });
+    }
+  });
 
   // ==========================================================================
   // 6. SAVE SECTION HANDLER
@@ -469,7 +634,7 @@
       return;
     }
 
-    const productIds = Array.from(state.manualSelections[slot] || []);
+    const productIds = (state.manualOrdered[slot] || []).map((p) => p._id);
 
     if (saveBtn) {
       saveBtn.disabled = true;

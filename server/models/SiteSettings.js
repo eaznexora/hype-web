@@ -14,6 +14,8 @@ const homepageLayoutItemSchema = new mongoose.Schema(
     attentionBannerId: { type: String, default: '', trim: true },
     bannerType: { type: String, default: '', trim: true },
     slotNumber: { type: Number, default: null },
+    isCustom: { type: Boolean, default: false },
+    customConfig: { type: mongoose.Schema.Types.Mixed, default: null },
   },
   { _id: false }
 );

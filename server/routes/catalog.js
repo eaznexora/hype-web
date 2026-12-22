@@ -593,13 +593,18 @@ router.get('/homepage-sections', async (req, res, next) => {
     ];
 
     const dbSections = await HomepageSection.find().lean();
-    const dbMap = new Map(dbSections.map((s) => [s.slotNumber, s]));
+    const dbMap = new Map(dbSections.map((s) => [Number(s.slotNumber), s]));
 
-    const mergedSections = [1, 2, 3, 4].map((slot) => {
+    const baseSections = [1, 2, 3, 4].map((slot) => {
       const fromDb = dbMap.get(slot);
       if (fromDb) return fromDb;
       return defaultSections[slot - 1];
     });
+    const customSections = dbSections
+      .filter((s) => Number(s.slotNumber) > 4)
+      .sort((a, b) => Number(a.slotNumber) - Number(b.slotNumber));
+
+    const mergedSections = [...baseSections, ...customSections];
 
     // Populate matching products for each section
     const resolvedSections = await Promise.all(
