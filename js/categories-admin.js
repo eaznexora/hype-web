@@ -43,6 +43,8 @@
     categories: [],
     allCatsMenuDraft: [],
     allCatsRowExpanded: false,
+    allCatsExpandedIds: new Set(),
+    justExpandedParentId: null,
     allCatsDirty: false,
     clipboard: loadClipboardFromStorage(),
     dragPayload: null,
@@ -1224,8 +1226,10 @@
     const cid = String(id);
     if (state.collapsedIds.has(cid)) {
       state.collapsedIds.delete(cid);
+      state.justExpandedParentId = cid;
     } else {
       state.collapsedIds.add(cid);
+      state.justExpandedParentId = null;
     }
     renderCategoriesTable();
   }
@@ -1249,7 +1253,46 @@
       cur = pKey ? byId.get(pKey) : null;
       guard++;
     }
+    state.justExpandedParentId = cid;
     renderCategoriesTable();
+  }
+
+  function toggleAllCatsBranchNode(id) {
+    const cid = String(id);
+    if (state.allCatsExpandedIds.has(cid)) {
+      state.allCatsExpandedIds.delete(cid);
+      state.justExpandedParentId = null;
+    } else {
+      state.allCatsExpandedIds.add(cid);
+      state.justExpandedParentId = `allcat:${cid}`;
+    }
+    renderCategoriesTable();
+  }
+
+  function expandAllCatsChildAndShow(id) {
+    const cid = String(id);
+    state.allCatsRowExpanded = true;
+    const byId = new Map(state.categories.map((c) => [String(c._id), c]));
+    let cur = byId.get(cid);
+    let guard = 0;
+    while (cur && guard < 5) {
+      state.allCatsExpandedIds.add(String(cur._id));
+      const pKey = normId(cur.parent);
+      cur = pKey ? byId.get(pKey) : null;
+      guard++;
+    }
+    state.justExpandedParentId = `allcat:${cid}`;
+    renderCategoriesTable();
+  }
+
+  function addAllCategoryTopLevelItem() {
+    cancelEdit();
+    const toggle = document.getElementById('catShowInAllCatsToggle');
+    if (toggle) toggle.checked = true;
+    const formCard = document.getElementById('categoryFormCard') || document.getElementById('formCategory');
+    if (formCard) formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const nameInput = document.getElementById('catNameInput');
+    if (nameInput) nameInput.focus();
   }
 
   // ==========================================================================
@@ -1365,7 +1408,7 @@
         ? (!q || 'all categories dropdown menu'.includes(q) || (state.allCatsMenuDraft || []).some((d) => d.name.toLowerCase().includes(q)))
         : false;
     const pinnedAllCatsHtml = showPinnedAllCats
-      ? buildPinnedAllCategoriesRowsHtml(COPY_SVG, GRIP_SVG, clip, q)
+      ? buildPinnedAllCategoriesRowsHtml({ catById, childrenByParent, COPY_SVG, GRIP_SVG, TRASH_SVG, clip, pasteDepth, q })
       : '';
 
     if (orderedRows.length === 0 && !pinnedAllCatsHtml) {
@@ -1376,6 +1419,7 @@
           </td>
         </tr>
       `;
+      state.justExpandedParentId = null;
       return;
     }
 
@@ -1386,113 +1430,194 @@
         const childList = childrenByParent.get(cid) || [];
         const hasChildren = childList.length > 0;
         const isCollapsed = !q && state.collapsedIds.has(cid);
-        const rowClass = isIsolatedLevelView ? 'cat-row-l1' : `cat-row-l${level}`;
-        const indentClass = isIsolatedLevelView ? '' : (level === 2 ? 'cat-indent-l2' : level === 3 ? 'cat-indent-l3' : '');
-
-        const levelTag = `<span class="cat-level-tag cat-level-tag-l${level}">L${level}</span>`;
-
-        let childSummaryPill = '';
-        if (hasChildren) {
-          const childNoun = level === 1
-            ? (cat.childCount === 1 ? 'subcategory' : 'subcategories')
-            : (cat.childCount === 1 ? 'sub-sub' : 'sub-subs');
-          childSummaryPill = `<button type="button" class="cat-child-count-pill" onclick="window.CategoriesAdmin.expandParentAndShow('${cat._id}')" title="View child categories">${cat.childCount} ${childNoun}</button>`;
-        } else if (level === 1) {
-          childSummaryPill = `<span class="cat-needs-sub-pill">Needs Subcategory</span>`;
-        }
-
-        const expandBtn = (!isIsolatedLevelView && hasChildren)
-          ? `<button type="button" class="cat-expand-btn ${isCollapsed ? '' : 'is-expanded'}" onclick="window.CategoriesAdmin.toggleCollapseCategory('${cat._id}')" title="${isCollapsed ? 'Expand' : 'Collapse'}" aria-label="${isCollapsed ? 'Expand' : 'Collapse'}">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
-            </button>`
-          : (!isIsolatedLevelView ? `<span class="cat-expand-spacer"></span>` : '');
-
-        const thumb = cat.cardImage || cat.heroDesktopImage || '';
-        const thumbHtml = thumb
-          ? `<img src="${normalizeImgPath(thumb)}" alt="${escapeHtml(cat.name)}" class="cat-row-thumb" onerror="this.style.display='none'">`
-          : `<div class="cat-row-thumb cat-row-thumb-empty"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
-
-        const parentDoc = isIsolatedLevelView && cat.parent ? catById.get(cat.parent) : null;
-        const subtitleHtml = parentDoc
-          ? `<code>/${escapeHtml(cat.slug)}</code> <span class="cat-parent-hint">&middot; in ${escapeHtml(parentDoc.name)}</span>`
-          : `<code>/${escapeHtml(cat.slug)}</code>`;
-
-        const totalProd = cat.totalProductCount !== undefined ? cat.totalProductCount : (cat.productCount || 0);
-        const directProd = cat.productCount || 0;
-        const prodPill = totalProd > 0
-          ? `<span class="cat-prod-pill has-items" title="Direct: ${directProd} | Total across descendants: ${totalProd}">${totalProd} item${totalProd === 1 ? '' : 's'}</span>`
-          : `<span class="cat-prod-pill is-zero" title="0 products">0</span>`;
-
-        const statusDot = cat.isActive !== false
-          ? `<span class="cat-status-indicator is-active"><span class="cat-status-dot"></span>Active</span>`
-          : `<span class="cat-status-indicator is-hidden"><span class="cat-status-dot"></span>Hidden</span>`;
-
-        const navBadge = (level === 1 && cat.showInDesktopNav)
-          ? `<span class="cat-nav-badge" title="Pinned to Desktop Navbar Slot #${cat.desktopNavOrder}">Nav #${cat.desktopNavOrder}</span>`
-          : '';
-
-        const quickAddBtn = level === 1
-          ? `<button type="button" class="btn-glass cat-act-btn cat-act-sub" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Subcategory</button>`
-          : level === 2
-            ? `<button type="button" class="btn-glass cat-act-btn cat-act-subsub" onclick="window.CategoriesAdmin.addChildCategory('${cat._id}')">+ Sub-Sub</button>`
-            : '';
-
-        const isCopiedSource = clip && clip.sourceId === cat._id;
-        const canPasteInside = Boolean(
-          clip &&
-          clip.sourceId !== cat._id &&
-          level < 3 &&
-          level + 1 + pasteDepth <= 3 &&
-          !(clip.includeChildren && (cat.ancestors || []).includes(clip.sourceId))
+        const revealTarget = state.justExpandedParentId;
+        const justRevealed = Boolean(
+          revealTarget &&
+          !revealTarget.startsWith('allcat:') &&
+          (normId(cat.parent) === revealTarget || (cat.ancestors || []).includes(revealTarget))
         );
 
-        const pasteBtn = canPasteInside
-          ? `<button type="button" class="btn-glass cat-act-btn cat-act-paste" onclick="window.CategoriesAdmin.pasteIntoCategory('${cat._id}')" title="Paste &quot;${escapeHtml(clip.name)}&quot; inside ${escapeHtml(cat.name)}">Paste Inside</button>`
-          : '';
-
-        return `
-          <tr class="${rowClass}" draggable="true" data-cat-id="${cat._id}" data-cat-level="${level}">
-            <td>
-              <div class="cat-tree-cell-wrap ${indentClass}">
-                <span class="cat-drag-handle" title="Drag top/bottom edge to reorder, or hold center 0.5s to nest">${GRIP_SVG}</span>
-                ${expandBtn}
-                ${thumbHtml}
-                <div class="cat-tree-meta">
-                  <div class="cat-tree-title-row">
-                    <span class="cat-tree-name">${escapeHtml(cat.name)}</span>
-                    ${levelTag}
-                    ${childSummaryPill}
-                  </div>
-                  <div class="cat-tree-slug-line">${subtitleHtml}</div>
-                </div>
-              </div>
-            </td>
-            <td>${prodPill}</td>
-            <td>
-              <div class="cat-status-nav-cell">
-                ${statusDot}
-                ${navBadge}
-              </div>
-            </td>
-            <td style="text-align:right;">
-              <div class="cat-actions-group">
-                ${pasteBtn}
-                ${quickAddBtn}
-                <button type="button" class="btn-glass cat-act-btn cat-act-copy ${isCopiedSource ? 'is-copied' : ''}" onclick="window.CategoriesAdmin.copyCategory('${cat._id}')" title="Copy ${escapeHtml(cat.name)}" aria-label="Copy ${escapeHtml(cat.name)}">${COPY_SVG}</button>
-                <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${cat._id}')">Edit</button>
-                <button type="button" class="btn-glass btn-icon-danger" onclick="window.CategoriesAdmin.deleteCategory('${cat._id}')" title="Delete ${escapeHtml(cat.name)}" aria-label="Delete ${escapeHtml(cat.name)}">${TRASH_SVG}</button>
-              </div>
-            </td>
-          </tr>
-        `;
+        return renderCategoryRowHtml(cat, {
+          visualDepth: isIsolatedLevelView ? 1 : level,
+          isIsolatedLevelView,
+          catById,
+          hasChildren,
+          isExpanded: !isCollapsed,
+          onToggleExpand: `window.CategoriesAdmin.toggleCollapseCategory('${cid}')`,
+          onClickChildCount: `window.CategoriesAdmin.expandParentAndShow('${cid}')`,
+          inAllCatsBranch: false,
+          justRevealed,
+          clip,
+          pasteDepth,
+          COPY_SVG,
+          GRIP_SVG,
+          TRASH_SVG,
+        });
       })
       .join('');
 
     tbody.innerHTML = pinnedAllCatsHtml + regularRowsHtml;
+    state.justExpandedParentId = null;
     attachTreeDragAndDropHandlers();
   }
 
-  function buildPinnedAllCategoriesRowsHtml(COPY_SVG, GRIP_SVG, clip, q) {
+  function renderCategoryRowHtml(cat, opts) {
+    const cid = String(cat._id);
+    const level = Number(cat.level) || (normId(cat.parent) ? 2 : 1);
+    const {
+      visualDepth = level,
+      isIsolatedLevelView = false,
+      catById,
+      hasChildren = false,
+      isExpanded = false,
+      onToggleExpand,
+      onClickChildCount,
+      inAllCatsBranch = false,
+      isAllCatDirectChild = false,
+      allCatDraftItem = null,
+      allCatIndex = 0,
+      justRevealed = false,
+      clip = null,
+      pasteDepth = 0,
+      COPY_SVG,
+      GRIP_SVG,
+      TRASH_SVG,
+    } = opts;
+
+    const rowBaseClass = visualDepth === 1 ? 'cat-row-l1' : visualDepth === 2 ? 'cat-row-l2' : 'cat-row-l3';
+    const indentClass =
+      visualDepth === 2 ? 'cat-indent-l2' : visualDepth === 3 ? 'cat-indent-l3' : visualDepth >= 4 ? 'cat-indent-l4' : '';
+
+    const isHiddenInAllCats = Boolean(isAllCatDirectChild && allCatDraftItem && allCatDraftItem.showInAllCategories === false);
+    const extraClasses = [
+      rowBaseClass,
+      inAllCatsBranch ? 'cat-row-allcat-child' : '',
+      isHiddenInAllCats ? 'is-hidden-cat' : '',
+      justRevealed ? 'cat-row-just-revealed' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const levelTag = `<span class="cat-level-tag cat-level-tag-l${level}">L${level}</span>`;
+
+    let childSummaryPill = '';
+    if (hasChildren) {
+      const childNoun = level === 1
+        ? (cat.childCount === 1 ? 'subcategory' : 'subcategories')
+        : (cat.childCount === 1 ? 'sub-sub' : 'sub-subs');
+      childSummaryPill = `<button type="button" class="cat-child-count-pill" onclick="${onClickChildCount}" title="View child categories">${cat.childCount} ${childNoun}</button>`;
+    } else if (level === 1 && !inAllCatsBranch) {
+      childSummaryPill = `<span class="cat-needs-sub-pill">Needs Subcategory</span>`;
+    }
+
+    const expandBtn = (!isIsolatedLevelView && hasChildren)
+      ? `<button type="button" class="cat-expand-btn ${isExpanded ? 'is-expanded' : ''}" onclick="${onToggleExpand}" title="${isExpanded ? 'Collapse' : 'Expand'}" aria-label="${isExpanded ? 'Collapse' : 'Expand'}">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>`
+      : (!isIsolatedLevelView ? `<span class="cat-expand-spacer"></span>` : '');
+
+    const orderNumBadge = isAllCatDirectChild
+      ? `<span class="allcats-order-num">#${allCatIndex + 1}</span>`
+      : '';
+
+    const thumb = cat.cardImage || cat.heroDesktopImage || '';
+    const thumbHtml = thumb
+      ? `<img src="${normalizeImgPath(thumb)}" alt="${escapeHtml(cat.name)}" class="cat-row-thumb" onerror="this.style.display='none'">`
+      : `<div class="cat-row-thumb cat-row-thumb-empty"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
+
+    const parentDoc = isIsolatedLevelView && cat.parent && catById ? catById.get(normId(cat.parent)) : null;
+    const subtitleHtml = parentDoc
+      ? `<code>/${escapeHtml(cat.slug)}</code> <span class="cat-parent-hint">&middot; in ${escapeHtml(parentDoc.name)}</span>`
+      : `<code>/${escapeHtml(cat.slug)}</code>`;
+
+    const totalProd = cat.totalProductCount !== undefined ? cat.totalProductCount : (cat.productCount || 0);
+    const directProd = cat.productCount || 0;
+    const prodPill = totalProd > 0
+      ? `<span class="cat-prod-pill has-items" title="Direct: ${directProd} | Total across descendants: ${totalProd}">${totalProd} item${totalProd === 1 ? '' : 's'}</span>`
+      : `<span class="cat-prod-pill is-zero" title="0 products">0</span>`;
+
+    // Clean understated Status & Nav column (NO glowing green Active badge)
+    const statusParts = [];
+    if (cat.isActive === false) {
+      statusParts.push(`<span class="cat-hidden-pill">Hidden</span>`);
+    }
+    if (level === 1 && cat.showInDesktopNav) {
+      statusParts.push(`<span class="cat-nav-badge" title="Pinned to Desktop Navbar Slot #${cat.desktopNavOrder}">Nav #${cat.desktopNavOrder}</span>`);
+    }
+    if (isAllCatDirectChild && allCatDraftItem) {
+      const isShown = allCatDraftItem.showInAllCategories !== false;
+      const eyeSvg = isShown
+        ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`
+        : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+      statusParts.push(
+        `<button type="button" class="cat-menu-vis-btn ${isShown ? 'is-shown' : 'is-hidden'}" onclick="window.CategoriesAdmin.toggleAllCatsDraftItem('${cid}', ${!isShown})" title="${isShown ? 'Shown in All Categories dropdown — click to hide' : 'Hidden from All Categories dropdown — click to show'}">${eyeSvg}<span>${isShown ? 'In Menu' : 'Hidden'}</span></button>`
+      );
+    }
+    const statusHtml = statusParts.length > 0
+      ? statusParts.join('')
+      : `<span class="cat-status-dash">&mdash;</span>`;
+
+    const quickAddBtn = level === 1
+      ? `<button type="button" class="btn-glass cat-act-btn cat-act-sub" onclick="window.CategoriesAdmin.addChildCategory('${cid}')">+ Subcategory</button>`
+      : level === 2
+        ? `<button type="button" class="btn-glass cat-act-btn cat-act-subsub" onclick="window.CategoriesAdmin.addChildCategory('${cid}')">+ Sub-Sub</button>`
+        : '';
+
+    const isCopiedSource = clip && clip.sourceId === cid;
+    const canPasteInside = Boolean(
+      clip &&
+      clip.sourceId !== cid &&
+      level < 3 &&
+      level + 1 + pasteDepth <= 3 &&
+      !(clip.includeChildren && (cat.ancestors || []).includes(clip.sourceId))
+    );
+
+    const pasteBtn = canPasteInside
+      ? `<button type="button" class="btn-glass cat-act-btn cat-act-paste" onclick="window.CategoriesAdmin.pasteIntoCategory('${cid}')" title="Paste &quot;${escapeHtml(clip.name)}&quot; inside ${escapeHtml(cat.name)}">Paste Inside</button>`
+      : '';
+
+    const rowDataAttrs = inAllCatsBranch
+      ? `data-in-allcats-branch="true" ${isAllCatDirectChild ? `data-allcat-child-id="${cid}" data-allcat-index="${allCatIndex}"` : ''} data-allcat-node-id="${cid}"`
+      : `data-tree-row="true" data-cat-id="${cid}"`;
+
+    return `
+      <tr class="${extraClasses}" draggable="true" ${rowDataAttrs} data-cat-level="${level}">
+        <td>
+          <div class="cat-tree-cell-wrap ${indentClass}">
+            <span class="cat-drag-handle" title="Drag to reorder or drop inside">${GRIP_SVG}</span>
+            ${expandBtn}
+            ${orderNumBadge}
+            ${thumbHtml}
+            <div class="cat-tree-meta">
+              <div class="cat-tree-title-row">
+                <span class="cat-tree-name">${escapeHtml(cat.name)}</span>
+                ${levelTag}
+                ${childSummaryPill}
+              </div>
+              <div class="cat-tree-slug-line">${subtitleHtml}</div>
+            </div>
+          </div>
+        </td>
+        <td>${prodPill}</td>
+        <td>
+          <div class="cat-status-nav-cell">
+            ${statusHtml}
+          </div>
+        </td>
+        <td style="text-align:right;">
+          <div class="cat-actions-group">
+            ${pasteBtn}
+            ${quickAddBtn}
+            <button type="button" class="btn-glass cat-act-btn cat-act-copy ${isCopiedSource ? 'is-copied' : ''}" onclick="window.CategoriesAdmin.copyCategory('${cid}')" title="Copy ${escapeHtml(cat.name)}" aria-label="Copy ${escapeHtml(cat.name)}">${COPY_SVG}</button>
+            <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${cid}')">Edit</button>
+            <button type="button" class="btn-glass btn-icon-danger" onclick="window.CategoriesAdmin.deleteCategory('${cid}')" title="Delete ${escapeHtml(cat.name)}" aria-label="Delete ${escapeHtml(cat.name)}">${TRASH_SVG}</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }
+
+  function buildPinnedAllCategoriesRowsHtml({ catById, childrenByParent, COPY_SVG, GRIP_SVG, TRASH_SVG, clip, pasteDepth, q }) {
     const draft = state.allCatsMenuDraft || [];
     const visibleCount = draft.filter((d) => d.showInAllCategories !== false).length;
     const isExpanded = Boolean(state.allCatsRowExpanded || q);
@@ -1504,9 +1629,9 @@
         </button>`
       : `<span class="cat-expand-spacer"></span>`;
 
-    const thumbHtml = `<div class="cat-row-thumb cat-row-thumb-empty" style="border-color:rgba(255,234,189,0.35); color:#FFEABD;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></div>`;
+    const thumbHtml = `<div class="cat-row-thumb cat-row-thumb-empty" style="border-color:rgba(255,234,189,0.28); color:#FFEABD;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg></div>`;
 
-    const summaryPill = `<button type="button" class="cat-child-count-pill" onclick="window.CategoriesAdmin.toggleAllCatsRowExpanded()" title="Expand/collapse storefront All Categories items">${visibleCount}/${draft.length} visible</button>`;
+    const summaryPill = `<button type="button" class="cat-child-count-pill" onclick="window.CategoriesAdmin.toggleAllCatsRowExpanded()" title="Expand storefront All Categories items">${visibleCount}/${draft.length} visible</button>`;
 
     const saveBtn = state.allCatsDirty
       ? `<button type="button" class="btn-glass cat-act-btn btn-save-menu-pill" id="btnSaveAllCatsMenuInline" onclick="window.CategoriesAdmin.handleSaveAllCatsMenu()">Save Menu</button>`
@@ -1517,14 +1642,14 @@
       : '';
 
     const statusCol = state.allCatsDirty
-      ? `<span class="cat-status-indicator is-active"><span class="cat-status-dot"></span>Active</span><span class="cat-nav-badge" style="color:#FDE68A; border-color:rgba(251,191,36,0.45); background:rgba(245,158,11,0.12);">Unsaved</span>`
-      : `<span class="cat-status-indicator is-active"><span class="cat-status-dot"></span>Active</span><span class="cat-nav-badge">Pinned L1</span>`;
+      ? `<span class="cat-nav-badge" style="color:#FDE68A; border-color:rgba(251,191,36,0.4);">Unsaved Order</span>`
+      : `<span class="cat-nav-badge">Pinned Root</span>`;
 
     const parentRowHtml = `
       <tr class="cat-row-l1 cat-row-pinned-allcats" data-pinned-allcats="true">
         <td>
           <div class="cat-tree-cell-wrap">
-            <span class="cat-drag-handle" style="opacity:0.3; cursor:default;" title="Pinned top dropdown row">${GRIP_SVG}</span>
+            <span class="cat-drag-handle" style="opacity:0.25; cursor:default;" title="Pinned top dropdown row">${GRIP_SVG}</span>
             ${expandBtn}
             ${thumbHtml}
             <div class="cat-tree-meta">
@@ -1533,7 +1658,7 @@
                 <span class="cat-row-pinned-badge">Dropdown Menu</span>
                 ${summaryPill}
               </div>
-              <div class="cat-tree-slug-line"><code>/categories.html</code> <span class="cat-parent-hint">&middot; Expand to reorder, toggle visibility, or drag out to duplicate</span></div>
+              <div class="cat-tree-slug-line"><code>/categories.html</code></div>
             </div>
           </div>
         </td>
@@ -1543,6 +1668,7 @@
           <div class="cat-actions-group">
             ${saveBtn}
             ${pasteBtn}
+            <button type="button" class="btn-glass cat-act-btn cat-act-sub" onclick="window.CategoriesAdmin.addAllCategoryTopLevelItem()">+ Subcategory</button>
             <button type="button" class="btn-glass cat-act-btn cat-act-copy" onclick="window.CategoriesAdmin.copyVirtualAllCategoriesNotice()" title="Expand All Categories to copy a category">${COPY_SVG}</button>
             <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.focusAllCatHeroEditor()" title="Edit All Categories Hero Banner">Edit</button>
           </div>
@@ -1554,64 +1680,104 @@
       return parentRowHtml;
     }
 
-    const childrenHtml = draft
-      .filter((item) => !q || item.name.toLowerCase().includes(q) || item.slug.toLowerCase().includes(q))
-      .map((item, idx) => {
-        const isVisible = item.showInAllCategories !== false;
-        const thumb = item.cardImage
-          ? `<img src="${normalizeImgPath(item.cardImage)}" alt="${escapeHtml(item.name)}" class="cat-row-thumb" onerror="this.style.display='none'">`
-          : `<div class="cat-row-thumb cat-row-thumb-empty"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>`;
-        const totalProd = item.totalProductCount || 0;
-        const prodPill = totalProd > 0
-          ? `<span class="cat-prod-pill has-items">${totalProd} item${totalProd === 1 ? '' : 's'}</span>`
-          : `<span class="cat-prod-pill is-zero">0</span>`;
-        const isCopied = clip && clip.sourceId === item._id;
+    // Recursively render L1 -> L2 -> L3 inside the All Categories branch using the exact same row template
+    const matchingBranchIds = new Set();
+    if (q) {
+      state.categories.forEach((c) => {
+        if ((c.name || '').toLowerCase().includes(q) || (c.slug || '').toLowerCase().includes(q)) {
+          matchingBranchIds.add(String(c._id));
+          (c.ancestors || []).forEach((aid) => matchingBranchIds.add(normId(aid)));
+          let pk = normId(c.parent);
+          let guard = 0;
+          while (pk && guard < 5) {
+            matchingBranchIds.add(pk);
+            const p = catById.get(pk);
+            pk = p ? normId(p.parent) : '';
+            guard++;
+          }
+        }
+      });
+    }
 
-        return `
-          <tr class="cat-row-l2 cat-row-allcat-child ${isVisible ? '' : 'is-hidden-cat'}" draggable="true" data-allcat-child-id="${item._id}" data-allcat-index="${idx}">
-            <td>
-              <div class="cat-tree-cell-wrap cat-indent-l2">
-                <span class="cat-drag-handle" title="Drag to reorder in All Categories or drop into tree below to duplicate">${GRIP_SVG}</span>
-                <span class="allcats-order-num">#${idx + 1}</span>
-                ${thumb}
-                <div class="cat-tree-meta">
-                  <div class="cat-tree-title-row">
-                    <span class="cat-tree-name">${escapeHtml(item.name)}</span>
-                    <span class="cat-level-tag cat-level-tag-l1">L1</span>
-                    ${item.childCount > 0 ? `<span class="cat-child-count-pill" style="cursor:default;">${item.childCount} sub</span>` : ''}
-                  </div>
-                  <div class="cat-tree-slug-line"><code>/${escapeHtml(item.slug)}</code> <span class="cat-parent-hint">&middot; Drag into tree to duplicate</span></div>
-                </div>
-              </div>
-            </td>
-            <td>${prodPill}</td>
-            <td>
-              <div class="cat-allcat-vis-wrap">
-                <label class="switch" title="${isVisible ? 'Visible in All Categories dropdown' : 'Hidden from All Categories dropdown'}">
-                  <input type="checkbox" ${isVisible ? 'checked' : ''} onchange="window.CategoriesAdmin.toggleAllCatsDraftItem('${item._id}', this.checked)">
-                  <span class="slider"></span>
-                </label>
-                <span class="cat-allcat-vis-text ${isVisible ? 'is-visible' : ''}">${isVisible ? 'Shown' : 'Hidden'}</span>
-              </div>
-            </td>
-            <td style="text-align:right;">
-              <div class="cat-actions-group">
-                <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="Move Up" aria-label="Move ${escapeHtml(item.name)} up">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"></polyline></svg>
-                </button>
-                <button type="button" class="allcats-nudge-btn" onclick="window.CategoriesAdmin.moveAllCatsDraftItem(${idx}, 1)" ${idx === draft.length - 1 ? 'disabled' : ''} title="Move Down" aria-label="Move ${escapeHtml(item.name)} down">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                </button>
-                <button type="button" class="btn-glass cat-act-btn cat-act-copy ${isCopied ? 'is-copied' : ''}" onclick="window.CategoriesAdmin.copyCategory('${item._id}')" title="Copy ${escapeHtml(item.name)}">${COPY_SVG}</button>
-                <button type="button" class="btn-glass cat-act-btn" onclick="window.CategoriesAdmin.editCategory('${item._id}')">Edit</button>
-              </div>
-            </td>
-          </tr>
-        `;
-      })
-      .join('');
+    const rowChunks = [];
+    const rootWasJustExpanded = state.justExpandedParentId === '__allcats_root__';
 
-    return parentRowHtml + childrenHtml;
+    function walkAllCatsDescendant(catNode, visualDepth, parentWasRevealed) {
+      const cid = String(catNode._id);
+      if (q && !matchingBranchIds.has(cid)) return;
+      const kids = childrenByParent.get(cid) || [];
+      const hasKids = kids.length > 0;
+      const isNodeExpanded = Boolean(q || state.allCatsExpandedIds.has(cid));
+      const revealFlag =
+        parentWasRevealed ||
+        state.justExpandedParentId === `allcat:${cid}`;
+
+      rowChunks.push(
+        renderCategoryRowHtml(catNode, {
+          visualDepth,
+          isIsolatedLevelView: false,
+          catById,
+          hasChildren: hasKids,
+          isExpanded: isNodeExpanded,
+          onToggleExpand: `window.CategoriesAdmin.toggleAllCatsBranchNode('${cid}')`,
+          onClickChildCount: `window.CategoriesAdmin.expandAllCatsChildAndShow('${cid}')`,
+          inAllCatsBranch: true,
+          isAllCatDirectChild: false,
+          justRevealed: Boolean(parentWasRevealed),
+          clip,
+          pasteDepth,
+          COPY_SVG,
+          GRIP_SVG,
+          TRASH_SVG,
+        })
+      );
+
+      if (hasKids && isNodeExpanded) {
+        const shouldRevealKids = revealFlag && state.justExpandedParentId === `allcat:${cid}`;
+        kids.forEach((kid) => walkAllCatsDescendant(kid, visualDepth + 1, Boolean(parentWasRevealed || shouldRevealKids)));
+      }
+    }
+
+    draft.forEach((draftItem, idx) => {
+      const l1Cat = catById.get(String(draftItem._id));
+      if (!l1Cat) return;
+      const cid = String(l1Cat._id);
+      if (q && !matchingBranchIds.has(cid) && !'all categories'.includes(q)) return;
+
+      const kids = childrenByParent.get(cid) || [];
+      const hasKids = kids.length > 0;
+      const isNodeExpanded = Boolean(q || state.allCatsExpandedIds.has(cid));
+      const directRevealed = rootWasJustExpanded;
+
+      rowChunks.push(
+        renderCategoryRowHtml(l1Cat, {
+          visualDepth: 2,
+          isIsolatedLevelView: false,
+          catById,
+          hasChildren: hasKids,
+          isExpanded: isNodeExpanded,
+          onToggleExpand: `window.CategoriesAdmin.toggleAllCatsBranchNode('${cid}')`,
+          onClickChildCount: `window.CategoriesAdmin.expandAllCatsChildAndShow('${cid}')`,
+          inAllCatsBranch: true,
+          isAllCatDirectChild: true,
+          allCatDraftItem: draftItem,
+          allCatIndex: idx,
+          justRevealed: directRevealed,
+          clip,
+          pasteDepth,
+          COPY_SVG,
+          GRIP_SVG,
+          TRASH_SVG,
+        })
+      );
+
+      if (hasKids && isNodeExpanded) {
+        const expandSub = rootWasJustExpanded || state.justExpandedParentId === `allcat:${cid}`;
+        kids.forEach((kid) => walkAllCatsDescendant(kid, 3, expandSub));
+      }
+    });
+
+    return parentRowHtml + rowChunks.join('');
   }
 
   // ==========================================================================
@@ -1619,6 +1785,7 @@
   // ==========================================================================
   function toggleAllCatsRowExpanded() {
     state.allCatsRowExpanded = !state.allCatsRowExpanded;
+    state.justExpandedParentId = state.allCatsRowExpanded ? '__allcats_root__' : null;
     renderCategoriesTable();
   }
 
@@ -1768,26 +1935,27 @@
   }
 
   function attachTreeDragAndDropHandlers() {
-    // 1. Expanded All Categories child rows (reorder inside All Categories OR drag out to duplicate into tree)
-    const allCatRows = document.querySelectorAll('#categoriesTableTbody tr[data-allcat-child-id]');
+    // 1. All Categories branch rows (L1/L2/L3): direct L1s reorder inside All Categories; dragging any node out into regular tree duplicates cleanly
+    const allCatRows = document.querySelectorAll('#categoriesTableTbody tr[data-in-allcats-branch="true"]');
     allCatRows.forEach((row) => {
       row.addEventListener('dragstart', (e) => {
         if (e.target.closest('button, a, input, label')) {
           e.preventDefault();
           return;
         }
-        const catId = row.getAttribute('data-allcat-child-id');
+        const catId = row.getAttribute('data-allcat-node-id');
         const cat = state.categories.find((c) => c._id === catId);
         if (!cat) return;
         state.dragPayload = {
           source: 'all-categories',
+          isAllCatDirectChild: row.hasAttribute('data-allcat-child-id'),
           categoryId: cat._id,
           name: cat.name,
-          level: 1,
+          level: cat.level || 1,
           childCount: cat.childCount || 0,
           subtreeDepth: cat.subtreeDepth || 0,
         };
-        row.classList.add('is-dragging');
+        row.classList.add('cat-row-dragging');
         const rootDrop = document.getElementById('catRootDropZone');
         if (rootDrop) rootDrop.classList.add('is-drag-active');
         if (e.dataTransfer) {
@@ -1801,51 +1969,53 @@
         state.dragPayload = null;
       });
 
-      row.addEventListener('dragover', (e) => {
-        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
-        const targetId = row.getAttribute('data-allcat-child-id');
-        if (!targetId || targetId === state.dragPayload.categoryId) return;
-        e.preventDefault();
-        const rect = row.getBoundingClientRect();
-        const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
-        clearRowDropVisuals(row);
-        row.classList.add(isTopHalf ? 'drop-before' : 'drop-after');
-        row.dataset.dropZone = isTopHalf ? 'before' : 'after';
-      });
-
-      row.addEventListener('dragleave', (e) => {
-        if (e.relatedTarget && row.contains(e.relatedTarget)) return;
-        clearRowDropVisuals(row);
-        delete row.dataset.dropZone;
-      });
-
-      row.addEventListener('drop', (e) => {
-        if (!state.dragPayload || state.dragPayload.source !== 'all-categories') return;
-        e.preventDefault();
-        const targetId = row.getAttribute('data-allcat-child-id');
-        const zone = row.dataset.dropZone || 'after';
-        const sourceId = state.dragPayload.categoryId;
-        clearAllDragHighlights();
-        state.dragPayload = null;
-        if (!targetId || targetId === sourceId) return;
-
-        const fromIdx = state.allCatsMenuDraft.findIndex((d) => d._id === sourceId);
-        if (fromIdx === -1) return;
-        const [moved] = state.allCatsMenuDraft.splice(fromIdx, 1);
-        let toIdx = state.allCatsMenuDraft.findIndex((d) => d._id === targetId);
-        if (toIdx === -1) return;
-        if (zone === 'after') toIdx += 1;
-        state.allCatsMenuDraft.splice(toIdx, 0, moved);
-        state.allCatsMenuDraft.forEach((entry, i) => {
-          entry.allCategoriesOrder = i + 1;
+      if (row.hasAttribute('data-allcat-child-id')) {
+        row.addEventListener('dragover', (e) => {
+          if (!state.dragPayload || state.dragPayload.source !== 'all-categories' || !state.dragPayload.isAllCatDirectChild) return;
+          const targetId = row.getAttribute('data-allcat-child-id');
+          if (!targetId || targetId === state.dragPayload.categoryId) return;
+          e.preventDefault();
+          const rect = row.getBoundingClientRect();
+          const isTopHalf = (e.clientY - rect.top) < rect.height / 2;
+          clearRowDropVisuals(row);
+          row.classList.add(isTopHalf ? 'drop-before' : 'drop-after');
+          row.dataset.dropZone = isTopHalf ? 'before' : 'after';
         });
-        state.allCatsDirty = true;
-        renderCategoriesTable();
-      });
+
+        row.addEventListener('dragleave', (e) => {
+          if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+          clearRowDropVisuals(row);
+          delete row.dataset.dropZone;
+        });
+
+        row.addEventListener('drop', (e) => {
+          if (!state.dragPayload || state.dragPayload.source !== 'all-categories' || !state.dragPayload.isAllCatDirectChild) return;
+          e.preventDefault();
+          const targetId = row.getAttribute('data-allcat-child-id');
+          const zone = row.dataset.dropZone || 'after';
+          const sourceId = state.dragPayload.categoryId;
+          clearAllDragHighlights();
+          state.dragPayload = null;
+          if (!targetId || targetId === sourceId) return;
+
+          const fromIdx = state.allCatsMenuDraft.findIndex((d) => d._id === sourceId);
+          if (fromIdx === -1) return;
+          const [moved] = state.allCatsMenuDraft.splice(fromIdx, 1);
+          let toIdx = state.allCatsMenuDraft.findIndex((d) => d._id === targetId);
+          if (toIdx === -1) return;
+          if (zone === 'after') toIdx += 1;
+          state.allCatsMenuDraft.splice(toIdx, 0, moved);
+          state.allCatsMenuDraft.forEach((entry, i) => {
+            entry.allCategoriesOrder = i + 1;
+          });
+          state.allCatsDirty = true;
+          renderCategoriesTable();
+        });
+      }
     });
 
     // 2. Regular Category Hierarchy Tree rows with 3-zone hit-testing (before 25% / hold-inside 50% / after 25%)
-    const rows = document.querySelectorAll('#categoriesTableTbody tr[data-cat-id]');
+    const rows = document.querySelectorAll('#categoriesTableTbody tr[data-tree-row="true"]');
     rows.forEach((row) => {
       row.addEventListener('dragstart', (e) => {
         if (e.target.closest('button, a, input, label')) {
@@ -1891,7 +2061,7 @@
         row.dataset.dropZone = zone;
 
         // Clear all other rows' highlights so line indicator stays crisp
-        document.querySelectorAll('#categoriesTableTbody tr[data-cat-id]').forEach((other) => {
+        document.querySelectorAll('#categoriesTableTbody tr[data-tree-row="true"]').forEach((other) => {
           if (other !== row) clearRowDropVisuals(other);
         });
 
@@ -1940,18 +2110,19 @@
           // Auto-expand collapsed parent with children when held over middle 50%
           if (canAcceptChild && targetCat.childCount > 0 && state.collapsedIds.has(targetId) && !state.treeFilterQuery) {
             state.collapsedIds.delete(targetId);
+            state.justExpandedParentId = targetId;
             renderCategoriesTable();
             state.middleHoldTargetId = targetId;
             state.middleHoldZone = 'inside';
             state.middleHoldArmed = true;
-            const refreshedRow = document.querySelector(`#categoriesTableTbody tr[data-cat-id="${targetId}"]`);
+            const refreshedRow = document.querySelector(`#categoriesTableTbody tr[data-tree-row="true"][data-cat-id="${targetId}"]`);
             if (refreshedRow) {
               clearRowDropVisuals(refreshedRow);
               refreshedRow.classList.add('drop-inside');
               refreshedRow.dataset.dropZone = 'inside';
             }
           } else {
-            const curRow = document.querySelector(`#categoriesTableTbody tr[data-cat-id="${targetId}"]`);
+            const curRow = document.querySelector(`#categoriesTableTbody tr[data-tree-row="true"][data-cat-id="${targetId}"]`);
             if (curRow) {
               clearRowDropVisuals(curRow);
               curRow.classList.add(canAcceptChild ? 'drop-inside' : 'cat-row-drop-invalid');
@@ -2460,6 +2631,9 @@
     toggleCollapseCategory,
     expandParentAndShow,
     toggleAllCatsRowExpanded,
+    toggleAllCatsBranchNode,
+    expandAllCatsChildAndShow,
+    addAllCategoryTopLevelItem,
     focusAllCatHeroEditor,
     copyVirtualAllCategoriesNotice,
     handleSaveAllCatsMenu,

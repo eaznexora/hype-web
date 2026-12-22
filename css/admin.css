@@ -4039,6 +4039,10 @@ select.form-select::-ms-expand {
     padding-left: 68px;
 }
 
+.cat-tree-cell-wrap.cat-indent-l4 {
+    padding-left: 102px;
+}
+
 .cat-tree-cell-wrap.cat-indent-l2::before {
     content: '';
     position: absolute;
@@ -4072,6 +4076,28 @@ select.form-select::-ms-expand {
     border-radius: 2px;
 }
 
+.cat-tree-cell-wrap.cat-indent-l4::before {
+    content: '';
+    position: absolute;
+    left: 46px;
+    top: -15px;
+    bottom: -15px;
+    width: 2px;
+    background: rgba(139, 92, 246, 0.18);
+    border-radius: 2px;
+}
+
+.cat-tree-cell-wrap.cat-indent-l4::after {
+    content: '';
+    position: absolute;
+    left: 80px;
+    top: -15px;
+    bottom: -15px;
+    width: 2px;
+    background: rgba(16, 185, 129, 0.24);
+    border-radius: 2px;
+}
+
 .cat-expand-btn {
     width: 26px;
     height: 26px;
@@ -4085,17 +4111,17 @@ select.form-select::-ms-expand {
     color: #94A3B8;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 .cat-expand-btn:hover {
-    background: rgba(59, 130, 246, 0.16);
-    border-color: rgba(59, 130, 246, 0.35);
+    background: rgba(59, 130, 246, 0.14);
+    border-color: rgba(59, 130, 246, 0.32);
     color: #93C5FD;
 }
 
 .cat-expand-btn svg {
-    transition: transform 0.18s ease;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
 }
 
 .cat-expand-btn.is-expanded svg {
@@ -4261,40 +4287,59 @@ select.form-select::-ms-expand {
     white-space: nowrap;
 }
 
-.cat-status-indicator {
+.cat-hidden-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
     font-weight: 600;
-}
-
-.cat-status-indicator.is-active {
-    color: #34D399;
-}
-
-.cat-status-indicator.is-hidden {
     color: #94A3B8;
+    background: rgba(148, 163, 184, 0.1);
+    border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
-.cat-status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-    box-shadow: 0 0 8px currentColor;
+.cat-status-dash {
+    color: #475569;
+    font-size: 12px;
 }
 
 .cat-nav-badge {
     display: inline-flex;
     align-items: center;
     padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(251, 191, 36, 0.14);
-    border: 1px solid rgba(251, 191, 36, 0.35);
-    color: #FDE68A;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #E2E8F0;
     font-size: 11px;
-    font-weight: 700;
+    font-weight: 600;
+}
+
+.cat-menu-vis-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: #CBD5E1;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cat-menu-vis-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #F8FAFC;
+}
+
+.cat-menu-vis-btn.is-hidden {
+    color: #64748B;
+    border-color: rgba(100, 116, 139, 0.25);
+    background: rgba(15, 23, 42, 0.45);
 }
 
 .cat-actions-group {
@@ -4515,96 +4560,96 @@ select.form-select::-ms-expand {
     transform: scale(1.005);
 }
 
+@keyframes catRowReveal {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.cat-tree-table tbody tr.cat-row-just-revealed > td {
+    animation: catRowReveal 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Tree Row 3-Zone Drag States (Before / After Sibling Reorder + Hold-to-Nest Inside) */
 .cat-tree-table tbody tr[draggable="true"] {
-    transition: background 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    transition: opacity 0.18s ease;
     position: relative;
 }
 
+.cat-tree-table tbody tr > td {
+    transition: background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
 .cat-tree-table tbody tr.cat-row-dragging {
-    opacity: 0.45;
+    opacity: 0.42;
 }
 
-.cat-tree-table tbody tr.drop-before {
-    box-shadow: inset 0 3px 0 0 #FFEABD !important;
-    background: rgba(255, 234, 189, 0.06) !important;
+.cat-tree-table tbody tr.drop-before > td {
+    box-shadow: inset 0 2px 0 0 #FFEABD !important;
+    background: rgba(255, 234, 189, 0.04) !important;
 }
 
-.cat-tree-table tbody tr.drop-after {
-    box-shadow: inset 0 -3px 0 0 #FFEABD !important;
-    background: rgba(255, 234, 189, 0.06) !important;
+.cat-tree-table tbody tr.drop-after > td {
+    box-shadow: inset 0 -2px 0 0 #FFEABD !important;
+    background: rgba(255, 234, 189, 0.04) !important;
 }
 
-.cat-tree-table tbody tr.drop-middle-pending {
-    background: rgba(59, 130, 246, 0.07) !important;
-    box-shadow: inset 0 0 0 1px dashed rgba(96, 165, 250, 0.5) !important;
+.cat-tree-table tbody tr.drop-middle-pending > td {
+    background: rgba(148, 163, 184, 0.08) !important;
 }
 
-.cat-tree-table tbody tr.drop-inside,
-.cat-tree-table tbody tr.cat-row-drop-valid {
-    background: rgba(59, 130, 246, 0.2) !important;
-    box-shadow: inset 0 0 0 2px rgba(255, 234, 189, 0.85) !important;
+.cat-tree-table tbody tr.drop-inside > td,
+.cat-tree-table tbody tr.cat-row-drop-valid > td {
+    background: rgba(59, 130, 246, 0.12) !important;
+    box-shadow: inset 0 1px 0 0 rgba(147, 197, 253, 0.45), inset 0 -1px 0 0 rgba(147, 197, 253, 0.45) !important;
 }
 
-.cat-tree-table tbody tr.cat-row-drop-invalid {
-    background: rgba(239, 68, 68, 0.12) !important;
-    box-shadow: inset 0 0 0 1.5px rgba(248, 113, 113, 0.7) !important;
+.cat-tree-table tbody tr.cat-row-drop-invalid > td {
+    background: rgba(239, 68, 68, 0.08) !important;
+    box-shadow: inset 0 1px 0 0 rgba(248, 113, 113, 0.45), inset 0 -1px 0 0 rgba(248, 113, 113, 0.45) !important;
 }
 
 /* Pinned All Categories Special Top Row inside Hierarchy Tree */
-.cat-tree-table tbody tr.cat-row-pinned-allcats {
-    background: linear-gradient(90deg, rgba(255, 234, 189, 0.07) 0%, rgba(15, 23, 42, 0.88) 65%);
-    border-bottom: 1px solid rgba(255, 234, 189, 0.16);
+.cat-tree-table tbody tr.cat-row-pinned-allcats > td {
+    background: #141926;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.cat-tree-table tbody tr.cat-row-pinned-allcats:hover {
-    background: linear-gradient(90deg, rgba(255, 234, 189, 0.1) 0%, rgba(20, 29, 50, 0.94) 65%);
+.cat-tree-table tbody tr.cat-row-pinned-allcats:hover > td {
+    background: rgba(30, 41, 66, 0.65);
 }
 
 .cat-row-pinned-badge {
     display: inline-flex;
     align-items: center;
-    padding: 2px 8px;
-    border-radius: 999px;
+    padding: 1px 7px;
+    border-radius: 6px;
     font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    color: #FFEABD;
-    background: rgba(255, 234, 189, 0.12);
-    border: 1px solid rgba(255, 234, 189, 0.35);
-    text-transform: uppercase;
+    font-weight: 600;
+    color: #E2E8F0;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .cat-tree-table tbody tr.cat-row-allcat-child.is-hidden-cat {
-    opacity: 0.58;
+    opacity: 0.56;
 }
 
 .btn-save-menu-pill {
-    background: rgba(255, 234, 189, 0.16) !important;
+    background: rgba(255, 234, 189, 0.14) !important;
     color: #FFEABD !important;
-    border-color: rgba(255, 234, 189, 0.55) !important;
-    font-weight: 700;
+    border-color: rgba(255, 234, 189, 0.45) !important;
+    font-weight: 600;
 }
 
 .btn-save-menu-pill:hover {
-    background: rgba(255, 234, 189, 0.28) !important;
+    background: rgba(255, 234, 189, 0.24) !important;
     color: #FFFFFF !important;
-}
-
-.cat-allcat-vis-wrap {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.cat-allcat-vis-text {
-    font-size: 12px;
-    font-weight: 600;
-    color: #94A3B8;
-}
-
-.cat-allcat-vis-text.is-visible {
-    color: #6EE7B7;
 }
 
 /* Copy / Paste Action Buttons */
@@ -4721,6 +4766,7 @@ select.form-select::-ms-expand {
     .allcats-drag-hint {
         display: none;
     }
+
     .cat-clipboard-bar {
         bottom: 14px;
         width: calc(100vw - 24px);
