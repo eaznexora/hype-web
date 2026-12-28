@@ -28,6 +28,11 @@ const {
   collectDescendantIds,
   resolveProductCategoryChain,
 } = require('../utils/categoryTree');
+const {
+  normalizeSizePricingArray,
+  parseSizesAndPricingInput,
+  serializeSizesWithPricing,
+} = require('../utils/productPricing');
 
 const router = express.Router();
 
@@ -955,7 +960,7 @@ router.get('/products/bulk-template', (req, res) => {
       'true',
       'sneaker-low-1.png;sneaker-low-2.png',
       '[{"name":"Chalk White","hex":"#f3f4f6"},{"name":"Shadow Navy","hex":"#1e293b"}]',
-      'UK7,UK8,UK9,UK10,UK11',
+      'UK7:5499|UK8:5799|UK9:5999:6999:15|UK10:5999|UK11:6299',
       'Full-Grain Leather Upper',
       'true',
       'Dual-Density Foam Insole',
@@ -1079,9 +1084,7 @@ router.post('/products/export-csv', async (req, res) => {
           )
         : '';
 
-      const sizesJoined = Array.isArray(p.sizeVariants)
-        ? p.sizeVariants.map((s) => String(s || '').trim()).filter(Boolean).join(',')
-        : '';
+      const sizesJoined = serializeSizesWithPricing(p);
 
       const feats = Array.isArray(p.features) ? p.features : [];
       const fAt = (idx) => {
@@ -1501,23 +1504,19 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         }
       }
 
-      // Size Variants: preserve empty when blank on CSV update; default full run on new products
+      // Size Variants & Optional Per-Size Pricing/MRP/Stock ("UK8:12500|UK9:13000:14999:8" OR plain "S,M,L,XL")
       let sizeVariants = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+      let sizePricing = [];
       const rawSizes = getCsvField(record, ['sizevariants', 'sizes']).trim();
       let hasExplicitSizes = false;
+      let parsedSizesResult = null;
       if (rawSizes) {
         hasExplicitSizes = true;
-        if (rawSizes.startsWith('[')) {
-          try {
-            const parsed = JSON.parse(rawSizes);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              sizeVariants = parsed.map((s) => String(s).trim()).filter(Boolean);
-            }
-          } catch (_) {}
-        } else {
-          const sizes = rawSizes.split(/[;,|]/).map((s) => s.trim()).filter(Boolean);
-          if (sizes.length > 0) sizeVariants = sizes;
+        parsedSizesResult = parseSizesAndPricingInput(rawSizes);
+        if (parsedSizesResult.sizeVariants.length > 0) {
+          sizeVariants = parsedSizesResult.sizeVariants;
         }
+        sizePricing = parsedSizesResult.sizePricing || [];
       }
 
       // 4 Feature Badges with graceful fallbacks
@@ -1611,7 +1610,10 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
         }
 
         if (colorVariants.length > 0) existing.colorVariants = colorVariants;
-        if (hasExplicitSizes && sizeVariants.length > 0) existing.sizeVariants = sizeVariants;
+        if (hasExplicitSizes && sizeVariants.length > 0) {
+          existing.sizeVariants = sizeVariants;
+          existing.sizePricing = sizePricing;
+        }
 
         const hasAnyFeatureLabel =
           Boolean((record.feature1_label || '').trim()) ||
@@ -1678,6 +1680,7 @@ router.post('/products/bulk-upload', handleBulkUploadMulter, async (req, res) =>
           images: imageList,
           colorVariants,
           sizeVariants,
+          sizePricing,
           features,
           seo: seoPayload,
           isActive,
@@ -1760,6 +1763,7 @@ router.post('/products', handleProductUpload, async (req, res) => {
       images,
       colorVariants,
       sizeVariants,
+      sizePricing,
       features,
       isActive,
     } = req.body;
@@ -1778,9 +1782,17 @@ router.post('/products', handleProductUpload, async (req, res) => {
     if (typeof sizeVariants === 'string') {
       try { sizeVariants = JSON.parse(sizeVariants); } catch (_) { sizeVariants = []; }
     }
+    if (typeof sizePricing === 'string') {
+      try { sizePricing = JSON.parse(sizePricing); } catch (_) { sizePricing = []; }
+    }
     if (typeof features === 'string') {
       try { features = JSON.parse(features); } catch (_) { features = []; }
     }
+    const cleanSizeVariants = Array.isArray(sizeVariants) ? sizeVariants : ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+    const allowedSizeSet = new Set(cleanSizeVariants.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean));
+    const cleanSizePricing = normalizeSizePricingArray(sizePricing).filter(
+      (entry) => allowedSizeSet.size === 0 || allowedSizeSet.has(entry.size.toLowerCase())
+    );
 
     // Parse existingImages if sent
     let imageList = [];
@@ -1870,7 +1882,8 @@ router.post('/products', handleProductUpload, async (req, res) => {
       description: description ? description.trim() : '',
       images: imageList,
       colorVariants: Array.isArray(colorVariants) ? colorVariants : [],
-      sizeVariants: Array.isArray(sizeVariants) ? sizeVariants : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+      sizeVariants: cleanSizeVariants,
+      sizePricing: cleanSizePricing,
       features: finalFeatures,
       seo: parseSeoPayload(req.body, name.trim(), description ? description.trim() : '', imageList[0] || ''),
       status: req.body.status || 'active',
@@ -1944,6 +1957,16 @@ router.put('/products/:id', handleProductUpload, async (req, res) => {
     }
     if (typeof updateData.sizeVariants === 'string') {
       try { updateData.sizeVariants = JSON.parse(updateData.sizeVariants); } catch (_) { }
+    }
+    if (typeof updateData.sizePricing === 'string') {
+      try { updateData.sizePricing = JSON.parse(updateData.sizePricing); } catch (_) { updateData.sizePricing = []; }
+    }
+    if (updateData.sizePricing !== undefined) {
+      const targetSizes = Array.isArray(updateData.sizeVariants) ? updateData.sizeVariants : (product.sizeVariants || []);
+      const allowedSet = new Set(targetSizes.map((s) => String(s || '').trim().toLowerCase()).filter(Boolean));
+      updateData.sizePricing = normalizeSizePricingArray(updateData.sizePricing).filter(
+        (entry) => allowedSet.size === 0 || allowedSet.has(entry.size.toLowerCase())
+      );
     }
     if (typeof updateData.features === 'string') {
       try { updateData.features = JSON.parse(updateData.features); } catch (_) { }

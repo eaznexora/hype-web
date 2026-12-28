@@ -31,6 +31,7 @@
     slots: [null, null, null, null], // File object or URL string
     colors: [{ name: 'Brown', hex: '#423433' }],
     sizes: ['S', 'M', 'L', 'XL'],
+    sizePricingMap: {},
     categories: [],
     homepageSections: [],
     selectedSectionSlots: new Set(),
@@ -478,16 +479,89 @@
 
   function renderSizeChips() {
     const container = document.getElementById('prodSizesContainer');
-    if (!container) return;
-    container.innerHTML = state.sizes
-      .map(
-        (s) => `
-        <div class="size-pill-tag">
-          <span>${s}</span>
-          <button type="button" class="chip-remove-btn" onclick="window.AddProductCtrl.removeSize('${s}')"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
-        </div>`
-      )
+    if (container) {
+      container.innerHTML = state.sizes
+        .map(
+          (s) => `
+          <div class="size-pill-tag">
+            <span>${s}</span>
+            <button type="button" class="chip-remove-btn" onclick="window.AddProductCtrl.removeSize('${s}')"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+          </div>`
+        )
+        .join('');
+    }
+    renderSizePricingTable();
+  }
+
+  function renderSizePricingTable() {
+    const wrap = document.getElementById('sizePricingWrapper');
+    const tbody = document.getElementById('sizePricingTableBody');
+    if (!wrap || !tbody) return;
+
+    if (!Array.isArray(state.sizes) || state.sizes.length === 0) {
+      wrap.style.display = 'none';
+      tbody.innerHTML = '';
+      return;
+    }
+
+    wrap.style.display = 'block';
+    const basePrice = document.getElementById('prodPriceInput')?.value?.trim() || '';
+    const baseMrp = document.getElementById('prodMrpInput')?.value?.trim() || '';
+    const baseStock = document.getElementById('prodStockInput')?.value?.trim() || '';
+
+    tbody.innerHTML = state.sizes
+      .map((size) => {
+        const entry = state.sizePricingMap[size] || {};
+        const pVal = entry.sellingPrice !== undefined && entry.sellingPrice !== null && entry.sellingPrice !== '' ? entry.sellingPrice : '';
+        const mVal = entry.mrp !== undefined && entry.mrp !== null && entry.mrp !== '' ? entry.mrp : '';
+        const sVal = entry.stock !== undefined && entry.stock !== null && entry.stock !== '' ? entry.stock : '';
+        const safeSize = String(size).replace(/"/g, '&quot;');
+        return `
+          <tr>
+            <td><span class="badge-pill" style="background:rgba(255,255,255,0.08); color:#F8FAFC;">${safeSize}</span></td>
+            <td>
+              <input type="number" min="0" step="1" class="form-input size-pricing-inp" data-size="${safeSize}" data-field="sellingPrice" value="${pVal}" placeholder="${basePrice ? `Base (₹${basePrice})` : 'Base Price'}" style="padding:7px 10px; font-size:12.5px;">
+            </td>
+            <td>
+              <input type="number" min="0" step="1" class="form-input size-pricing-inp" data-size="${safeSize}" data-field="mrp" value="${mVal}" placeholder="${baseMrp ? `Base (₹${baseMrp})` : 'Optional MRP'}" style="padding:7px 10px; font-size:12.5px;">
+            </td>
+            <td>
+              <input type="number" min="0" step="1" class="form-input size-pricing-inp" data-size="${safeSize}" data-field="stock" value="${sVal}" placeholder="${baseStock ? `Base (${baseStock})` : 'Base Stock'}" style="padding:7px 10px; font-size:12.5px;">
+            </td>
+          </tr>
+        `;
+      })
       .join('');
+
+    tbody.querySelectorAll('.size-pricing-inp').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const sz = inp.getAttribute('data-size');
+        const field = inp.getAttribute('data-field');
+        if (!sz || !field) return;
+        if (!state.sizePricingMap[sz]) state.sizePricingMap[sz] = {};
+        const raw = inp.value.trim();
+        state.sizePricingMap[sz][field] = raw === '' ? null : Number(raw);
+      });
+    });
+  }
+
+  function applyBasePricingToAllSizes() {
+    const basePriceRaw = document.getElementById('prodPriceInput')?.value?.trim() || '';
+    const baseMrpRaw = document.getElementById('prodMrpInput')?.value?.trim() || '';
+    const baseStockRaw = document.getElementById('prodStockInput')?.value?.trim() || '';
+
+    const basePrice = basePriceRaw !== '' ? Number(basePriceRaw) : null;
+    const baseMrp = baseMrpRaw !== '' ? Number(baseMrpRaw) : null;
+    const baseStock = baseStockRaw !== '' ? Number(baseStockRaw) : null;
+
+    state.sizes.forEach((size) => {
+      state.sizePricingMap[size] = {
+        sellingPrice: basePrice,
+        mrp: baseMrp,
+        stock: baseStock,
+      };
+    });
+    renderSizePricingTable();
   }
 
   function updatePresetPillButtons() {
@@ -772,11 +846,25 @@
       renderColorChips();
     }
 
-    // Sizes
+    // Sizes & Per-Size Pricing
+    state.sizePricingMap = {};
+    if (Array.isArray(p.sizePricing)) {
+      p.sizePricing.forEach((entry) => {
+        if (entry && entry.size) {
+          state.sizePricingMap[String(entry.size).trim()] = {
+            sellingPrice: entry.sellingPrice !== undefined && entry.sellingPrice !== null ? Number(entry.sellingPrice) : null,
+            mrp: entry.mrp !== undefined && entry.mrp !== null ? Number(entry.mrp) : null,
+            stock: entry.stock !== undefined && entry.stock !== null ? Number(entry.stock) : null,
+          };
+        }
+      });
+    }
     if (Array.isArray(p.sizeVariants) && p.sizeVariants.length > 0) {
       state.sizes = [...p.sizeVariants];
       renderSizeChips();
       updatePresetPillButtons();
+    } else {
+      renderSizePricingTable();
     }
 
     // Features
@@ -895,8 +983,20 @@
     formData.append('isTrending', isTrending);
     formData.append('badge', badge);
     formData.append('description', description);
+    const sizePricingPayload = state.sizes
+      .map((sz) => {
+        const e = state.sizePricingMap[sz] || {};
+        const sellingPrice = e.sellingPrice !== undefined && e.sellingPrice !== null && e.sellingPrice !== '' ? Number(e.sellingPrice) : null;
+        const mrp = e.mrp !== undefined && e.mrp !== null && e.mrp !== '' ? Number(e.mrp) : null;
+        const stockVal = e.stock !== undefined && e.stock !== null && e.stock !== '' ? Number(e.stock) : null;
+        if (sellingPrice === null && mrp === null && stockVal === null) return null;
+        return { size: sz, sellingPrice, mrp, stock: stockVal };
+      })
+      .filter(Boolean);
+
     formData.append('colorVariants', JSON.stringify(state.colors));
     formData.append('sizeVariants', JSON.stringify(state.sizes));
+    formData.append('sizePricing', JSON.stringify(sizePricingPayload));
     formData.append('features', JSON.stringify(features));
 
     // SEO Metadata & Slug
@@ -1118,6 +1218,12 @@
     if (descInput) descInput.addEventListener('input', updateSeoPreviewAndCounters);
     if (indexToggle) indexToggle.addEventListener('change', updateSeoPreviewAndCounters);
 
+    ['prodPriceInput', 'prodMrpInput', 'prodStockInput'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', renderSizePricingTable);
+    });
+    renderSizePricingTable();
+
     // Load categories & homepage sections, then check edit mode
     await loadCategories();
     await loadHomepageSections();
@@ -1134,5 +1240,6 @@
     removeColor,
     addCustomSize,
     removeSize,
+    applyBasePricingToAllSizes,
   };
 })();

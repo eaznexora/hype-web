@@ -990,6 +990,8 @@
       const image = imgEl ? imgEl.getAttribute('src') || '' : '';
       const productId = quickAddBtn.dataset.productId || (card && (card.dataset.productId || card.dataset.id)) || slug || `prod_${Date.now()}`;
 
+      const defaultSize = card.dataset.defaultSize || 'M';
+
       addToCart({
         productId,
         title,
@@ -997,7 +999,7 @@
         price,
         mrp,
         image,
-        size: 'M',
+        size: defaultSize,
         color: 'Standard',
         quantity: 1,
       });
@@ -1028,7 +1030,7 @@
   // Register in capture phase (true) so header or dropdown stopPropagation cannot block cart actions
   document.addEventListener('click', handleCartGlobalClick, true);
 
-  // Helper: Read active product specifications on PDP and add to cart
+  // Helper: Read active product specifications on PDP (resolving per-size price/MRP/stock) and add to cart
   function handlePdpAddToCart(isBuyNow = false) {
     const titleEl = document.querySelector('.pdp-title');
     const priceEl = document.querySelector('.price-main');
@@ -1038,20 +1040,37 @@
     const activeColorLabel = document.getElementById('selectedColorName');
     const activeColorBtn = document.querySelector('.color-swatch-btn.active');
 
-    const title = titleEl ? titleEl.textContent.trim() : (window.currentPdpProduct ? window.currentPdpProduct.name : 'HYPE Streetwear Piece');
-    const rawPrice = priceEl ? priceEl.textContent.replace(/[^0-9]/g, '') : (window.currentPdpProduct ? String(window.currentPdpProduct.price) : '1299');
-    const price = parseInt(rawPrice, 10) || 1299;
+    const pdpProd = window.currentPdpProduct || null;
+    const size = activeSizeBtn ? activeSizeBtn.dataset.size || activeSizeBtn.textContent.trim() : 'M';
 
-    let mrp = price;
-    if (mrpEl && mrpEl.textContent.trim()) {
-      const rawMrp = mrpEl.textContent.replace(/[^0-9]/g, '');
-      if (rawMrp) mrp = parseInt(rawMrp, 10);
-    } else if (window.currentPdpProduct && window.currentPdpProduct.originalPrice) {
-      mrp = Number(window.currentPdpProduct.originalPrice);
+    let resolvedPrice = null;
+    let resolvedMrp = null;
+    let resolvedStock = null;
+    if (pdpProd) {
+      const spList = Array.isArray(pdpProd.sizePricing) ? pdpProd.sizePricing : [];
+      const match = spList.find((e) => e && e.size && String(e.size).trim().toLowerCase() === size.toLowerCase());
+      resolvedPrice = match && match.sellingPrice !== null && match.sellingPrice !== undefined ? Number(match.sellingPrice) : Number(pdpProd.price || 0);
+      resolvedMrp = match && match.mrp !== null && match.mrp !== undefined ? Number(match.mrp) : (pdpProd.originalPrice ? Number(pdpProd.originalPrice) : resolvedPrice);
+      resolvedStock = match && match.stock !== null && match.stock !== undefined ? Number(match.stock) : Number(pdpProd.stock !== undefined ? pdpProd.stock : 50);
+      if (resolvedStock <= 0) {
+        showCartToast(`Size ${size} is currently out of stock.`);
+        return;
+      }
     }
 
-    const image = mainImg ? mainImg.getAttribute('src') : (window.currentPdpProduct && window.currentPdpProduct.images ? window.currentPdpProduct.images[0] : '');
-    const size = activeSizeBtn ? activeSizeBtn.dataset.size || activeSizeBtn.textContent.trim() : 'M';
+    const title = titleEl ? titleEl.textContent.trim() : (pdpProd ? pdpProd.name : 'HYPE Streetwear Piece');
+    const domPrice = priceEl ? parseInt(priceEl.textContent.replace(/[^0-9]/g, ''), 10) : 0;
+    const price = resolvedPrice !== null ? resolvedPrice : (domPrice || 1299);
+
+    let mrp = price;
+    if (resolvedMrp !== null) {
+      mrp = Math.max(price, resolvedMrp);
+    } else if (mrpEl && mrpEl.textContent.trim()) {
+      const rawMrp = mrpEl.textContent.replace(/[^0-9]/g, '');
+      if (rawMrp) mrp = parseInt(rawMrp, 10);
+    }
+
+    const image = mainImg ? mainImg.getAttribute('src') : (pdpProd && pdpProd.images ? pdpProd.images[0] : '');
     const color = activeColorLabel && activeColorLabel.textContent.trim()
       ? activeColorLabel.textContent.trim()
       : (activeColorBtn ? activeColorBtn.dataset.color || 'Standard' : 'Standard');

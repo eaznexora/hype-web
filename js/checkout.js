@@ -87,6 +87,7 @@
 
     hydrateCustomerAuth();
     hydrateCartSummary();
+    reconcileLiveCartPrices();
     bindPaymentOptions();
     bindBillingOptions();
     bindCouponHandlers();
@@ -105,6 +106,65 @@
     });
     window.addEventListener('focus', checkCheckoutSuspension);
     setInterval(checkCheckoutSuspension, 15000);
+  }
+
+  async function reconcileLiveCartPrices() {
+    const cart = getCheckoutCart();
+    if (!Array.isArray(cart) || cart.length === 0) return;
+    try {
+      const keys = Array.from(new Set(cart.map((it) => it.slug || it.productId).filter(Boolean)));
+      const productMap = new Map();
+      await Promise.all(
+        keys.map(async (key) => {
+          try {
+            const res = await fetch(`${API_BASE}/products/${encodeURIComponent(key)}`);
+            if (!res.ok) return;
+            const json = await res.json();
+            const prod = json && (json.data || json.product);
+            if (prod) {
+              if (prod._id) productMap.set(String(prod._id), prod);
+              if (prod.slug) productMap.set(String(prod.slug).toLowerCase(), prod);
+            }
+          } catch (_) {}
+        })
+      );
+
+      let changed = false;
+      const updated = cart.map((item) => {
+        const prod =
+          (item.productId && productMap.get(String(item.productId))) ||
+          (item.slug && productMap.get(String(item.slug).toLowerCase()));
+        if (!prod) return item;
+        const sizeStr = String(item.size || '').trim().toLowerCase();
+        const spList = Array.isArray(prod.sizePricing) ? prod.sizePricing : [];
+        const match = sizeStr
+          ? spList.find((e) => e && e.size && String(e.size).trim().toLowerCase() === sizeStr)
+          : null;
+        const livePrice = match && match.sellingPrice !== null && match.sellingPrice !== undefined
+          ? Number(match.sellingPrice)
+          : Number(prod.price || item.price || 0);
+        const liveMrp = match && match.mrp !== null && match.mrp !== undefined
+          ? Number(match.mrp)
+          : Number(prod.originalPrice || livePrice);
+
+        if (Number(item.price) !== livePrice || Number(item.mrp) !== liveMrp) {
+          changed = true;
+          return { ...item, price: livePrice, mrp: Math.max(livePrice, liveMrp) };
+        }
+        return item;
+      });
+
+      if (changed) {
+        if (isBuyNowMode) {
+          sessionStorage.setItem('hype_buy_now_item', JSON.stringify(updated));
+        } else if (window.HypeCart && typeof window.HypeCart.setCart === 'function') {
+          window.HypeCart.setCart(updated);
+        } else {
+          localStorage.setItem('hype_cart', JSON.stringify(updated));
+        }
+        hydrateCartSummary();
+      }
+    } catch (_) {}
   }
 
   async function checkCheckoutSuspension() {

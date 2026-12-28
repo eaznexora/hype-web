@@ -150,7 +150,7 @@
     const rows = [
       ['HYPE Tactical Utility Sling', 'hype-tactical-utility-sling', 'Accessories', 'Bags & Crossbodies', 'Utility Slings', '2999', '3999', '80', 'Weather-resistant ballistic nylon utility sling.', 'TRENDING', 'true', 'true', 'sling-1.png;sling-2.png', '[{"name":"Obsidian Black","hex":"#111111"}]', 'Free Size', 'Ballistic Nylon Shell', 'true', 'Quick-Release Strap', 'true', 'Water-Repellent', 'true', 'Hidden Rear Pocket', 'true', '1,2', 'HYPE Tactical Utility Sling | Accessories', 'Shop Tactical Utility Sling.', 'sling bag, accessories, utility sling', '', 'false'],
       ['HYPE Heavyweight Oversized Tee', 'hype-heavyweight-oversized-tee', 'Men', 'Topwear', '', '2499', '3499', '100', '280 GSM combed cotton oversized tee.', 'TRENDING', 'true', 'true', 'black-tee-1.png;black-tee-2.png', '[{"name":"Washed Black","hex":"#1c1c1c"}]', 'S,M,L,XL,XXL', '280 GSM Cotton', 'true', 'Drop-Shoulder Fit', 'true', 'Pre-shrunk', 'true', 'Ribbed Collar', 'true', '1,2', 'HYPE Heavyweight Oversized Tee | Mens Topwear', 'Shop Heavyweight Oversized Tee.', 'oversized tee, mens topwear', '', 'false'],
-      ['HYPE Retro Court Low-Top', 'hype-retro-court-low-top', 'Footwear', 'Sneakers', 'Low-Tops', '5499', '6999', '45', 'Full-grain leather retro court low-top sneaker.', 'NEW DROP', 'false', 'true', 'sneaker-low-1.png;sneaker-low-2.png', '[{"name":"Chalk White","hex":"#f3f4f6"}]', 'UK7,UK8,UK9,UK10,UK11', 'Full-Grain Leather', 'true', 'Dual-Density Foam', 'true', 'Cupsole Grip', 'true', 'Perforated Toe', 'true', '2,3', 'HYPE Retro Court Low-Top | Sneakers', 'Shop Retro Court Low-Top.', 'low-top sneakers, footwear', '', 'false'],
+      ['HYPE Retro Court Low-Top', 'hype-retro-court-low-top', 'Footwear', 'Sneakers', 'Low-Tops', '5499', '6999', '45', 'Full-grain leather retro court low-top sneaker.', 'NEW DROP', 'false', 'true', 'sneaker-low-1.png;sneaker-low-2.png', '[{"name":"Chalk White","hex":"#f3f4f6"}]', 'UK7:5499|UK8:5799|UK9:5999:6999:15|UK10:5999|UK11:6299', 'Full-Grain Leather', 'true', 'Dual-Density Foam', 'true', 'Cupsole Grip', 'true', 'Perforated Toe', 'true', '2,3', 'HYPE Retro Court Low-Top | Sneakers', 'Shop Retro Court Low-Top.', 'low-top sneakers, footwear', '', 'false'],
     ];
     const toCell = (v) => {
       const s = v === null || v === undefined ? '' : String(v);
@@ -313,6 +313,7 @@
     const catIdx = findColIdx(['category', 'productcategory', 'categoryname']);
     const subIdx = findColIdx(['subcategory', 'productsubcategory']);
     const subSubIdx = findColIdx(['subsubcategory', 'productsubsubcategory', 'l3category']);
+    const sizesIdx = findColIdx(['sizevariants', 'sizes']);
 
     const dataRows = rows.slice(1);
     let readyCount = 0;
@@ -325,6 +326,8 @@
       let cat = catIdx >= 0 ? (cells[catIdx] || '').trim() : '';
       let sub = subIdx >= 0 ? (cells[subIdx] || '').trim() : '';
       let subSub = subSubIdx >= 0 ? (cells[subSubIdx] || '').trim() : '';
+      const rawSizesStr = sizesIdx >= 0 ? (cells[sizesIdx] || '').trim() : '';
+      const hasCustomSizePricing = Boolean(rawSizesStr && rawSizesStr.includes(':'));
 
       if (cat && cat.includes('>') && !sub && !subSub) {
         const parts = cat.split('>').map((s) => s.trim()).filter(Boolean);
@@ -372,7 +375,7 @@
           <td style="text-align:center;font-family:'JetBrains Mono',monospace;font-size:12px;color:#94A3B8;">${idx + 1}</td>
           <td style="font-weight:700;color:#F8FAFC;font-size:13px;">${escapeHtml(name || 'Unnamed')}</td>
           <td><div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;">${pills.join('')}</div></td>
-          <td style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:#E2E8F0;">${validPrice ? `&#8377;${Number(priceStr).toLocaleString('en-IN')}` : '<span style="color:#F87171;">Invalid</span>'}</td>
+          <td style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:#E2E8F0;">${validPrice ? `&#8377;${Number(priceStr).toLocaleString('en-IN')}` : '<span style="color:#F87171;">Invalid</span>'}${hasCustomSizePricing ? ' <span style="display:inline-block;margin-left:4px;font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(255,234,189,0.14);color:#FFEABD;border:1px solid rgba(255,234,189,0.3);">Per-size</span>' : ''}</td>
           <td>${statusHtml}</td>
         </tr>
       `;

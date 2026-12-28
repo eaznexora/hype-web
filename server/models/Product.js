@@ -118,6 +118,20 @@ const productSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    sizePricing: {
+      type: [
+        new mongoose.Schema(
+          {
+            size: { type: String, required: true, trim: true },
+            sellingPrice: { type: Number, default: null, min: 0 },
+            mrp: { type: Number, default: null, min: 0 },
+            stock: { type: Number, default: null, min: 0 },
+          },
+          { _id: false }
+        ),
+      ],
+      default: [],
+    },
     features: {
       type: [featureBadgeSchema],
       default: [

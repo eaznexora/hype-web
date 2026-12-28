@@ -9,6 +9,7 @@ const Product = require('../models/Product');
 const CartActivity = require('../models/CartActivity');
 const SiteSettings = require('../models/SiteSettings');
 const { protectAuth, optionalAuth } = require('../middleware/auth');
+const { resolveSizePricing } = require('../utils/productPricing');
 
 const router = express.Router();
 
@@ -68,29 +69,35 @@ router.post('/razorpay/create', optionalAuth, async (req, res) => {
     for (const item of items) {
       const productId = item.productId || item._id || item.id;
       const qty = Math.max(1, parseInt(item.quantity || 1, 10));
-      let unitPrice = Number(item.price || 0);
       let title = item.name || item.title || 'HYPE Product';
       let image = item.image || '';
 
       let prod = null;
       if (productId && mongoose.Types.ObjectId.isValid(productId)) {
         prod = await Product.findById(productId);
-      } else if (item.slug) {
-        prod = await Product.findOne({ slug: item.slug });
       }
-      if (prod) {
-        unitPrice = Number(prod.price);
-        title = prod.name || title;
-        image = (Array.isArray(prod.images) && prod.images[0]) || prod.image || image;
+      if (!prod && item.slug) {
+        prod = await Product.findOne({ slug: String(item.slug).toLowerCase().trim() });
       }
+      if (!prod) {
+        return res.status(400).json({
+          success: false,
+          error: `Product "${title}" could not be verified. Please refresh your cart.`,
+        });
+      }
+
+      const resolvedPricing = resolveSizePricing(prod, item.size || '');
+      const unitPrice = Number(resolvedPricing.price);
+      title = prod.name || title;
+      image = (Array.isArray(prod.images) && prod.images[0]) || prod.image || image;
 
       subtotal += unitPrice * qty;
       resolvedItems.push({
-        productId: productId && mongoose.Types.ObjectId.isValid(productId) ? productId : undefined,
+        productId: prod._id,
         name: title,
         price: unitPrice,
         quantity: qty,
-        size: item.size || 'M',
+        size: resolvedPricing.matchedSize || item.size || 'M',
         color: item.color || '',
         image,
       });
@@ -431,26 +438,38 @@ router.post('/', optionalAuth, async (req, res) => {
       { expiresIn: '30d' }
     );
 
-    // 6. Calculate Pricing
+    // 6. Authoritative Server-Side Pricing (resolve per-size price directly from MongoDB Product)
     let subtotal = 0;
-    const validatedItems = items.map((it) => {
-      const price = Math.max(0, Number(it.price) || 0);
+    const validatedItems = [];
+    for (const it of items) {
       const qty = Math.max(1, parseInt(it.quantity, 10) || 1);
-      subtotal += price * qty;
-      let validProductId = null;
-      if (it.productId && mongoose.Types.ObjectId.isValid(it.productId)) {
-        validProductId = it.productId;
+      const pid = it.productId || it._id || it.id;
+      let prod = null;
+      if (pid && mongoose.Types.ObjectId.isValid(pid)) {
+        prod = await Product.findById(pid);
       }
-      return {
-        productId: validProductId,
-        name: it.name || it.title || 'HYPE Item',
+      if (!prod && it.slug) {
+        prod = await Product.findOne({ slug: String(it.slug).toLowerCase().trim() });
+      }
+      if (!prod) {
+        return res.status(400).json({
+          success: false,
+          error: `Product "${it.name || it.title || 'Item'}" could not be verified. Please refresh your cart.`,
+        });
+      }
+      const resolvedPricing = resolveSizePricing(prod, it.size || '');
+      const price = Math.max(0, Number(resolvedPricing.price) || 0);
+      subtotal += price * qty;
+      validatedItems.push({
+        productId: prod._id,
+        name: prod.name || it.name || it.title || 'HYPE Item',
         price,
         quantity: qty,
-        size: it.size || '',
+        size: resolvedPricing.matchedSize || it.size || '',
         color: it.color || '',
-        image: it.image || '',
-      };
-    });
+        image: (Array.isArray(prod.images) && prod.images[0]) || prod.image || it.image || '',
+      });
+    }
 
     const deliveryFee = subtotal >= 1000 ? 0 : 99;
     const discount = Math.max(0, Number(req.body.discount) || 0);

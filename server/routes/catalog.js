@@ -307,7 +307,7 @@ router.get('/products', async (req, res, next) => {
       sortOption = { soldCount: -1, ratingAverage: -1 };
     }
 
-    const SLIM_FIELDS = 'name slug price originalPrice mrp discount images sizes sizeVariants colors colorVariants category subcategory subSubcategory stock stockStatus badge featured createdAt';
+    const SLIM_FIELDS = 'name slug price originalPrice mrp discount images sizes sizeVariants sizePricing colors colorVariants category subcategory subSubcategory stock stockStatus badge featured createdAt';
     const hasPagination = page !== undefined || limit !== undefined;
 
     if (hasPagination) {

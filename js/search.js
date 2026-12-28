@@ -1379,6 +1379,134 @@ function encodeSpecialPathChars(str) {
     return str.replace(/ /g, '%20').replace(/'/g, '%27').replace(/"/g, '%22');
 }
 
+function resolveClientSizePricing(product, requestedSize) {
+    const basePrice = Math.max(0, Number((product && product.price) || 0));
+    const baseMrp = Math.max(0, Number((product && product.originalPrice) || 0));
+    const baseStock = product && product.stock !== undefined && product.stock !== null ? Number(product.stock) : null;
+
+    const list = Array.isArray(product && product.sizePricing) ? product.sizePricing : [];
+    const target = String(requestedSize || '').trim().toLowerCase();
+    const matched = target
+        ? list.find((sp) => sp && String(sp.size || '').trim().toLowerCase() === target)
+        : null;
+
+    const sellingPrice = matched && matched.sellingPrice !== null && matched.sellingPrice !== undefined && !Number.isNaN(Number(matched.sellingPrice))
+        ? Math.max(0, Number(matched.sellingPrice))
+        : basePrice;
+    const mrp = matched && matched.mrp !== null && matched.mrp !== undefined && !Number.isNaN(Number(matched.mrp))
+        ? Math.max(0, Number(matched.mrp))
+        : baseMrp;
+    const stock = matched && matched.stock !== null && matched.stock !== undefined && !Number.isNaN(Number(matched.stock))
+        ? Math.max(0, Number(matched.stock))
+        : baseStock;
+
+    return { sellingPrice, mrp, stock };
+}
+
+function formatCardPriceRange(product) {
+    const basePrice = Math.max(0, Number((product && product.price) || 0));
+    const baseOrig = Math.max(0, Number((product && product.originalPrice) || 0));
+    const sizes = Array.isArray(product && product.sizeVariants) ? product.sizeVariants : [];
+    const pricing = Array.isArray(product && product.sizePricing) ? product.sizePricing : [];
+    const prices = [];
+
+    if (sizes.length > 0 && pricing.length > 0) {
+        sizes.forEach((s) => {
+            const r = resolveClientSizePricing(product, s);
+            prices.push({ size: s, price: r.sellingPrice, mrp: r.mrp });
+        });
+    } else if (pricing.length > 0) {
+        pricing.forEach((sp) => {
+            if (sp && sp.sellingPrice !== null && sp.sellingPrice !== undefined) {
+                prices.push({ size: sp.size || '', price: Math.max(0, Number(sp.sellingPrice)), mrp: Math.max(0, Number(sp.mrp || baseOrig)) });
+            }
+        });
+        if (prices.length === 0) prices.push({ size: '', price: basePrice, mrp: baseOrig });
+    } else {
+        prices.push({ size: sizes[0] || '', price: basePrice, mrp: baseOrig });
+    }
+
+    let minEntry = prices[0];
+    let maxPrice = prices[0].price;
+    prices.forEach((entry) => {
+        if (entry.price < minEntry.price) minEntry = entry;
+        if (entry.price > maxPrice) maxPrice = entry.price;
+    });
+
+    const hasRange = minEntry.price < maxPrice;
+    const priceLabel = hasRange
+        ? `From ₹${minEntry.price.toLocaleString('en-IN')}`
+        : `₹${minEntry.price.toLocaleString('en-IN')}`;
+    const showOrig = !hasRange && minEntry.mrp > minEntry.price;
+    return {
+        priceLabel,
+        origHtml: showOrig ? `<span class="price-old">₹${minEntry.mrp.toLocaleString('en-IN')}</span>` : '',
+        defaultSize: minEntry.size || sizes[0] || '',
+    };
+}
+
+function applyPdpSizePricing(product, selectedSize) {
+    if (!product) return;
+    const resolved = resolveClientSizePricing(product, selectedSize);
+    const priceMain = document.querySelector('.price-main');
+    const priceStrike = document.querySelector('.price-strike');
+    const priceSaveTag = document.querySelector('.price-save-tag');
+    const priceRow = document.querySelector('.pdp-price-row');
+
+    if (priceMain) {
+        priceMain.textContent = `₹${resolved.sellingPrice.toLocaleString('en-IN')}`;
+    }
+
+    if (resolved.mrp > resolved.sellingPrice && resolved.sellingPrice > 0) {
+        const savings = resolved.mrp - resolved.sellingPrice;
+        const discountPct = Math.round((savings / resolved.mrp) * 100);
+        if (priceStrike) {
+            priceStrike.style.display = 'inline';
+            priceStrike.textContent = `₹${resolved.mrp.toLocaleString('en-IN')}`;
+        }
+        if (priceSaveTag) {
+            priceSaveTag.style.display = 'inline-block';
+            priceSaveTag.textContent = `Save ₹${savings.toLocaleString('en-IN')} (${discountPct}% OFF)`;
+        }
+    } else {
+        if (priceStrike) priceStrike.style.display = 'none';
+        if (priceSaveTag) priceSaveTag.style.display = 'none';
+    }
+
+    let stockBadge = document.getElementById('pdpStockStatusBadge');
+    if (!stockBadge && priceRow) {
+        stockBadge = document.createElement('span');
+        stockBadge.id = 'pdpStockStatusBadge';
+        stockBadge.style.cssText = 'display:none; font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; margin-left:4px;';
+        priceRow.appendChild(stockBadge);
+    }
+
+    const outOfStock = resolved.stock !== null && resolved.stock <= 0;
+    if (stockBadge) {
+        if (outOfStock) {
+            stockBadge.textContent = 'Out of Stock';
+            stockBadge.style.display = 'inline-flex';
+            stockBadge.style.background = 'rgba(239, 68, 68, 0.16)';
+            stockBadge.style.color = '#f87171';
+            stockBadge.style.border = '1px solid rgba(239, 68, 68, 0.35)';
+        } else if (resolved.stock !== null && resolved.stock <= 5) {
+            stockBadge.textContent = `Only ${resolved.stock} left`;
+            stockBadge.style.display = 'inline-flex';
+            stockBadge.style.background = 'rgba(245, 158, 11, 0.15)';
+            stockBadge.style.color = '#fbbf24';
+            stockBadge.style.border = '1px solid rgba(245, 158, 11, 0.35)';
+        } else {
+            stockBadge.style.display = 'none';
+        }
+    }
+
+    document.querySelectorAll('.btn-buy-now, .btn-add-cart').forEach((btn) => {
+        btn.disabled = outOfStock;
+        btn.style.opacity = outOfStock ? '0.5' : '';
+        btn.style.cursor = outOfStock ? 'not-allowed' : '';
+    });
+}
+
 function resolveProductImageUrl(entry) {
     const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
     const prefix = isPagesDir ? '../' : '';
@@ -1722,33 +1850,10 @@ async function initProductDetailPage() {
 
     injectProductSeo(product);
 
-    // 4. Pricing & Savings Tag
-    const priceMain = document.querySelector('.price-main');
-    const priceStrike = document.querySelector('.price-strike');
-    const priceSaveTag = document.querySelector('.price-save-tag');
-
-    if (priceMain && product.price !== undefined) {
-        priceMain.textContent = `₹${Number(product.price).toLocaleString('en-IN')}`;
-    }
-
-    const price = Number(product.price) || 0;
-    const origPrice = Number(product.originalPrice) || 0;
-
-    if (origPrice > price && price > 0) {
-        const savings = origPrice - price;
-        const discountPct = Math.round((savings / origPrice) * 100);
-        if (priceStrike) {
-            priceStrike.style.display = 'inline';
-            priceStrike.textContent = `₹${origPrice.toLocaleString('en-IN')}`;
-        }
-        if (priceSaveTag) {
-            priceSaveTag.style.display = 'inline-block';
-            priceSaveTag.textContent = `Save ₹${savings.toLocaleString('en-IN')} (${discountPct}% OFF)`;
-        }
-    } else {
-        if (priceStrike) priceStrike.style.display = 'none';
-        if (priceSaveTag) priceSaveTag.style.display = 'none';
-    }
+    // 4. Pricing & Savings Tag (per selected size with fallback to base pricing)
+    window.currentPdpProduct = product;
+    const initialSize = (Array.isArray(product.sizeVariants) && product.sizeVariants[0]) || '';
+    applyPdpSizePricing(product, initialSize);
 
     // 5. Product Description with Clamping
     const descBox = document.querySelector('.pdp-description-box');
@@ -1842,12 +1947,11 @@ async function initProductDetailPage() {
                 const imgUrl = resolveProductImageUrl(rawRelImg);
                 const isLogo = imgUrl.includes('assets/images/logo.png');
                 const rpSlug = encodeURIComponent(rp.slug || rp._id || '');
-                const rpPrice = Number(rp.price || 0).toLocaleString('en-IN');
-                const rpOrig = rp.originalPrice && rp.originalPrice > rp.price
-                    ? `<span class="price-old">₹${Number(rp.originalPrice).toLocaleString('en-IN')}</span>`
-                    : '';
+                const rpCardPricing = formatCardPriceRange(rp);
+                const rpPriceHtml = rpCardPricing.priceLabel;
+                const rpOrig = rpCardPricing.origHtml;
                 return `
-                    <div class="product-card" data-slug="${escapePdpHtml(rp.slug || '')}">
+                    <div class="product-card" data-slug="${escapePdpHtml(rp.slug || '')}" data-default-size="${escapePdpHtml(rpCardPricing.defaultSize)}">
                         <a href="${productsPageHref}?slug=${rpSlug}" class="product-image-box">
                             <img src="${imgUrl}" class="${isLogo ? 'hype-logo-fallback' : ''}" alt="${escapePdpHtml(rp.name)}" loading="lazy" onerror="this.onerror=null;this.src='${logoFallback}';this.classList.add('hype-logo-fallback');">
                         </a>
@@ -1860,7 +1964,7 @@ async function initProductDetailPage() {
                             </div>
                             <div class="product-action-row">
                                 <div class="price-box-horizontal">
-                                    <span class="price-current">₹${rpPrice}</span>
+                                    <span class="price-current">${rpPriceHtml}</span>
                                     ${rpOrig}
                                 </div>
                                 <button class="add-to-cart-btn" data-product-id="${escapePdpHtml(rp._id || rp.id || '')}" title="Add to cart">
@@ -2183,6 +2287,7 @@ function wirePdpInteractions(galleryImages = []) {
         btn.addEventListener('click', () => {
             document.querySelectorAll('.size-btn').forEach((b) => b.classList.remove('active'));
             btn.classList.add('active');
+            applyPdpSizePricing(window.currentPdpProduct, btn.dataset.size || btn.textContent.trim());
         });
     });
 
@@ -3387,8 +3492,10 @@ async function initStorefrontCategories() {
                 : 'loading="lazy" decoding="async"';
             const hoverAttr = hoverPath ? `data-hover-src="${hoverPath}"` : '';
 
+            const catCardPricing = formatCardPriceRange(p);
+
             return `
-                <div class="product-card hype-card-fade-in" data-slug="${p.slug}">
+                <div class="product-card hype-card-fade-in" data-slug="${p.slug}" data-default-size="${escCatHtml(catCardPricing.defaultSize)}">
                     <a href="${productsPageUrl}?slug=${encodeURIComponent(p.slug)}" class="product-image-box" style="position: relative;">
                         ${badgeHtml}
                         <img src="${imgPath}" ${hoverAttr} ${imgAttrs} alt="${escCatHtml(p.name)}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
@@ -3404,8 +3511,8 @@ async function initStorefrontCategories() {
                         </div>
                         <div class="product-action-row">
                             <div class="price-box-horizontal">
-                                <span class="price-current">₹${(p.price || 0).toLocaleString('en-IN')}</span>
-                                ${p.originalPrice && p.originalPrice > p.price ? `<span class="price-old">₹${p.originalPrice.toLocaleString('en-IN')}</span>` : ''}
+                                <span class="price-current">${catCardPricing.priceLabel}</span>
+                                ${catCardPricing.origHtml}
                                 </div>
                                 <button class="add-to-cart-btn" data-product-id="${p._id || p.id}" title="Add to cart">
                                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -4399,13 +4506,12 @@ async function initHomepageAlternatingFlow() {
                 : (p.badge ? `<span class="product-card-badge">${escapeHtml(p.badge)}</span>` : '');
 
             const pSlug = p.slug || '';
-            const pPrice = Number(p.price || 0);
-            const pOrig = Number(p.originalPrice || 0);
+            const homeCardPricing = formatCardPriceRange(p);
             const pRating = p.ratingAverage !== undefined ? p.ratingAverage : 4.8;
             const pCount = p.ratingCount !== undefined ? p.ratingCount : 124;
 
             return `
-                <div class="product-card hype-card-fade-in" data-slug="${pSlug}">
+                <div class="product-card hype-card-fade-in" data-slug="${pSlug}" data-default-size="${escapeHtml(homeCardPricing.defaultSize)}">
                     <a href="${productsPageUrl}?slug=${encodeURIComponent(pSlug)}" class="product-image-box" style="position: relative;">
                         ${badgeHtml}
                         <img src="${imgPath}" alt="${escapeHtml(p.name)}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');">
@@ -4421,8 +4527,8 @@ async function initHomepageAlternatingFlow() {
                         </div>
                         <div class="product-action-row">
                             <div class="price-box-horizontal">
-                                <span class="price-current">₹${pPrice.toLocaleString('en-IN')}</span>
-                                ${pOrig > pPrice ? `<span class="price-old">₹${pOrig.toLocaleString('en-IN')}</span>` : ''}
+                                <span class="price-current">${homeCardPricing.priceLabel}</span>
+                                ${homeCardPricing.origHtml}
                             </div>
                             <button class="add-to-cart-btn" title="Add to cart" data-product-id="${p._id || p.id}" aria-label="Add ${escapeHtml(p.name)} to cart">
                                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
