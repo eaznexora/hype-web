@@ -86,7 +86,7 @@
         cursor: pointer;
         border: 2px solid transparent;
         transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-        background: #141E3A;
+        background: #ffffff;
     }
 
     .thumb-img.active {
@@ -108,7 +108,7 @@
     aspect-ratio: 1 / 1;
     border-radius: 20px;
     overflow: hidden;
-    background: #141E3A;
+    background: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -187,10 +187,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: none;
+    border: 1px solid rgba(15, 23, 42, 0.18);
     cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-    transition: transform 0.15s ease;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.22);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .zoom-btn:hover {
@@ -878,6 +878,7 @@ button.color-swatch-btn.active,
     max-width: 90vw;
     max-height: 85vh;
     object-fit: contain;
+    background: #ffffff;
     border-radius: 16px;
     box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
 }

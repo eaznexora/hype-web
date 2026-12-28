@@ -584,7 +584,7 @@ a.promo-pill:hover {
     min-height: 150px;
     border-radius: 20px;
     overflow: hidden;
-    background: #202B48;
+    background: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -841,7 +841,7 @@ img.hype-logo-fallback-sm {
     min-height: 150px;
     border-radius: 20px;
     overflow: hidden;
-    background: #202B48;
+    background: #ffffff;
     display: flex;
     align-items: center;
     justify-content: center;
