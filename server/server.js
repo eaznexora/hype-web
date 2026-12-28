@@ -130,6 +130,7 @@ const ogImageCache = new Map();
 const OG_IMAGE_CACHE_MAX = 150;
 const OG_IMAGE_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const PROJECT_ROOT_DIR = path.resolve(__dirname, '..');
+const DEFAULT_OG_COVER_PATH = path.join(PROJECT_ROOT_DIR, 'assets', 'images', 'og-cover.jpg');
 const FALLBACK_LOGO_PATH = path.join(PROJECT_ROOT_DIR, 'assets', 'images', 'logo.png');
 
 function escapeHtmlAttr(str) {
@@ -320,10 +321,11 @@ async function buildProcessedOgImage(rawImg) {
   }
 
   if (!loaded) {
-    const logoBuf = await fs.promises.readFile(FALLBACK_LOGO_PATH);
+    const coverPath = fs.existsSync(DEFAULT_OG_COVER_PATH) ? DEFAULT_OG_COVER_PATH : FALLBACK_LOGO_PATH;
+    const coverBuf = await fs.promises.readFile(coverPath);
     loaded = {
-      buffer: logoBuf,
-      contentType: detectImageMime(FALLBACK_LOGO_PATH, 'image/png', logoBuf),
+      buffer: coverBuf,
+      contentType: detectImageMime(coverPath, coverPath.endsWith('.jpg') ? 'image/jpeg' : 'image/png', coverBuf),
     };
   }
 
@@ -374,9 +376,10 @@ function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
     ? `${cleanBase}/${pageRelPath}?slug=${encodeURIComponent(slugVal)}`
     : `${cleanBase}/${pageRelPath}`;
 
-  const ogImageUrl = slugVal
-    ? `${cleanBase}/api/og-image?slug=${encodeURIComponent(slugVal)}`
-    : `${cleanBase}/api/og-image`;
+  const hasPrimaryImg = Boolean(extractPrimaryProductImage(product));
+  const ogImageUrl = hasPrimaryImg
+    ? `${cleanBase}/api/og-image${slugVal ? `?slug=${encodeURIComponent(slugVal)}` : ''}`
+    : `${cleanBase}/assets/images/og-cover.jpg`;
 
   const productName = String((product && product.name) || 'HYPE Product').trim();
   const titleText = (product && product.seo && product.seo.metaTitle && product.seo.metaTitle.trim())
@@ -411,9 +414,19 @@ function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
     `<meta property="og:url" content="${escapeHtmlAttr(shareUrl)}">`,
     `<meta property="og:image" content="${escapeHtmlAttr(ogImageUrl)}">`,
     `<meta property="og:image:secure_url" content="${escapeHtmlAttr(ogImageUrl)}">`,
-    `<meta property="og:image:type" content="image/jpeg">`,
-    `<meta property="og:image:width" content="800">`,
-    `<meta property="og:image:height" content="800">`,
+    ...(!hasPrimaryImg
+      ? [
+          `<meta property="og:image:type" content="image/jpeg">`,
+          `<meta property="og:image:width" content="1200">`,
+          `<meta property="og:image:height" content="630">`,
+        ]
+      : sharpLib
+      ? [
+          `<meta property="og:image:type" content="image/jpeg">`,
+          `<meta property="og:image:width" content="800">`,
+          `<meta property="og:image:height" content="800">`,
+        ]
+      : []),
     `<meta name="twitter:card" content="summary_large_image">`,
     `<meta name="twitter:title" content="${escapeHtmlAttr(titleText)}">`,
     `<meta name="twitter:description" content="${escapeHtmlAttr(descText)}">`,
@@ -467,21 +480,43 @@ async function handleOgImage(req, res) {
     return res.send(processed.buffer);
   } catch (err) {
     console.warn('[OG IMAGE ERROR]:', err.message);
+    const coverPath = fs.existsSync(DEFAULT_OG_COVER_PATH) ? DEFAULT_OG_COVER_PATH : FALLBACK_LOGO_PATH;
     try {
-      const logoBuf = await fs.promises.readFile(FALLBACK_LOGO_PATH);
+      const coverBuf = await fs.promises.readFile(coverPath);
       res.set('Cache-Control', 'public, max-age=300');
-      res.set('Content-Type', 'image/png');
-      return res.send(logoBuf);
+      res.set('Content-Type', coverPath.endsWith('.jpg') ? 'image/jpeg' : 'image/png');
+      return res.send(coverBuf);
     } catch (_) {
       return res.status(404).end();
     }
   }
 }
 
+async function readPdpHtmlTemplate(reqPath) {
+  const isPagesRoute = String(reqPath || '').includes('/pages/');
+  const htmlPath = isPagesRoute
+    ? path.join(PROJECT_ROOT_DIR, 'pages', 'products.html')
+    : path.join(PROJECT_ROOT_DIR, 'products.html');
+
+  const stat = await fs.promises.stat(htmlPath);
+  let cached = pdpTemplateCache.get(htmlPath);
+  if (!cached || cached.mtimeMs !== stat.mtimeMs) {
+    const content = await fs.promises.readFile(htmlPath, 'utf8');
+    cached = { mtimeMs: stat.mtimeMs, content };
+    pdpTemplateCache.set(htmlPath, cached);
+  }
+  return cached.content;
+}
+
 async function handlePdpOpenGraph(req, res, next) {
   try {
     const slug = String((req.query && req.query.slug) || '').trim();
+    const isOgAlias = req.path === '/og-product' || req.path === '/hype/og-product';
     if (!slug || mongoose.connection.readyState !== 1) {
+      if (isOgAlias) {
+        const template = await readPdpHtmlTemplate(req.path);
+        return res.type('html').send(template);
+      }
       return next();
     }
 
@@ -494,25 +529,16 @@ async function handlePdpOpenGraph(req, res, next) {
       .select('name slug price description images image variants seo')
       .lean();
 
+    const template = await readPdpHtmlTemplate(req.path);
     if (!product) {
+      if (isOgAlias) {
+        return res.type('html').send(template);
+      }
       return next();
     }
 
-    const isPagesRoute = req.path.includes('/pages/');
-    const htmlPath = isPagesRoute
-      ? path.join(PROJECT_ROOT_DIR, 'pages', 'products.html')
-      : path.join(PROJECT_ROOT_DIR, 'products.html');
-
-    const stat = await fs.promises.stat(htmlPath);
-    let cached = pdpTemplateCache.get(htmlPath);
-    if (!cached || cached.mtimeMs !== stat.mtimeMs) {
-      const content = await fs.promises.readFile(htmlPath, 'utf8');
-      cached = { mtimeMs: stat.mtimeMs, content };
-      pdpTemplateCache.set(htmlPath, cached);
-    }
-
     const baseUrl = resolvePublicStorefrontBase(req);
-    const html = injectPdpOgTags(cached.content, product, req.path, baseUrl);
+    const html = injectPdpOgTags(template, product, req.path, baseUrl);
     res.set('Cache-Control', 'public, max-age=60');
     return res.type('html').send(html);
   } catch (err) {
@@ -522,7 +548,7 @@ async function handlePdpOpenGraph(req, res, next) {
 }
 
 app.get(['/api/og-image', '/hype/api/og-image'], handleOgImage);
-app.get(['/products.html', '/pages/products.html', '/hype/products.html', '/hype/pages/products.html'], handlePdpOpenGraph);
+app.get(['/og-product', '/hype/og-product', '/products.html', '/pages/products.html', '/hype/products.html', '/hype/pages/products.html'], handlePdpOpenGraph);
 
 // Static Frontend & Admin Files
 app.use(express.static(path.join(__dirname, '..')));
