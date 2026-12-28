@@ -628,6 +628,7 @@ button {
     padding: 22px;
     box-shadow: none;
     position: relative;
+    z-index: 1;
     overflow: hidden;
     width: 100%;
     max-width: 100%;
@@ -1906,6 +1907,7 @@ input:checked+.slider:before {
 
 /* Elevate parent card when dropdown is open to prevent stacking context clipping */
 .admin-card.has-open-dropdown,
+.catalog-filter-card.has-open-dropdown,
 .homepage-section-card.has-open-dropdown,
 .attention-banner-card.has-open-dropdown,
 .card.has-open-dropdown {
@@ -3112,6 +3114,9 @@ pointer-events: none;
     border-radius: var(--radius-lg);
     padding: 16px 20px;
     margin-bottom: 20px;
+    position: relative;
+    z-index: 40;
+    overflow: visible;
 }
 
 .catalog-filter-bar {
@@ -3120,6 +3125,9 @@ pointer-events: none;
     gap: 12px;
     flex-wrap: wrap;
     width: 100%;
+    position: relative;
+    z-index: 41;
+    overflow: visible;
 }
 
 .catalog-search-wrap {
@@ -3149,6 +3157,8 @@ pointer-events: none;
 .catalog-filter-select {
     min-width: 160px;
     flex: 0 1 auto;
+    position: relative;
+    overflow: visible;
 }
 
 .btn-reset-filters {
