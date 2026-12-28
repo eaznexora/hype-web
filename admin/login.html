@@ -377,7 +377,7 @@
           if (res.ok) {
             const data = await res.json();
             if (data.success && data.user && data.user.role === 'admin') {
-              window.location.replace('dashboard.html');
+              window.location.replace('dashboard');
             }
           }
         } catch (_) {
@@ -444,7 +444,7 @@
           }
 
           // Redirect to dashboard
-          window.location.replace('dashboard.html');
+          window.location.replace('dashboard');
 
         } catch (err) {
           console.error('[LOGIN NETWORK ERROR]:', err);

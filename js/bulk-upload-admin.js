@@ -14,7 +14,7 @@
   // Auth token check
   const adminToken = localStorage.getItem('hype_admin_token');
   if (!adminToken) {
-    window.location.href = 'login.html';
+    window.location.href = 'login';
     return;
   }
 
@@ -682,7 +682,7 @@
           }
 
           const viewLink = row.productId || row.slug
-            ? `<a href="products.html?search=${encodeURIComponent(row.name)}" style="color:#38BDF8; font-size:11.5px; text-decoration:none; margin-left:8px; display:inline-flex; align-items:center; gap:3px;"><span>View</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></a>`
+            ? `<a href="products?search=${encodeURIComponent(row.name)}" style="color:#38BDF8; font-size:11.5px; text-decoration:none; margin-left:8px; display:inline-flex; align-items:center; gap:3px;"><span>View</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg></a>`
             : '';
 
           tr.innerHTML = `

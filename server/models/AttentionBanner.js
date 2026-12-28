@@ -14,7 +14,7 @@ const cardSchema = new mongoose.Schema(
     },
     redirectUrl: {
       type: String,
-      default: 'categories.html',
+      default: 'categories',
     },
   },
   { _id: false }

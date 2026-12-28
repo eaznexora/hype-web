@@ -53,7 +53,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -80,7 +80,7 @@
     } catch (_) {
       localStorage.removeItem('hype_admin_token');
       localStorage.removeItem('hype_admin_user');
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
   }
@@ -146,7 +146,7 @@
         if (confirmed) {
           localStorage.removeItem('hype_admin_token');
           localStorage.removeItem('hype_admin_user');
-          window.location.replace('login.html');
+          window.location.replace('login');
         }
       });
     }
@@ -272,11 +272,11 @@
 
     try {
       const redirectInput = document.getElementById(`redirectUrl_${slot}`);
-      const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories.html';
+      const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories';
 
       const formData = new FormData();
       formData.append('isActive', isActive ? 'true' : 'false');
-      formData.append('redirectUrl', redirectUrl || 'categories.html');
+      formData.append('redirectUrl', redirectUrl || 'categories');
 
       const res = await fetch(`${API_BASE}/admin/banners/homepage/${slot}`, {
         method: 'PUT',
@@ -374,7 +374,7 @@
   window.saveBannerSlide = async function (slotNumber) {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return;
     }
 
@@ -382,7 +382,7 @@
     const redirectInput = document.getElementById(`redirectUrl_${slotNumber}`);
     const activeToggle = document.getElementById(`isActive_${slotNumber}`);
 
-    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories.html';
+    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories';
     const isActive = activeToggle ? activeToggle.checked : true;
 
     // Check if slot has any desktop image
@@ -409,7 +409,7 @@
 
     try {
       const formData = new FormData();
-      formData.append('redirectUrl', redirectUrl || 'categories.html');
+      formData.append('redirectUrl', redirectUrl || 'categories');
       formData.append('isActive', isActive ? 'true' : 'false');
 
       if (desktopFile) {
@@ -574,11 +574,11 @@
 
     try {
       const redirectInput = document.getElementById(`miniRedirectUrl_${slot}`);
-      const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories.html';
+      const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories';
 
       const formData = new FormData();
       formData.append('isActive', isActive ? 'true' : 'false');
-      formData.append('redirectUrl', redirectUrl || 'categories.html');
+      formData.append('redirectUrl', redirectUrl || 'categories');
 
       const res = await fetch(`${API_BASE}/admin/banners/promo/${slot}`, {
         method: 'PUT',
@@ -667,7 +667,7 @@
   window.saveMiniBanner = async function (slotNumber) {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return;
     }
 
@@ -675,7 +675,7 @@
     const redirectInput = document.getElementById(`miniRedirectUrl_${slotNumber}`);
     const activeToggle = document.getElementById(`miniIsActive_${slotNumber}`);
 
-    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories.html';
+    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories';
     const isActive = activeToggle ? activeToggle.checked : true;
 
     const desktopFile = state.selectedMiniFiles[slotNumber].desktop;
@@ -700,7 +700,7 @@
 
     try {
       const formData = new FormData();
-      formData.append('redirectUrl', redirectUrl || 'categories.html');
+      formData.append('redirectUrl', redirectUrl || 'categories');
       formData.append('isActive', isActive ? 'true' : 'false');
 
       if (desktopFile) {

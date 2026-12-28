@@ -90,7 +90,7 @@
   async function checkAdminAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -103,7 +103,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -113,7 +113,7 @@
           if (data.user.role !== 'admin') {
             localStorage.removeItem('hype_admin_token');
             localStorage.removeItem('hype_admin_user');
-            window.location.replace('login.html');
+            window.location.replace('login');
             return false;
           }
           state.currentUser = data.user;
@@ -192,7 +192,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return;
       }
 

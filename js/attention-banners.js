@@ -51,7 +51,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -78,7 +78,7 @@
     } catch (_) {
       localStorage.removeItem('hype_admin_token');
       localStorage.removeItem('hype_admin_user');
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
   }
@@ -140,7 +140,7 @@
         if (confirmed) {
           localStorage.removeItem('hype_admin_token');
           localStorage.removeItem('hype_admin_user');
-          window.location.replace('login.html');
+          window.location.replace('login');
         }
       });
     }
@@ -240,10 +240,10 @@
     document.getElementById('isActive').checked = true;
 
     // Default card URLs
-    document.getElementById('card1RedirectUrl').value = 'categories.html?cat=sneakers';
-    document.getElementById('card2RedirectUrl').value = 'categories.html?cat=perfumes';
-    document.getElementById('card3RedirectUrl').value = 'categories.html?cat=fitness-wearables';
-    document.getElementById('card4RedirectUrl').value = 'categories.html';
+    document.getElementById('card1RedirectUrl').value = 'categories?cat=sneakers';
+    document.getElementById('card2RedirectUrl').value = 'categories?cat=perfumes';
+    document.getElementById('card3RedirectUrl').value = 'categories?cat=fitness-wearables';
+    document.getElementById('card4RedirectUrl').value = 'categories';
 
     // Clear previews and inputs
     dropzoneConfigs.forEach((cfg) => {
@@ -551,10 +551,10 @@
       formData.append('isActive', isActive ? 'true' : 'false');
 
       // Card Redirect URLs
-      formData.append('card1RedirectUrl', document.getElementById('card1RedirectUrl').value.trim() || 'categories.html');
-      formData.append('card2RedirectUrl', document.getElementById('card2RedirectUrl').value.trim() || 'categories.html');
-      formData.append('card3RedirectUrl', document.getElementById('card3RedirectUrl').value.trim() || 'categories.html');
-      formData.append('card4RedirectUrl', document.getElementById('card4RedirectUrl').value.trim() || 'categories.html');
+      formData.append('card1RedirectUrl', document.getElementById('card1RedirectUrl').value.trim() || 'categories');
+      formData.append('card2RedirectUrl', document.getElementById('card2RedirectUrl').value.trim() || 'categories');
+      formData.append('card3RedirectUrl', document.getElementById('card3RedirectUrl').value.trim() || 'categories');
+      formData.append('card4RedirectUrl', document.getElementById('card4RedirectUrl').value.trim() || 'categories');
 
       // Append files if selected
       if (state.selectedFiles.titleImage) {

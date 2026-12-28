@@ -24,7 +24,7 @@ const bannerSchema = new mongoose.Schema(
     },
     redirectUrl: {
       type: String,
-      default: 'categories.html',
+      default: 'categories',
     },
     isActive: {
       type: Boolean,

@@ -21,43 +21,28 @@
   function getCurrentPageContext() {
     const pathname = (window.location.pathname || '').toLowerCase();
     const hash = (window.location.hash || '').replace('#', '').toLowerCase().trim();
+    const cleanPath = pathname.replace(/\.html(?=$|[?#])/i, '').replace(/\/+$/, '');
+    const seg = cleanPath.split('/').filter(Boolean).pop() || 'dashboard';
 
-    let page = 'dashboard';
-    if (pathname.includes('categories.html')) {
-      page = 'categories';
-    } else if (pathname.includes('products.html')) {
-      page = 'products';
-    } else if (pathname.includes('add-product.html')) {
-      page = 'add-product';
-    } else if (pathname.includes('bulk-upload.html')) {
-      page = 'bulk-upload';
-    } else if (pathname.includes('homepage-sections.html')) {
-      page = 'homepage-sections';
-    } else if (pathname.includes('homepage-banners.html')) {
-      page = 'homepage-banners';
-    } else if (pathname.includes('homepage-layout.html')) {
-      page = 'homepage-layout';
-    } else if (pathname.includes('attention-banners.html')) {
-      page = 'attention-banners';
-    } else if (pathname.includes('cart-activity.html')) {
-      page = 'cart-activity';
-    } else if (pathname.includes('orders.html')) {
-      page = 'orders';
-    } else if (pathname.includes('inventory.html')) {
-      page = 'inventory';
-    } else if (pathname.includes('analytics.html')) {
-      page = 'analytics';
-    } else if (pathname.includes('users.html')) {
-      page = 'users';
-    } else if (pathname.includes('inquiries.html')) {
-      page = 'inquiries';
-    } else if (pathname.includes('reviews.html')) {
-      page = 'reviews';
-    } else if (pathname.includes('settings.html')) {
-      page = 'settings';
-    } else {
-      page = 'dashboard';
-    }
+    const knownPages = new Set([
+      'categories',
+      'products',
+      'add-product',
+      'bulk-upload',
+      'homepage-sections',
+      'homepage-banners',
+      'homepage-layout',
+      'attention-banners',
+      'cart-activity',
+      'orders',
+      'inventory',
+      'analytics',
+      'users',
+      'inquiries',
+      'reviews',
+      'settings',
+    ]);
+    const page = knownPages.has(seg) ? seg : 'dashboard';
 
     const isDashboard = page === 'dashboard';
 
@@ -108,7 +93,7 @@
     const isDash = ctx.isDashboard;
 
     // Helper for href on dashboard views vs standalone pages
-    const viewHref = (viewName) => (isDash ? `#${viewName}` : `dashboard.html#${viewName}`);
+    const viewHref = (viewName) => (isDash ? `#${viewName}` : `dashboard#${viewName}`);
 
     return `
       <div>
@@ -139,7 +124,7 @@
           </a>
 
           <!-- 2. Categories -->
-          <a href="categories.html" class="nav-item ${ctx.activeItem === 'categories' ? 'active' : ''}">
+          <a href="categories" class="nav-item ${ctx.activeItem === 'categories' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
               <span>Categories</span>
@@ -159,15 +144,15 @@
               </span>
             </a>
             <div class="nav-submenu" style="${ctx.isProductsGroupActive ? 'display: flex;' : 'display: none;'}">
-              <a href="products.html" class="nav-sub-item ${ctx.activeItem === 'products' ? 'active' : ''}">All Products</a>
-              <a href="add-product.html" class="nav-sub-item ${ctx.activeItem === 'add-product' ? 'active' : ''}" id="quickAddProductBtn">Add Product</a>
-              <a href="bulk-upload.html" class="nav-sub-item ${ctx.activeItem === 'bulk-upload' ? 'active' : ''}" id="quickBulkUploadBtn">Bulk Upload</a>
-              <a href="homepage-sections.html" class="nav-sub-item ${ctx.activeItem === 'homepage-sections' ? 'active' : ''}">Homepage Sections</a>
+              <a href="products" class="nav-sub-item ${ctx.activeItem === 'products' ? 'active' : ''}">All Products</a>
+              <a href="add-product" class="nav-sub-item ${ctx.activeItem === 'add-product' ? 'active' : ''}" id="quickAddProductBtn">Add Product</a>
+              <a href="bulk-upload" class="nav-sub-item ${ctx.activeItem === 'bulk-upload' ? 'active' : ''}" id="quickBulkUploadBtn">Bulk Upload</a>
+              <a href="homepage-sections" class="nav-sub-item ${ctx.activeItem === 'homepage-sections' ? 'active' : ''}">Homepage Sections</a>
             </div>
           </div>
 
           <!-- 4. Orders -->
-          <a href="orders.html" class="nav-item ${ctx.activeItem === 'orders' ? 'active' : ''}">
+          <a href="orders" class="nav-item ${ctx.activeItem === 'orders' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
               <span>Orders</span>
@@ -176,7 +161,7 @@
           </a>
 
           <!-- 5. Cart Activity -->
-          <a href="cart-activity.html" class="nav-item ${ctx.activeItem === 'cart-activity' ? 'active' : ''}">
+          <a href="cart-activity" class="nav-item ${ctx.activeItem === 'cart-activity' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
               <span>Cart Activity</span>
@@ -187,7 +172,7 @@
           <div class="nav-section-title" style="margin-top: 14px;">MANAGEMENT</div>
 
           <!-- 7. Users / Customers -->
-          <a href="users.html" class="nav-item ${ctx.activeItem === 'users' ? 'active' : ''}">
+          <a href="users" class="nav-item ${ctx.activeItem === 'users' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
               <span>Users</span>
@@ -195,7 +180,7 @@
           </a>
 
           <!-- 8. Subscribers -->
-          <a href="inquiries.html" class="nav-item ${ctx.activeItem === 'inquiries' ? 'active' : ''}">
+          <a href="inquiries" class="nav-item ${ctx.activeItem === 'inquiries' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
               <span>Subscribers</span>
@@ -204,7 +189,7 @@
           </a>
 
           <!-- 8B. Product Reviews -->
-          <a href="reviews.html" class="nav-item ${ctx.activeItem === 'reviews' ? 'active' : ''}">
+          <a href="reviews" class="nav-item ${ctx.activeItem === 'reviews' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
               <span>Reviews</span>
@@ -212,7 +197,7 @@
           </a>
 
           <!-- 9. Inventory -->
-          <a href="inventory.html" class="nav-item ${ctx.activeItem === 'inventory' ? 'active' : ''}">
+          <a href="inventory" class="nav-item ${ctx.activeItem === 'inventory' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
               <span>Inventory</span>
@@ -221,7 +206,7 @@
           </a>
 
           <!-- 10. Analytics -->
-          <a href="analytics.html" class="nav-item ${ctx.activeItem === 'analytics' ? 'active' : ''}">
+          <a href="analytics" class="nav-item ${ctx.activeItem === 'analytics' ? 'active' : ''}">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
               <span>Analytics</span>
@@ -240,14 +225,14 @@
               </span>
             </a>
             <div class="nav-submenu" style="${ctx.isBannersGroupActive ? 'display: flex;' : 'display: none;'}">
-              <a href="homepage-layout.html" class="nav-sub-item ${ctx.activeItem === 'homepage-layout' ? 'active' : ''}">Homepage Layout</a>
-              <a href="homepage-banners.html" class="nav-sub-item ${ctx.activeItem === 'homepage-banners' ? 'active' : ''}">Homepage Banner</a>
-              <a href="attention-banners.html" class="nav-sub-item ${ctx.activeItem === 'attention-banners' ? 'active' : ''}">Attention Banners</a>
+              <a href="homepage-layout" class="nav-sub-item ${ctx.activeItem === 'homepage-layout' ? 'active' : ''}">Homepage Layout</a>
+              <a href="homepage-banners" class="nav-sub-item ${ctx.activeItem === 'homepage-banners' ? 'active' : ''}">Homepage Banner</a>
+              <a href="attention-banners" class="nav-sub-item ${ctx.activeItem === 'attention-banners' ? 'active' : ''}">Attention Banners</a>
             </div>
           </div>
 
           <!-- 12. Settings -->
-          <a href="settings.html" class="nav-item ${ctx.activeItem === 'settings' ? 'active' : ''}" data-section="settings">
+          <a href="settings" class="nav-item ${ctx.activeItem === 'settings' ? 'active' : ''}" data-section="settings">
             <div class="nav-item-left">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
               <span>Settings</span>
@@ -258,7 +243,7 @@
 
       <!-- Pinned Bottom Sidebar Footer -->
       <div class="sidebar-footer">
-        <a href="../index.html" target="_blank" class="sidebar-action-btn">
+        <a href="../" target="_blank" class="sidebar-action-btn">
           <span>Live Store</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
         </a>
@@ -306,18 +291,18 @@
 
       if (effectiveRole === 'subadmin') {
         const sectionUrlMap = {
-          dashboard: 'dashboard.html',
-          categories: 'categories.html',
-          products: 'products.html',
-          orders: 'orders.html',
-          'cart-activity': 'cart-activity.html',
-          users: 'users.html',
-          inquiries: 'inquiries.html',
-          reviews: 'reviews.html',
-          inventory: 'inventory.html',
-          analytics: 'analytics.html',
-          banners: 'homepage-banners.html',
-          settings: 'settings.html',
+          dashboard: 'dashboard',
+          categories: 'categories',
+          products: 'products',
+          orders: 'orders',
+          'cart-activity': 'cart-activity',
+          users: 'users',
+          inquiries: 'inquiries',
+          reviews: 'reviews',
+          inventory: 'inventory',
+          analytics: 'analytics',
+          banners: 'homepage-banners',
+          settings: 'settings',
         };
         const ctx = getCurrentPageContext();
         let currentSection = ctx.page;
@@ -335,17 +320,17 @@
         // Hide disallowed sidebar links
         const linkSectionMap = [
           { selector: 'a[data-view="dashboard"]', section: 'dashboard' },
-          { selector: 'a[href="categories.html"]', section: 'categories' },
+          { selector: 'a[href="categories"]', section: 'categories' },
           { selector: '#navGroupProducts', section: 'products' },
-          { selector: 'a[href="orders.html"]', section: 'orders' },
-          { selector: 'a[href="cart-activity.html"]', section: 'cart-activity' },
-          { selector: 'a[href="users.html"]', section: 'users' },
-          { selector: 'a[href="inquiries.html"]', section: 'inquiries' },
-          { selector: 'a[href="reviews.html"]', section: 'reviews' },
-          { selector: 'a[href="inventory.html"]', section: 'inventory' },
-          { selector: 'a[href="analytics.html"]', section: 'analytics' },
+          { selector: 'a[href="orders"]', section: 'orders' },
+          { selector: 'a[href="cart-activity"]', section: 'cart-activity' },
+          { selector: 'a[href="users"]', section: 'users' },
+          { selector: 'a[href="inquiries"]', section: 'inquiries' },
+          { selector: 'a[href="reviews"]', section: 'reviews' },
+          { selector: 'a[href="inventory"]', section: 'inventory' },
+          { selector: 'a[href="analytics"]', section: 'analytics' },
           { selector: '#navGroupBanners', section: 'banners' },
-          { selector: 'a[href="settings.html"]', section: 'settings' },
+          { selector: 'a[href="settings"]', section: 'settings' },
         ];
         linkSectionMap.forEach(({ selector, section }) => {
           if (!perms.includes(section)) {
@@ -509,7 +494,7 @@
         if (ok) {
           localStorage.removeItem('hype_admin_token');
           localStorage.removeItem('hype_admin_user');
-          window.location.replace('login.html');
+          window.location.replace('login');
         }
       });
     }
@@ -537,10 +522,11 @@
     sidebar.querySelectorAll('.nav-item, .nav-sub-item').forEach((el) => {
       const dataView = el.getAttribute('data-view');
       const href = el.getAttribute('href') || '';
+      const hrefSeg = href.split('#')[0].split('?')[0].replace(/\.html$/i, '').split('/').filter(Boolean).pop() || '';
 
       const matches =
         dataView === itemName ||
-        href.includes(`${itemName}.html`) ||
+        hrefSeg === itemName ||
         href === `#${itemName}` ||
         href.endsWith(`#${itemName}`);
 

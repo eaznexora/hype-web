@@ -336,8 +336,8 @@
 
     const cart = getCart();
     const totals = getCartTotals();
-    const checkoutUrl = isPages ? 'checkout.html' : 'checkout.html';
-    const storeUrl = isPages ? 'index.html' : 'index.html';
+    const checkoutUrl = isPages ? 'checkout' : 'checkout';
+    const storeUrl = isPages ? './' : './';
 
     if (cart.length === 0) {
       listContainer.innerHTML = `
@@ -384,7 +384,7 @@
     }
 
     // Render Cart Items
-    const productsPageUrl = isPages ? 'products.html' : 'products.html';
+    const productsPageUrl = isPages ? 'products' : 'products';
 
     listContainer.innerHTML = cart
       .map((item, index) => {
@@ -472,8 +472,8 @@
 
     const cart = getCart();
     const totals = getCartTotals();
-    const checkoutUrl = isPages ? 'checkout.html' : 'checkout.html';
-    const storeUrl = isPages ? 'index.html' : 'index.html';
+    const checkoutUrl = isPages ? 'checkout' : 'checkout';
+    const storeUrl = isPages ? './' : './';
 
     if (cart.length === 0) {
       listContainer.innerHTML = `
@@ -517,7 +517,7 @@
     }
 
     // Render Mobile Cart Items
-    const productsPageUrl = isPages ? 'products.html' : 'products.html';
+    const productsPageUrl = isPages ? 'products' : 'products';
 
     listContainer.innerHTML = cart
       .map((item, index) => {
@@ -605,7 +605,7 @@
   async function handleCartWishlist(productId, btn) {
     const token = localStorage.getItem('hype_user_token');
     const returnUrl = window.location.href;
-    const loginUrl = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(returnUrl) + '&action=wishlist';
+    const loginUrl = (isPages ? 'login' : 'login') + '?redirect=' + encodeURIComponent(returnUrl) + '&action=wishlist';
 
     if (!token) {
       if (productId) {
@@ -616,7 +616,7 @@
     }
 
     if (!productId) {
-      window.location.href = (isPages ? 'profile.html' : 'profile.html') + '#wishlist';
+      window.location.href = (isPages ? 'profile' : 'profile') + '#wishlist';
       return;
     }
 
@@ -806,7 +806,7 @@
         window.history.back();
       } else {
         const isPages = window.location.pathname.includes('/pages/');
-        window.location.href = isPages ? 'index.html' : 'index.html';
+        window.location.href = isPages ? './' : './';
       }
       return;
     }
@@ -1093,7 +1093,7 @@
         quantity: 1,
       };
       sessionStorage.setItem('hype_buy_now_item', JSON.stringify([buyNowItem]));
-      const checkoutUrl = (isPages ? 'checkout.html' : 'checkout.html') + '?mode=buynow';
+      const checkoutUrl = (isPages ? 'checkout' : 'checkout') + '?mode=buynow';
       window.location.href = checkoutUrl;
       return;
     }

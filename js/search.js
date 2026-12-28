@@ -380,14 +380,14 @@ function toggleDesktopProfile(open) {
     // Auth-gate: Redirect to login if customer is not logged in
     if (!localStorage.getItem('hype_user_token')) {
         const isPages = window.location.pathname.includes('/pages/');
-        const target = isPages ? 'profile.html' : 'profile.html';
-        window.location.href = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(target);
+        const target = isPages ? 'profile' : 'profile';
+        window.location.href = (isPages ? 'login' : 'login') + '?redirect=' + encodeURIComponent(target);
         return;
     }
 
     if (!overlay) {
         const isPages = window.location.pathname.includes('/pages/');
-        window.location.href = isPages ? 'profile.html' : 'profile.html';
+        window.location.href = isPages ? 'profile' : 'profile';
         return;
     }
 
@@ -509,8 +509,8 @@ function toggleMobileProfileRailing(open, immediate) {
         // Auth-gate: Redirect to login if customer is not logged in
         if (!localStorage.getItem('hype_user_token')) {
             const isPages = window.location.pathname.includes('/pages/');
-            const target = isPages ? 'profile.html' : 'profile.html';
-            window.location.href = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(target);
+            const target = isPages ? 'profile' : 'profile';
+            window.location.href = (isPages ? 'login' : 'login') + '?redirect=' + encodeURIComponent(target);
             return;
         }
 
@@ -832,7 +832,7 @@ function closeAllMobileDrawers(immediate) {
 function toggleCheckoutModal(open) {
     if (open !== false) {
         const isPages = window.location.pathname.includes('/pages/');
-        window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+        window.location.href = isPages ? 'checkout' : 'checkout';
         return;
     }
     const modal = document.getElementById('checkoutModalBackdrop');
@@ -842,7 +842,7 @@ function toggleCheckoutModal(open) {
 function toggleShippingModal(open) {
     if (open !== false) {
         const isPages = window.location.pathname.includes('/pages/');
-        window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+        window.location.href = isPages ? 'checkout' : 'checkout';
         return;
     }
     const modal = document.getElementById('shippingModalBackdrop');
@@ -851,32 +851,32 @@ function toggleShippingModal(open) {
 
 function openShippingDetails() {
     const isPages = window.location.pathname.includes('/pages/');
-    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+    window.location.href = isPages ? 'checkout' : 'checkout';
 }
 
 function backToOrderSummary() {
     const isPages = window.location.pathname.includes('/pages/');
-    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+    window.location.href = isPages ? 'checkout' : 'checkout';
 }
 
 function continueToPayment() {
     const isPages = window.location.pathname.includes('/pages/');
-    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+    window.location.href = isPages ? 'checkout' : 'checkout';
 }
 
 function setCheckoutStep() {
     const isPages = window.location.pathname.includes('/pages/');
-    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+    window.location.href = isPages ? 'checkout' : 'checkout';
 }
 
 function nextCheckoutStep() {
     const isPages = window.location.pathname.includes('/pages/');
-    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+    window.location.href = isPages ? 'checkout' : 'checkout';
 }
 
 function prevCheckoutStep() {
     const isPages = window.location.pathname.includes('/pages/');
-    window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+    window.location.href = isPages ? 'checkout' : 'checkout';
 }
 
 // 10. ADD MORE PRODUCTS ACTION
@@ -886,8 +886,8 @@ function addMoreProducts() {
     toggleDesktopCart(false);
     closeAllMobileDrawers(true);
     const currentPath = window.location.pathname;
-    if (!currentPath.endsWith('products.html')) {
-        window.location.href = 'products.html';
+    if (!currentPath.endsWith('products')) {
+        window.location.href = 'products';
     }
 }
 
@@ -1061,8 +1061,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // If logged out: redirect to login with redirect parameter
         if (!token) {
-            const redirectTarget = isPages ? 'profile.html' : 'profile.html';
-            window.location.href = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(redirectTarget);
+            const redirectTarget = isPages ? 'profile' : 'profile';
+            window.location.href = (isPages ? 'login' : 'login') + '?redirect=' + encodeURIComponent(redirectTarget);
             return;
         }
 
@@ -1092,7 +1092,7 @@ document.addEventListener('DOMContentLoaded', () => {
             toggleDesktopProfile();
         } else {
             // No profile overlay or dropdown on this page -> navigate directly to profile.html
-            window.location.href = isPages ? 'profile.html' : 'profile.html';
+            window.location.href = isPages ? 'profile' : 'profile';
         }
     });
 
@@ -1127,7 +1127,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 menuItem.textContent.toLowerCase().includes('address') ? 'addresses' : ''
             );
             const isPages = window.location.pathname.includes('/pages/');
-            const targetUrl = (isPages ? 'profile.html' : 'profile.html') + (tab ? '#' + tab : '');
+            const targetUrl = (isPages ? 'profile' : 'profile') + (tab ? '#' + tab : '');
             window.location.href = targetUrl;
             return;
         }
@@ -1210,7 +1210,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const productTarget = e.target.closest('.product-image-box, .product-card .product-name');
         if (productTarget && !e.target.closest('.add-to-cart-btn')) {
             if (!productTarget.closest('a')) {
-                window.location.href = 'products.html';
+                window.location.href = 'products';
             }
         }
     });
@@ -1221,7 +1221,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const checkoutBtn = e.target.closest('.cart-checkout-btn, .cart-mobile-checkout');
         if (checkoutBtn && !checkoutBtn.disabled) {
             const isPages = window.location.pathname.includes('/pages/');
-            window.location.href = isPages ? 'checkout.html' : 'checkout.html';
+            window.location.href = isPages ? 'checkout' : 'checkout';
         }
     });
 
@@ -1244,7 +1244,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     sessionStorage.setItem('hype_pending_wishlist', productId);
                 }
                 const returnUrl = window.location.href;
-                const loginUrl = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(returnUrl) + '&action=wishlist';
+                const loginUrl = (isPages ? 'login' : 'login') + '?redirect=' + encodeURIComponent(returnUrl) + '&action=wishlist';
                 window.location.href = loginUrl;
                 return;
             }
@@ -1271,7 +1271,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 } catch (_) {}
             } else {
-                window.location.href = (isPages ? 'profile.html' : 'profile.html') + '#wishlist';
+                window.location.href = (isPages ? 'profile' : 'profile') + '#wishlist';
             }
             return;
         }
@@ -1288,7 +1288,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     try { sessionStorage.removeItem(k); } catch (_) {}
                 });
                 const isPages = window.location.pathname.includes('/pages/');
-                window.location.href = isPages ? '../index.html' : 'index.html';
+                window.location.href = isPages ? '../' : './';
             }
         }
     });
@@ -1601,7 +1601,7 @@ function injectProductSeo(product) {
     const origin = (typeof window !== 'undefined' && window.location && window.location.origin) || 'https://hype.store';
     const canonicalHref = seo.canonicalUrl && seo.canonicalUrl.trim()
         ? seo.canonicalUrl.trim()
-        : `${origin}/products.html?slug=${encodeURIComponent(product.slug || product._id)}`;
+        : `${origin}${window.location.pathname.replace(/\.html(?=$|[?#])/i, '')}?slug=${encodeURIComponent(product.slug || product._id)}`;
     setLink('canonical', canonicalHref);
 
     // 6. Open Graph & Twitter Cards
@@ -1678,7 +1678,7 @@ async function initProductDetailPage() {
                     </svg>
                     <h2 style="font-family:'Oswald',sans-serif;font-size:1.6rem;color:#fff;margin:0 0 8px;">Product Not Found</h2>
                     <p style="color:#999;font-size:.95rem;max-width:360px;line-height:1.5;margin:0 0 24px;">The product you're looking for doesn't exist or has been removed.</p>
-                    <a href="categories.html" style="display:inline-block;padding:12px 32px;background:linear-gradient(135deg,#FFD700,#FFA500);color:#0B1120;font-family:'Oswald',sans-serif;font-weight:700;font-size:.95rem;text-transform:uppercase;letter-spacing:1px;border-radius:8px;text-decoration:none;transition:transform .2s;">Browse All Drops</a>
+                    <a href="categories" style="display:inline-block;padding:12px 32px;background:linear-gradient(135deg,#FFD700,#FFA500);color:#0B1120;font-family:'Oswald',sans-serif;font-weight:700;font-size:.95rem;text-transform:uppercase;letter-spacing:1px;border-radius:8px;text-decoration:none;transition:transform .2s;">Browse All Drops</a>
                 </div>
                 <div id="hypeFooterMount"></div>`;
         }
@@ -1802,8 +1802,8 @@ async function initProductDetailPage() {
     const pdpBreadcrumb = document.getElementById('pdpBreadcrumb');
     if (pdpBreadcrumb) {
         const isPagesDir = window.location.pathname.indexOf('/pages/') !== -1;
-        const homeHref = isPagesDir ? 'index.html' : 'index.html';
-        const catPageHref = isPagesDir ? 'categories.html' : 'categories.html';
+        const homeHref = isPagesDir ? './' : './';
+        const catPageHref = isPagesDir ? 'categories' : 'categories';
         const crumbs = [
             { label: 'Home', href: homeHref },
             { label: 'All Categories', href: catPageHref },
@@ -1940,7 +1940,7 @@ async function initProductDetailPage() {
     if (relatedGrid && Array.isArray(relatedProducts) && relatedProducts.length > 0) {
         const logoFallback = resolveProductImageUrl('assets/images/logo.png');
         const isPagesDir = window.location.pathname.indexOf('/pages/') !== -1;
-        const productsPageHref = isPagesDir ? 'products.html' : 'products.html';
+        const productsPageHref = isPagesDir ? 'products' : 'products';
         relatedGrid.innerHTML = relatedProducts
             .map((rp) => {
                 const rawRelImg = (Array.isArray(rp.images) && extractRawImagePath(rp.images[0])) || extractRawImagePath(rp.image) || 'assets/images/logo.png';
@@ -2523,7 +2523,7 @@ async function initPdpReviews(product) {
         if (!writeWrap) return;
         const { token, user } = getCustomerAuth();
         if (!token) {
-            const loginUrl = `login.html?redirect=${encodeURIComponent(window.location.href)}`;
+            const loginUrl = `login?redirect=${encodeURIComponent(window.location.href)}`;
             writeWrap.innerHTML = `
                 <div class="pdp-review-login-card">
                     <div class="pdp-review-login-copy">
@@ -2789,20 +2789,20 @@ async function initStorefrontCategories() {
             desktopNav.querySelectorAll('.nav-skeleton').forEach((el) => el.remove());
             if (desktopNav.querySelectorAll('.desktop-nav-link').length <= 2) {
                 desktopNav.insertAdjacentHTML('beforeend', `
-                    <a href="categories.html?cat=men" class="desktop-nav-link">Men</a>
-                    <a href="categories.html?cat=women" class="desktop-nav-link">Women</a>
-                    <a href="categories.html?cat=sneakers" class="desktop-nav-link">Sneakers</a>
-                    <a href="categories.html?cat=clothing" class="desktop-nav-link">Clothing</a>
-                    <a href="categories.html?cat=accessories" class="desktop-nav-link">Accessories</a>
+                    <a href="categories?cat=men" class="desktop-nav-link">Men</a>
+                    <a href="categories?cat=women" class="desktop-nav-link">Women</a>
+                    <a href="categories?cat=sneakers" class="desktop-nav-link">Sneakers</a>
+                    <a href="categories?cat=clothing" class="desktop-nav-link">Clothing</a>
+                    <a href="categories?cat=accessories" class="desktop-nav-link">Accessories</a>
                 `);
             }
         }
         if (mobileMenuList && mobileMenuList.querySelector('.nav-skeleton')) {
             mobileMenuList.innerHTML = `
-                <a href="categories.html?cat=whats-new" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>WHAT'S NEW</span></div><span class="mobile-menu-arrow">›</span></a>
-                <a href="categories.html?cat=apparel" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>APPAREL</span></div><span class="mobile-menu-arrow">›</span></a>
-                <a href="categories.html?cat=sneakers" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>SNEAKERS</span></div><span class="mobile-menu-arrow">›</span></a>
-                <a href="categories.html?cat=accessories" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>ACCESSORIES</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories?cat=whats-new" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>WHAT'S NEW</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories?cat=apparel" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>APPAREL</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories?cat=sneakers" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>SNEAKERS</span></div><span class="mobile-menu-arrow">›</span></a>
+                <a href="categories?cat=accessories" class="mobile-menu-item"><div class="mobile-menu-item-left"><span class="menu-item-dot"></span><span>ACCESSORIES</span></div><span class="mobile-menu-arrow">›</span></a>
             `;
         }
     }
@@ -2873,8 +2873,9 @@ async function initStorefrontCategories() {
             });
 
     const currentPath = window.location.pathname.toLowerCase();
-    const isHome = currentPath.endsWith('index.html') || currentPath.endsWith('/') || currentPath === '' || currentPath.endsWith('/pages/') || currentPath.endsWith('/pages/index.html');
-    const isCategoriesPage = currentPath.endsWith('categories.html');
+    const cleanCurrentPath = currentPath.replace(/\.html(?=$|[?#])/i, '').replace(/\/+$/, '');
+    const isHome = cleanCurrentPath === '' || cleanCurrentPath.endsWith('/index') || cleanCurrentPath === '/hype' || cleanCurrentPath === '/pages' || cleanCurrentPath === '/hype/pages';
+    const isCategoriesPage = cleanCurrentPath === '/categories' || cleanCurrentPath.endsWith('/categories');
 
     function getActiveCategorySlug() {
         const urlParams = new URLSearchParams(window.location.search);
@@ -2887,9 +2888,9 @@ async function initStorefrontCategories() {
 
     const currentCatSlug = getActiveCategorySlug();
 
-    const homeUrl = 'index.html';
-    const categoriesPageUrl = 'categories.html';
-    const productsPageUrl = 'products.html';
+    const homeUrl = isPagesDir ? '../' : './';
+    const categoriesPageUrl = 'categories';
+    const productsPageUrl = 'products';
 
     function escCatHtml(str) {
         return String(str || '')
@@ -3416,7 +3417,7 @@ async function initStorefrontCategories() {
                 </picture>
             `;
 
-            if (redirectUrl && redirectUrl !== 'categories.html' && redirectUrl !== 'categories.html?cat=all') {
+            if (redirectUrl && redirectUrl !== 'categories' && redirectUrl !== 'categories?cat=all') {
                 let target = redirectUrl;
                 if (isPagesDir && !target.startsWith('http') && !target.startsWith('../')) {
                     if (target.startsWith('pages/')) target = target.replace(/^pages\//, '');
@@ -3813,25 +3814,22 @@ async function initHomepageHeroSlider() {
     }
 
     function formatRedirect(url) {
-        if (!url) return 'categories.html';
+        if (!url) return 'categories';
         if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('#') || url.startsWith('mailto:')) {
             return url;
         }
-        let clean = url.replace(/^\.\.\//, '').replace(/^\//, '');
-        if (isInsidePages) {
-            if (clean.startsWith('pages/')) {
-                clean = clean.replace(/^pages\//, '');
-            }
-            return clean;
+        let clean = String(url).replace(/^\.\.\//, '').replace(/^\//, '');
+        if (isInsidePages && clean.startsWith('pages/')) {
+            clean = clean.replace(/^pages\//, '');
         }
-        return clean;
+        return clean.replace(/\/index\.html(?=$|[?#])/i, '/').replace(/^index\.html(?=$|[?#])/i, './').replace(/\.html(?=$|[?#])/i, '');
     }
 
     function renderFallbackHeroSlide() {
         const fallbackImg = `${prefix}assets/images/banners/hero-1.png`;
         bannerCard.innerHTML = `
             <div class="hero-slider-track hype-section-fade-in" style="transform: translateX(0);">
-                <a href="categories.html" class="hero-slide-link" aria-label="Featured Collection">
+                <a href="categories" class="hero-slide-link" aria-label="Featured Collection">
                     <img src="${fallbackImg}" alt="HYPE Promotional Banner" class="hero-banner-img" draggable="false">
                 </a>
             </div>
@@ -3864,7 +3862,7 @@ async function initHomepageHeroSlider() {
         function renderSlideItem(slide, trackIdx, isClone = false) {
             const desktopSrc = formatAsset(slide.desktopImage || 'assets/images/banners/hero-1.png');
             const mobileSrc = formatAsset(slide.mobileImage || slide.desktopImage || 'assets/images/banners/hero-1.png');
-            const targetUrl = formatRedirect(slide.redirectUrl || 'categories.html');
+            const targetUrl = formatRedirect(slide.redirectUrl || 'categories');
 
             return `
                 <a href="${targetUrl}" class="hero-slide-link" data-track-index="${trackIdx}" ${isClone ? 'data-clone="true" aria-hidden="true"' : `aria-label="Hero Banner Slide ${trackIdx}"`} draggable="false">
@@ -4152,7 +4150,7 @@ async function initHomepageAlternatingFlow() {
 
     const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
     const prefix = isInsidePages ? '../' : '';
-    const productsPageUrl = isInsidePages ? 'products.html' : 'products.html';
+    const productsPageUrl = isInsidePages ? 'products' : 'products';
 
     const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
         ? 'http://localhost:5000/api'
@@ -4163,18 +4161,15 @@ async function initHomepageAlternatingFlow() {
     }
 
     function formatRedirect(url) {
-        if (!url) return isInsidePages ? 'categories.html' : 'categories.html';
+        if (!url) return 'categories';
         if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('#')) {
             return url;
         }
-        let clean = url.replace(/^\.\.\//, '').replace(/^\//, '');
-        if (isInsidePages) {
-            if (clean.startsWith('pages/')) {
-                clean = clean.replace(/^pages\//, '');
-            }
-            return clean;
+        let clean = String(url).replace(/^\.\.\//, '').replace(/^\//, '');
+        if (isInsidePages && clean.startsWith('pages/')) {
+            clean = clean.replace(/^pages\//, '');
         }
-        return clean;
+        return clean.replace(/\/index\.html(?=$|[?#])/i, '/').replace(/^index\.html(?=$|[?#])/i, './').replace(/\.html(?=$|[?#])/i, '');
     }
 
     function escapeHtml(str) {
@@ -4202,7 +4197,7 @@ async function initHomepageAlternatingFlow() {
         const cardsHtml = cards
             .map((card) => {
                 const cardImg = formatAsset(card.image || `assets/images/fd-${((card.slot || 1) - 1) % 4 + 1}.png`);
-                const redirect = formatRedirect(card.redirectUrl || 'categories.html');
+                const redirect = formatRedirect(card.redirectUrl || 'categories');
                 return `
                     <a href="${redirect}" class="fresh-drop-card" title="${escapeHtml(banner.name)} - Slot ${card.slot}">
                         <img src="${cardImg}" onerror="this.src='${prefix}assets/images/fd-${((card.slot || 1) - 1) % 4 + 1}.png'" alt="${escapeHtml(banner.name)} Card ${card.slot}" class="fresh-drop-img">
@@ -4242,7 +4237,7 @@ async function initHomepageAlternatingFlow() {
         const renderSlideLink = (s, altSuffix) => {
             const dImg = formatAsset(s.desktopImage || s.mobileImage || 'assets/images/banners/hero-1.png');
             const mImg = formatAsset(s.mobileImage || s.desktopImage || 'assets/images/banners/hero-1.png');
-            const href = formatRedirect(s.redirectUrl || 'categories.html');
+            const href = formatRedirect(s.redirectUrl || 'categories');
             return `
                 <a href="${href}" class="hero-slide-link">
                     <picture class="hero-banner-picture">
@@ -4419,7 +4414,7 @@ async function initHomepageAlternatingFlow() {
         section.innerHTML = cards
             .map((card, i) => {
                 const imgSrc = formatAsset(card.image || `assets/images/categories/men${(i % 2) + 1}.png`);
-                const href = formatRedirect(card.redirectUrl || 'categories.html');
+                const href = formatRedirect(card.redirectUrl || 'categories');
                 return `
                     <a href="${href}" class="category-card-wrapper">
                         <img src="${imgSrc}" onerror="this.src='${prefix}assets/images/logo.png'" alt="${escapeHtml(card.label || item.label || 'Promo')}" class="category-card-img">
@@ -4439,7 +4434,7 @@ async function initHomepageAlternatingFlow() {
         section.className = 'products-section hype-section-fade-in';
         section.setAttribute('data-homepage-slot', secConfig.slotNumber);
 
-        const viewAllTarget = formatRedirect(secConfig.viewAllUrl || 'categories.html');
+        const viewAllTarget = formatRedirect(secConfig.viewAllUrl || 'categories');
         const titleText = escapeHtml(secConfig.title || 'You might also like!');
 
         const cardsHtml = products.map((p) => {
@@ -4805,7 +4800,7 @@ async function initHomepageMiniPromoBanners() {
             const deskSrc = prefix + deskImg;
             const mobSrc = prefix + mobImg;
 
-            let redirectUrl = b.redirectUrl || 'categories.html';
+            let redirectUrl = b.redirectUrl || 'categories';
             if (isInsidePages && !redirectUrl.startsWith('http') && !redirectUrl.startsWith('../')) {
                 if (redirectUrl.startsWith('pages/')) {
                     redirectUrl = redirectUrl.replace(/^pages\//, '');
@@ -5004,9 +4999,9 @@ if (typeof window !== 'undefined') {
             const prefix = getRelativePrefix();
             const token = localStorage.getItem('hype_user_token');
             if (token) {
-                window.location.href = `${prefix}profile.html#orders`;
+                window.location.href = `${prefix}profile#orders`;
             } else {
-                window.location.href = `${prefix}login.html?redirect=${encodeURIComponent(prefix + 'profile.html#orders')}`;
+                window.location.href = `${prefix}login?redirect=${encodeURIComponent(prefix + 'profile#orders')}`;
             }
         }
     });
@@ -5112,7 +5107,7 @@ if (typeof window !== 'undefined') {
                     <div>
                         <h4 style="font-size: 14.5px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">7-Day Seamless Return & Exchange</h4>
                         <p style="font-size: 13px; color: #94A3B8; line-height: 1.6; margin: 0;">
-                            Need a different size or fit? Request an exchange or return directly from your <a href="profile.html#orders" style="color: #60A5FA; text-decoration: underline;">Customer Profile</a> within 7 days of delivery. Our courier will pick up the package from your doorstep at zero extra charge.
+                            Need a different size or fit? Request an exchange or return directly from your <a href="profile#orders" style="color: #60A5FA; text-decoration: underline;">Customer Profile</a> within 7 days of delivery. Our courier will pick up the package from your doorstep at zero extra charge.
                         </p>
                     </div>
                 </div>

@@ -106,7 +106,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -118,7 +118,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -128,7 +128,7 @@
           if (data.user.role !== 'admin') {
             localStorage.removeItem('hype_admin_token');
             localStorage.removeItem('hype_admin_user');
-            window.location.replace('login.html');
+            window.location.replace('login');
             return false;
           }
           state.adminUser = data.user;
@@ -225,7 +225,7 @@
         if (ok) {
           localStorage.removeItem('hype_admin_token');
           localStorage.removeItem('hype_admin_user');
-          window.location.replace('login.html');
+          window.location.replace('login');
         }
       });
     }
@@ -563,7 +563,7 @@
       // Target URL
       const redirectInput = document.getElementById('allCatHeroRedirectUrl');
       if (redirectInput) {
-        redirectInput.value = hero.redirectUrl || 'categories.html';
+        redirectInput.value = hero.redirectUrl || 'categories';
       }
 
       // Active toggle
@@ -635,8 +635,8 @@
     if (state.selectedAllCatHeroFiles.mobile) {
       formData.append('mobileImage', state.selectedAllCatHeroFiles.mobile);
     }
-    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories.html';
-    formData.append('redirectUrl', redirectUrl || 'categories.html');
+    const redirectUrl = redirectInput ? redirectInput.value.trim() : 'categories';
+    formData.append('redirectUrl', redirectUrl || 'categories');
     formData.append('isActive', activeCb ? activeCb.checked : true);
 
     if (btn) {
@@ -1667,7 +1667,7 @@
                 <span class="cat-row-pinned-badge">Dropdown Menu</span>
                 ${summaryPill}
               </div>
-              <div class="cat-tree-slug-line"><code>/categories.html</code></div>
+              <div class="cat-tree-slug-line"><code>/categories</code></div>
             </div>
           </div>
         </td>

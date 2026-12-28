@@ -358,7 +358,7 @@
       if (googleQuickBtn) {
         googleQuickBtn.onclick = () => {
           const returnUrl = encodeURIComponent(window.location.href);
-          const loginUrl = (isPages ? 'login.html' : 'login.html') + `?redirect=${returnUrl}`;
+          const loginUrl = (isPages ? 'login' : 'login') + `?redirect=${returnUrl}`;
           window.location.href = loginUrl;
         };
       }
@@ -751,7 +751,7 @@
           </svg>
           <div style="font-size: 14px; font-weight: 700; color: #FFFFFF; margin-bottom: 4px;">Your Cart is Empty</div>
           <div style="font-size: 12px; margin-bottom: 14px;">Add streetwear drops before checkout.</div>
-          <a href="index.html" class="cart-explore-btn" style="padding: 7px 14px; font-size: 12px;">Explore Drops &rarr;</a>
+          <a href="./" class="cart-explore-btn" style="padding: 7px 14px; font-size: 12px;">Explore Drops &rarr;</a>
         </div>
       `;
       if (badge) badge.textContent = '0 Items';
@@ -1281,7 +1281,7 @@
     const downloadInvoiceBtn = document.getElementById('downloadInvoiceBtn');
     if (downloadInvoiceBtn) {
       const orderId = order._id || order.id || order.orderNumber;
-      downloadInvoiceBtn.href = `${isPages ? '../' : ''}invoice.html?orderId=${encodeURIComponent(orderId)}`;
+      downloadInvoiceBtn.href = `${isPages ? '../' : ''}invoice?orderId=${encodeURIComponent(orderId)}`;
     }
 
     if (subtitleEl) {

@@ -31,7 +31,7 @@
             <!-- Zone 1: Brand & Newsletter Column -->
             <div class="hype-footer-col footer-col-brand">
               <div class="footer-brand-box">
-                <a href="${prefix}index.html" class="footer-brand-link" title="HYPE Homepage">
+                <a href="${prefix || './'}" class="footer-brand-link" title="HYPE Homepage">
                   <img src="${prefix}assets/images/logo.png" alt="HYPE" class="footer-brand-logo" onerror="this.onerror=null; this.src='${prefix}assets/images/logo.png';">
                 </a>
                 <div class="footer-tagline">WEAR YOUR OWN HYPE.</div>
@@ -67,11 +67,11 @@
             <div class="hype-footer-col desktop-footer-links-col">
               <h4 class="footer-col-header">SHOP</h4>
               <ul class="footer-links-list">
-                <li><a href="${prefix}products.html" class="footer-link">New Arrivals</a></li>
-                <li><a href="${prefix}categories.html?cat=men" class="footer-link">Men</a></li>
-                <li><a href="${prefix}categories.html?cat=women" class="footer-link">Women</a></li>
-                <li><a href="${prefix}categories.html?cat=sneakers" class="footer-link">Sneakers</a></li>
-                <li><a href="${prefix}categories.html?cat=accessories" class="footer-link">Accessories</a></li>
+                <li><a href="${prefix}products" class="footer-link">New Arrivals</a></li>
+                <li><a href="${prefix}categories?cat=men" class="footer-link">Men</a></li>
+                <li><a href="${prefix}categories?cat=women" class="footer-link">Women</a></li>
+                <li><a href="${prefix}categories?cat=sneakers" class="footer-link">Sneakers</a></li>
+                <li><a href="${prefix}categories?cat=accessories" class="footer-link">Accessories</a></li>
               </ul>
             </div>
 
@@ -85,7 +85,7 @@
                 <li><a href="#contact" class="footer-link" data-footer-modal="contact">Contact Us</a></li>
                 <li><a href="#faqs" class="footer-link" data-footer-modal="faqs">FAQs</a></li>
                 <li><a href="#shipping" class="footer-link" data-footer-modal="shipping">Shipping &amp; Returns</a></li>
-                <li><a href="${prefix}profile.html#orders" class="footer-link" data-orders-link>Track Your Order</a></li>
+                <li><a href="${prefix}profile#orders" class="footer-link" data-orders-link>Track Your Order</a></li>
                 <li><a href="#sizeguide" class="footer-link" data-footer-modal="sizeguide">Size Guide</a></li>
               </ul>
             </div>
@@ -141,11 +141,11 @@
             <div class="mobile-links-col">
               <h4 class="footer-col-header">SHOP</h4>
               <ul class="footer-links-list">
-                <li><a href="${prefix}products.html" class="footer-link">New Arrivals</a></li>
-                <li><a href="${prefix}categories.html?cat=men" class="footer-link">Men</a></li>
-                <li><a href="${prefix}categories.html?cat=women" class="footer-link">Women</a></li>
-                <li><a href="${prefix}categories.html?cat=sneakers" class="footer-link">Sneakers</a></li>
-                <li><a href="${prefix}categories.html?cat=accessories" class="footer-link">Accessories</a></li>
+                <li><a href="${prefix}products" class="footer-link">New Arrivals</a></li>
+                <li><a href="${prefix}categories?cat=men" class="footer-link">Men</a></li>
+                <li><a href="${prefix}categories?cat=women" class="footer-link">Women</a></li>
+                <li><a href="${prefix}categories?cat=sneakers" class="footer-link">Sneakers</a></li>
+                <li><a href="${prefix}categories?cat=accessories" class="footer-link">Accessories</a></li>
               </ul>
             </div>
 
@@ -157,7 +157,7 @@
                 <li><a href="#contact" class="footer-link" data-footer-modal="contact">Contact Us</a></li>
                 <li><a href="#faqs" class="footer-link" data-footer-modal="faqs">FAQs</a></li>
                 <li><a href="#shipping" class="footer-link" data-footer-modal="shipping">Shipping &amp; Returns</a></li>
-                <li><a href="${prefix}profile.html#orders" class="footer-link" data-orders-link>Track Your Order</a></li>
+                <li><a href="${prefix}profile#orders" class="footer-link" data-orders-link>Track Your Order</a></li>
                 <li><a href="#sizeguide" class="footer-link" data-footer-modal="sizeguide">Size Guide</a></li>
               </ul>
             </div>
@@ -322,7 +322,7 @@
           <div>
             <h4 style="font-size: 14.5px; font-weight: 700; color: #E8C58E; margin-bottom: 6px;">7-Day Seamless Return &amp; Exchange</h4>
             <p style="font-size: 13px; color: #94A3B8; line-height: 1.6; margin: 0;">
-              Need a different size or fit? Request an exchange or return directly from your <a href="profile.html#orders" style="color: #60A5FA; text-decoration: underline;">Customer Profile</a> within 7 days of delivery. Our courier will pick up the package from your doorstep at zero extra charge.
+              Need a different size or fit? Request an exchange or return directly from your <a href="profile#orders" style="color: #60A5FA; text-decoration: underline;">Customer Profile</a> within 7 days of delivery. Our courier will pick up the package from your doorstep at zero extra charge.
             </p>
           </div>
         </div>
@@ -657,9 +657,9 @@
         const prefix = getPathPrefix();
         const token = localStorage.getItem('hype_user_token');
         if (token) {
-          window.location.href = `${prefix}profile.html#orders`;
+          window.location.href = `${prefix}profile#orders`;
         } else {
-          window.location.href = `${prefix}login.html?redirect=${encodeURIComponent(prefix + 'profile.html#orders')}`;
+          window.location.href = `${prefix}login?redirect=${encodeURIComponent(prefix + 'profile#orders')}`;
         }
       }
     });

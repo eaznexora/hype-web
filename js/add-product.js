@@ -47,7 +47,7 @@
   async function checkAdminAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -59,7 +59,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -67,7 +67,7 @@
       if (!data.success || !data.user || data.user.role !== 'admin') {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -1067,7 +1067,7 @@
         : `Product "${title}" published and saved to MongoDB!`;
       localStorage.setItem('hype_admin_flash_toast', flashMsg);
 
-      window.location.href = 'products.html';
+      window.location.href = 'products';
     } catch (err) {
       const errMsg = err && err.message ? err.message : 'Failed to publish product. Please try again.';
       console.error('[ADD PRODUCT SUBMIT ERROR]:', errMsg);
@@ -1107,7 +1107,7 @@
     }
 
     localStorage.setItem('hype_admin_flash_toast', `Product "${title}" was deleted.`);
-    window.location.href = 'products.html';
+    window.location.href = 'products';
   }
 
   // ==========================================================================
@@ -1141,7 +1141,7 @@
       logoutBtn.addEventListener('click', () => {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.href = 'login.html';
+        window.location.href = 'login';
       });
     }
 

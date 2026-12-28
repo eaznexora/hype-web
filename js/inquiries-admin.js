@@ -156,7 +156,7 @@
       });
 
       if (res.status === 401) {
-        window.location.replace('login.html');
+        window.location.replace('login');
         return;
       }
 

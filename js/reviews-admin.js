@@ -96,7 +96,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
     try {
@@ -106,14 +106,14 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
       const data = await res.json();
       if (!data.success || !data.user || data.user.role !== 'admin') {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
       const nameEl = document.getElementById('topbarAdminName');
@@ -158,7 +158,7 @@
         const thumbUrl = escapeHtml(resolveThumb(r.productImage));
         const isLogo = thumbUrl.includes('assets/images/logo.png');
         const prodHref = r.productSlug
-          ? `../products.html?slug=${encodeURIComponent(r.productSlug)}`
+          ? `../products?slug=${encodeURIComponent(r.productSlug)}`
           : '#';
         const statusBadge = r.isHidden
           ? `<span class="review-status-pill review-status-hidden">Hidden</span>`

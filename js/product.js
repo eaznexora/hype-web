@@ -67,7 +67,7 @@
     const origin = (typeof window !== 'undefined' && window.location && window.location.origin) || 'https://hype.store';
     const canonicalHref = seo.canonicalUrl && seo.canonicalUrl.trim()
       ? seo.canonicalUrl.trim()
-      : `${origin}/products.html?slug=${encodeURIComponent(product.slug || product._id)}`;
+      : `${origin}/products?slug=${encodeURIComponent(product.slug || product._id)}`;
     setLink('canonical', canonicalHref);
 
     // 6. Open Graph & Twitter Cards

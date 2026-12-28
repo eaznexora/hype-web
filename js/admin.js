@@ -37,7 +37,7 @@
   async function checkAdminAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -51,7 +51,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -60,7 +60,7 @@
       if (!data.success || !meUser) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -189,35 +189,35 @@
     // 5. Initial Hash navigation check (#products, #orders, etc.)
     const initialHash = window.location.hash.replace('#', '');
     if (initialHash === 'categories') {
-      window.location.replace('categories.html');
+      window.location.replace('categories');
       return;
     }
     if (initialHash === 'products') {
-      window.location.replace('products.html');
+      window.location.replace('products');
       return;
     }
     if (initialHash === 'cart-activity') {
-      window.location.replace('cart-activity.html');
+      window.location.replace('cart-activity');
       return;
     }
     if (initialHash === 'users') {
-      window.location.replace('users.html');
+      window.location.replace('users');
       return;
     }
     if (initialHash === 'orders') {
-      window.location.replace('orders.html');
+      window.location.replace('orders');
       return;
     }
     if (initialHash === 'inventory') {
-      window.location.replace('inventory.html');
+      window.location.replace('inventory');
       return;
     }
     if (initialHash === 'analytics') {
-      window.location.replace('analytics.html');
+      window.location.replace('analytics');
       return;
     }
     if (initialHash === 'inquiries') {
-      window.location.replace('inquiries.html');
+      window.location.replace('inquiries');
       return;
     }
     if (initialHash && document.getElementById(`view-${initialHash}`)) {
@@ -228,35 +228,35 @@
   window.addEventListener('hashchange', () => {
     const h = (window.location.hash || '').replace('#', '').toLowerCase().trim();
     if (h === 'users') {
-      window.location.replace('users.html');
+      window.location.replace('users');
       return;
     }
     if (h === 'orders') {
-      window.location.replace('orders.html');
+      window.location.replace('orders');
       return;
     }
     if (h === 'inventory') {
-      window.location.replace('inventory.html');
+      window.location.replace('inventory');
       return;
     }
     if (h === 'analytics') {
-      window.location.replace('analytics.html');
+      window.location.replace('analytics');
       return;
     }
     if (h === 'inquiries') {
-      window.location.replace('inquiries.html');
+      window.location.replace('inquiries');
       return;
     }
     if (h === 'cart-activity') {
-      window.location.replace('cart-activity.html');
+      window.location.replace('cart-activity');
       return;
     }
     if (h === 'products') {
-      window.location.replace('products.html');
+      window.location.replace('products');
       return;
     }
     if (h === 'categories') {
-      window.location.replace('categories.html');
+      window.location.replace('categories');
       return;
     }
     if (h && document.getElementById(`view-${h}`)) {
@@ -288,14 +288,14 @@
     if (viewOrdersBtn) {
       viewOrdersBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        window.location.href = 'orders.html';
+        window.location.href = 'orders';
       });
     }
     const categoriesBtn = document.getElementById('topbarCategoriesBtn');
     if (categoriesBtn) {
       categoriesBtn.addEventListener('click', (e) => {
         e.preventDefault();
-        window.location.href = 'categories.html';
+        window.location.href = 'categories';
       });
     }
 
@@ -306,13 +306,13 @@
     document.querySelectorAll('[data-action="view-categories"]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.preventDefault();
-        window.location.href = 'categories.html';
+        window.location.href = 'categories';
       });
     });
     document.querySelectorAll('[data-action="view-orders"]').forEach((b) => {
       b.addEventListener('click', (e) => {
         e.preventDefault();
-        window.location.href = 'orders.html';
+        window.location.href = 'orders';
       });
     });
 
@@ -329,7 +329,7 @@
         if (ok) {
           localStorage.removeItem('hype_admin_token');
           localStorage.removeItem('hype_admin_user');
-          window.location.replace('login.html');
+          window.location.replace('login');
         }
       });
     }
@@ -337,19 +337,19 @@
 
   function switchView(viewName) {
     if (viewName === 'categories') {
-      window.location.href = 'categories.html';
+      window.location.href = 'categories';
       return;
     }
     if (viewName === 'products') {
-      window.location.href = 'products.html';
+      window.location.href = 'products';
       return;
     }
     if (viewName === 'cart-activity') {
-      window.location.href = 'cart-activity.html';
+      window.location.href = 'cart-activity';
       return;
     }
     if (viewName === 'users') {
-      window.location.href = 'users.html';
+      window.location.href = 'users';
       return;
     }
     state.activeView = viewName;
@@ -480,11 +480,11 @@
   // 7. PRODUCT NAVIGATION & CATEGORY MODAL CONTROLLER
   // ==========================================================================
   function openAddProductModal() {
-    window.location.href = 'add-product.html';
+    window.location.href = 'add-product';
   }
 
   function editProduct(id) {
-    window.location.href = 'add-product.html?id=' + encodeURIComponent(id);
+    window.location.href = 'add-product?id=' + encodeURIComponent(id);
   }
 
   function initModals() {
@@ -540,15 +540,15 @@
   }
 
   function openAddCategoryModal() {
-    window.location.href = 'categories.html';
+    window.location.href = 'categories';
   }
 
   function editCategory(id) {
-    window.location.href = 'categories.html';
+    window.location.href = 'categories';
   }
 
   function deleteCategory(id) {
-    window.location.href = 'categories.html';
+    window.location.href = 'categories';
   }
 
 
@@ -1087,7 +1087,7 @@
           </td>
           <td>
             <div style="display:flex; gap:6px;">
-              <a href="add-product.html?id=${encodeURIComponent(p.id)}" class="btn-glass" style="padding:4px 8px; font-size:11px; text-decoration:none; display:inline-block;">Edit</a>
+              <a href="add-product?id=${encodeURIComponent(p.id)}" class="btn-glass" style="padding:4px 8px; font-size:11px; text-decoration:none; display:inline-block;">Edit</a>
               <button class="btn-glass" style="padding:4px 8px; font-size:11px; color:#F87171;" onclick="window.HypeAdmin.deleteProduct('${p.id}')">Delete</button>
             </div>
           </td>
@@ -1261,7 +1261,7 @@
       abandonedKpiCard.dataset.wiredCart = 'true';
       abandonedKpiCard.style.cursor = 'pointer';
       abandonedKpiCard.addEventListener('click', () => {
-        window.location.href = 'cart-activity.html';
+        window.location.href = 'cart-activity';
       });
     }
   }
@@ -1366,7 +1366,7 @@
 
     if (emptyState) emptyState.style.display = 'none';
 
-    const checkoutBaseUrl = `${window.location.origin}/checkout.html`;
+    const checkoutBaseUrl = `${window.location.origin}/checkout`;
 
     tbody.innerHTML = list
       .map((item) => {

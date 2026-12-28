@@ -247,7 +247,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const token = getToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return;
     }
 

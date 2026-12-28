@@ -3801,7 +3801,7 @@ router.get('/banners', async (req, res, next) => {
             slotNumber: s,
             desktopImage: 'assets/images/banners/hero-1.png',
             mobileImage: 'assets/images/banners/hero-1.png',
-            redirectUrl: 'categories.html',
+            redirectUrl: 'categories',
             isActive: s === 1,
             isPlaceholder: true,
           });
@@ -3824,10 +3824,10 @@ router.get('/banners', async (req, res, next) => {
         'assets/images/categories/women2.png',
       ];
       const defaultUrls = [
-        'categories.html?cat=men',
-        'categories.html?cat=men',
-        'categories.html?cat=women',
-        'categories.html?cat=women',
+        'categories?cat=men',
+        'categories?cat=men',
+        'categories?cat=women',
+        'categories?cat=women',
       ];
       for (let s = 1; s <= 4; s++) {
         if (existingMap.has(s)) {
@@ -3863,7 +3863,7 @@ router.get('/banners', async (req, res, next) => {
         slotNumber: 1,
         desktopImage: 'assets/images/banners/hero-1.png',
         mobileImage: 'assets/images/banners/hero-1.png',
-        redirectUrl: 'categories.html',
+        redirectUrl: 'categories',
         isActive: true,
         isPlaceholder: true,
       };
@@ -3920,7 +3920,7 @@ router.put(
         slotNumber,
         desktopImage: desktopPath,
         mobileImage: mobilePath,
-        redirectUrl: redirectUrl !== undefined && redirectUrl.trim() !== '' ? redirectUrl.trim() : (banner ? banner.redirectUrl : 'categories.html'),
+        redirectUrl: redirectUrl !== undefined && redirectUrl.trim() !== '' ? redirectUrl.trim() : (banner ? banner.redirectUrl : 'categories'),
         isActive: isActiveBool,
       };
 
@@ -3984,7 +3984,7 @@ router.put(
         slotNumber,
         desktopImage: desktopPath,
         mobileImage: mobilePath,
-        redirectUrl: redirectUrl !== undefined && redirectUrl.trim() !== '' ? redirectUrl.trim() : (banner ? banner.redirectUrl : 'categories.html'),
+        redirectUrl: redirectUrl !== undefined && redirectUrl.trim() !== '' ? redirectUrl.trim() : (banner ? banner.redirectUrl : 'categories'),
         isActive: isActiveBool,
       };
 
@@ -4034,7 +4034,7 @@ router.put(
         slotNumber: 1,
         desktopImage: desktopPath,
         mobileImage: mobilePath,
-        redirectUrl: redirectUrl !== undefined && redirectUrl.trim() !== '' ? redirectUrl.trim() : (banner ? banner.redirectUrl : 'categories.html'),
+        redirectUrl: redirectUrl !== undefined && redirectUrl.trim() !== '' ? redirectUrl.trim() : (banner ? banner.redirectUrl : 'categories'),
         isActive: isActiveBool,
       };
 
@@ -4113,10 +4113,10 @@ router.get('/attention-banners', async (req, res, next) => {
           displayOrder: 1,
           isActive: true,
           cards: [
-            { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories.html?cat=sneakers' },
-            { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories.html?cat=perfumes' },
-            { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories.html?cat=fitness-wearables' },
-            { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories.html' },
+            { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories?cat=sneakers' },
+            { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories?cat=perfumes' },
+            { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories?cat=fitness-wearables' },
+            { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories' },
           ],
         },
       ];
@@ -4148,10 +4148,10 @@ router.get('/attention-banners/:id', async (req, res, next) => {
         displayOrder: 1,
         isActive: true,
         cards: [
-          { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories.html?cat=sneakers' },
-          { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories.html?cat=perfumes' },
-          { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories.html?cat=fitness-wearables' },
-          { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories.html' },
+          { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories?cat=sneakers' },
+          { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories?cat=perfumes' },
+          { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories?cat=fitness-wearables' },
+          { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories' },
         ],
       };
     }
@@ -4198,7 +4198,7 @@ router.post('/attention-banners', attentionBannerUploadFields, async (req, res, 
       return {
         slot,
         image,
-        redirectUrl: redirectInput ? redirectInput.trim() : 'categories.html',
+        redirectUrl: redirectInput ? redirectInput.trim() : 'categories',
       };
     });
 
@@ -4262,10 +4262,10 @@ router.put('/attention-banners/:id', attentionBannerUploadFields, async (req, re
         displayOrder: 1,
         isActive: true,
         cards: [
-          { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories.html?cat=sneakers' },
-          { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories.html?cat=perfumes' },
-          { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories.html?cat=fitness-wearables' },
-          { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories.html' },
+          { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories?cat=sneakers' },
+          { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories?cat=perfumes' },
+          { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories?cat=fitness-wearables' },
+          { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories' },
         ],
       });
     } else if (!banner) {
@@ -4314,12 +4314,12 @@ router.put('/attention-banners/:id', attentionBannerUploadFields, async (req, re
       }
 
       const redirectInput = req.body && (req.body[`card${slot}RedirectUrl`] || req.body[`card${slot}Url`]);
-      const redirectUrl = redirectInput !== undefined ? redirectInput.trim() : (existingCard.redirectUrl || 'categories.html');
+      const redirectUrl = redirectInput !== undefined ? redirectInput.trim() : (existingCard.redirectUrl || 'categories');
 
       return {
         slot,
         image,
-        redirectUrl: redirectUrl || 'categories.html',
+        redirectUrl: redirectUrl || 'categories',
       };
     });
 
@@ -4376,7 +4376,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: true,
         isCustom: false,
       },
@@ -4387,7 +4387,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: true,
         isCustom: false,
       },
@@ -4398,7 +4398,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: 'clothing',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html?cat=clothing',
+        viewAllUrl: 'categories?cat=clothing',
         isActive: true,
         isCustom: false,
       },
@@ -4409,7 +4409,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: true,
         isCustom: false,
       },
@@ -4469,7 +4469,7 @@ router.post('/homepage-sections', async (req, res, next) => {
       categorySlug: String(categorySlug || '').trim(),
       productIds: cleanIds,
       maxItems: Math.min(Math.max(parseInt(maxItems, 10) || 6, 1), 12),
-      viewAllUrl: String(viewAllUrl || 'categories.html').trim() || 'categories.html',
+      viewAllUrl: String(viewAllUrl || 'categories').trim() || 'categories',
       isActive: isActive !== false && isActive !== 'false',
     });
 
@@ -4578,7 +4578,7 @@ router.put('/homepage-sections/:slotNumber', async (req, res, next) => {
     if (maxItems !== undefined) {
       updateData.maxItems = Math.min(Math.max(parseInt(maxItems, 10) || 6, 1), 12);
     }
-    if (viewAllUrl !== undefined) updateData.viewAllUrl = String(viewAllUrl).trim() || 'categories.html';
+    if (viewAllUrl !== undefined) updateData.viewAllUrl = String(viewAllUrl).trim() || 'categories';
     if (isActive !== undefined) updateData.isActive = isActive === true || isActive === 'true';
 
     const section = await HomepageSection.findOneAndUpdate(
@@ -4814,7 +4814,7 @@ router.post('/homepage-layout/custom-block', customBlockUploadFields, async (req
             slot: i,
             desktopImage: desktopImg || mobileImg,
             mobileImage: mobileImg || desktopImg,
-            redirectUrl: String(req.body[`slide${i}RedirectUrl`] || (i === 1 ? redirectUrl || 'categories.html' : 'categories.html')).trim() || 'categories.html',
+            redirectUrl: String(req.body[`slide${i}RedirectUrl`] || (i === 1 ? redirectUrl || 'categories' : 'categories')).trim() || 'categories',
           });
         }
       }
@@ -4824,7 +4824,7 @@ router.post('/homepage-layout/custom-block', customBlockUploadFields, async (req
           slot: 1,
           desktopImage: 'assets/images/banners/hero-1.png',
           mobileImage: 'assets/images/banners/hero-1.png',
-          redirectUrl: String(redirectUrl || 'categories.html').trim() || 'categories.html',
+          redirectUrl: String(redirectUrl || 'categories').trim() || 'categories',
         });
       }
 
@@ -4854,7 +4854,7 @@ router.post('/homepage-layout/custom-block', customBlockUploadFields, async (req
         return {
           slot,
           image,
-          redirectUrl: urlInput ? String(urlInput).trim() : 'categories.html',
+          redirectUrl: urlInput ? String(urlInput).trim() : 'categories',
           label: String(req.body[`card${slot}Label`] || '').trim(),
         };
       });

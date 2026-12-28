@@ -116,7 +116,7 @@
   async function fetchInventory() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return;
     }
 
@@ -136,7 +136,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return;
       }
 
@@ -311,7 +311,7 @@
                 <span id="toggleBtnContainer-${prodId}">
                   ${toggleBtnHtml}
                 </span>
-                <a href="products.html" class="btn-icon" title="Edit Catalog Product" style="padding: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #94A3B8; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                <a href="products" class="btn-icon" title="Edit Catalog Product" style="padding: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #94A3B8; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>

@@ -443,6 +443,12 @@ router.get('/products/:slug', async (req, res, next) => {
 router.get('/banners', async (req, res, next) => {
   try {
     const { type = 'homepage-hero' } = req.query;
+    const cleanInternalUrl = (u, fallback = 'categories') => {
+      const s = String(u || fallback).trim();
+      if (!s) return fallback;
+      if (/^https?:\/\//i.test(s) && !s.includes('hypebyhorologeroyale.com') && !s.includes('horologeroyale.com')) return s;
+      return s.replace(/\/index\.html(?=$|[?#])/i, '/').replace(/^index\.html(?=$|[?#])/i, './').replace(/\.html(?=$|[?#])/i, '');
+    };
     const filter = { type, isActive: true };
     let banners = await Banner.find(filter).sort({ slotNumber: 1 }).lean();
     if (type === 'homepage-hero' && banners.length === 0) {
@@ -453,7 +459,7 @@ router.get('/banners', async (req, res, next) => {
           slotNumber: 1,
           desktopImage: 'assets/images/banners/hero-1.png',
           mobileImage: 'assets/images/banners/hero-1.png',
-          redirectUrl: 'categories.html',
+          redirectUrl: 'categories',
           isActive: { $ne: false },
       isVisible: { $ne: false },
         },
@@ -466,7 +472,7 @@ router.get('/banners', async (req, res, next) => {
           slotNumber: 1,
           desktopImage: 'assets/images/categories/men1.png',
           mobileImage: 'assets/images/categories/men1.png',
-          redirectUrl: 'categories.html?cat=men',
+          redirectUrl: 'categories?cat=men',
           isActive: { $ne: false },
       isVisible: { $ne: false },
         },
@@ -476,7 +482,7 @@ router.get('/banners', async (req, res, next) => {
           slotNumber: 2,
           desktopImage: 'assets/images/categories/men2.png',
           mobileImage: 'assets/images/categories/men2.png',
-          redirectUrl: 'categories.html?cat=men',
+          redirectUrl: 'categories?cat=men',
           isActive: { $ne: false },
       isVisible: { $ne: false },
         },
@@ -486,7 +492,7 @@ router.get('/banners', async (req, res, next) => {
           slotNumber: 3,
           desktopImage: 'assets/images/categories/women1.png',
           mobileImage: 'assets/images/categories/women1.png',
-          redirectUrl: 'categories.html?cat=women',
+          redirectUrl: 'categories?cat=women',
           isActive: { $ne: false },
       isVisible: { $ne: false },
         },
@@ -496,7 +502,7 @@ router.get('/banners', async (req, res, next) => {
           slotNumber: 4,
           desktopImage: 'assets/images/categories/women2.png',
           mobileImage: 'assets/images/categories/women2.png',
-          redirectUrl: 'categories.html?cat=women',
+          redirectUrl: 'categories?cat=women',
           isActive: { $ne: false },
       isVisible: { $ne: false },
         },
@@ -509,12 +515,16 @@ router.get('/banners', async (req, res, next) => {
           slotNumber: 1,
           desktopImage: 'assets/images/banners/hero-1.png',
           mobileImage: 'assets/images/banners/hero-1.png',
-          redirectUrl: 'categories.html',
+          redirectUrl: 'categories',
           isActive: { $ne: false },
       isVisible: { $ne: false },
         },
       ];
     }
+    banners = banners.map((b) => ({
+      ...b,
+      redirectUrl: cleanInternalUrl(b.redirectUrl, 'categories'),
+    }));
     res.json({
       success: true,
       count: banners.length,
@@ -528,6 +538,12 @@ router.get('/banners', async (req, res, next) => {
 // GET /api/attention-banners — Public Storefront Attention Banners
 router.get('/attention-banners', async (req, res, next) => {
   try {
+    const cleanInternalUrl = (u, fallback = 'categories') => {
+      const s = String(u || fallback).trim();
+      if (!s) return fallback;
+      if (/^https?:\/\//i.test(s) && !s.includes('hypebyhorologeroyale.com') && !s.includes('horologeroyale.com')) return s;
+      return s.replace(/\/index\.html(?=$|[?#])/i, '/').replace(/^index\.html(?=$|[?#])/i, './').replace(/\.html(?=$|[?#])/i, '');
+    };
     let banners = await AttentionBanner.find({ isActive: true })
       .sort({ displayOrder: 1, createdAt: 1 })
       .lean();
@@ -544,14 +560,21 @@ router.get('/attention-banners', async (req, res, next) => {
           isActive: { $ne: false },
       isVisible: { $ne: false },
           cards: [
-            { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories.html?cat=sneakers' },
-            { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories.html?cat=perfumes' },
-            { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories.html?cat=fitness-wearables' },
-            { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories.html' },
+            { slot: 1, image: 'assets/images/fd-1.png', redirectUrl: 'categories?cat=sneakers' },
+            { slot: 2, image: 'assets/images/fd-2.png', redirectUrl: 'categories?cat=perfumes' },
+            { slot: 3, image: 'assets/images/fd-3.png', redirectUrl: 'categories?cat=fitness-wearables' },
+            { slot: 4, image: 'assets/images/fd-4.png', redirectUrl: 'categories' },
           ],
         },
       ];
     }
+
+    banners = banners.map((b) => ({
+      ...b,
+      cards: Array.isArray(b.cards)
+        ? b.cards.map((c) => ({ ...c, redirectUrl: cleanInternalUrl(c && c.redirectUrl, 'categories') }))
+        : b.cards,
+    }));
 
     res.json({
       success: true,
@@ -574,7 +597,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: { $ne: false },
       isVisible: { $ne: false },
       },
@@ -585,7 +608,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: { $ne: false },
       isVisible: { $ne: false },
       },
@@ -596,7 +619,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: 'clothing',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html?cat=clothing',
+        viewAllUrl: 'categories?cat=clothing',
         isActive: { $ne: false },
       isVisible: { $ne: false },
       },
@@ -607,7 +630,7 @@ router.get('/homepage-sections', async (req, res, next) => {
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: { $ne: false },
       isVisible: { $ne: false },
       },
@@ -738,8 +761,14 @@ router.get('/homepage-sections', async (req, res, next) => {
           }
         }
 
+        const rawViewAll = String(sec.viewAllUrl || 'categories').trim();
+        const cleanViewAll = (/^https?:\/\//i.test(rawViewAll) && !rawViewAll.includes('horologeroyale.com'))
+          ? rawViewAll
+          : rawViewAll.replace(/\/index\.html(?=$|[?#])/i, '/').replace(/^index\.html(?=$|[?#])/i, './').replace(/\.html(?=$|[?#])/i, '');
+
         return {
           ...sec,
+          viewAllUrl: cleanViewAll || 'categories',
           products,
         };
       })

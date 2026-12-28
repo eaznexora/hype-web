@@ -158,7 +158,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -169,14 +169,14 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
       const data = await res.json();
       if (!data.success || !data.user || data.user.role !== 'admin') {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
 
@@ -567,7 +567,7 @@
             <td style="text-align: right; padding-right: 18px;">
               <div class="actions-cell-group" style="justify-content: flex-end;">
                 <!-- View Live PDP -->
-                <a href="../products.html?slug=${encodeURIComponent(p.slug || id)}" target="_blank" class="table-action-btn view-btn" title="View Storefront PDP">
+                <a href="../products?slug=${encodeURIComponent(p.slug || id)}" target="_blank" class="table-action-btn view-btn" title="View Storefront PDP">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
                     <polyline points="15 3 21 3 21 9"></polyline>
@@ -576,7 +576,7 @@
                 </a>
 
                 <!-- Edit Product -->
-                <a href="add-product.html?id=${id}" class="table-action-btn edit-btn" title="Edit Product in 8-Point Editor">
+                <a href="add-product?id=${id}" class="table-action-btn edit-btn" title="Edit Product in 8-Point Editor">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>

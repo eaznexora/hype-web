@@ -46,7 +46,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
 
@@ -73,7 +73,7 @@
     } catch (_) {
       localStorage.removeItem('hype_admin_token');
       localStorage.removeItem('hype_admin_user');
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
   }
@@ -133,7 +133,7 @@
         if (confirmed) {
           localStorage.removeItem('hype_admin_token');
           localStorage.removeItem('hype_admin_user');
-          window.location.replace('login.html');
+          window.location.replace('login');
         }
       });
     }
@@ -273,7 +273,7 @@
         categorySlug: '',
         productIds: [],
         maxItems: 6,
-        viewAllUrl: 'categories.html',
+        viewAllUrl: 'categories',
         isActive: true,
         isCustom: slot > 4,
       };
@@ -379,7 +379,7 @@
 
             <div class="form-group" style="margin-bottom:0;">
               <label class="form-label" for="viewAllUrl_${slot}">View All URL</label>
-              <input type="text" id="viewAllUrl_${slot}" class="banner-url-input" placeholder="e.g. categories.html?cat=clothing" value="${escapeHtml(sec.viewAllUrl || 'categories.html')}">
+              <input type="text" id="viewAllUrl_${slot}" class="banner-url-input" placeholder="e.g. categories?cat=clothing" value="${escapeHtml(sec.viewAllUrl || 'categories')}">
             </div>
           </div>
 
@@ -586,7 +586,7 @@
               title: 'Featured Collection',
               filterType: 'manual',
               maxItems: 6,
-              viewAllUrl: 'categories.html',
+              viewAllUrl: 'categories',
             }),
           });
           const data = await res.json();
@@ -626,7 +626,7 @@
     const isActive = activeCheck ? activeCheck.checked : true;
     const categorySlug = catSelect ? catSelect.value.trim() : '';
     const maxItems = maxSelect ? parseInt(maxSelect.value, 10) || 6 : 6;
-    const viewAllUrl = urlInput ? urlInput.value.trim() || 'categories.html' : 'categories.html';
+    const viewAllUrl = urlInput ? urlInput.value.trim() || 'categories' : 'categories';
 
     if (!title) {
       showToast(`Please enter a Section Title for Section #${slot}`, 'error');

@@ -44,7 +44,7 @@ const homepageSectionSchema = new mongoose.Schema(
     viewAllUrl: {
       type: String,
       trim: true,
-      default: 'categories.html',
+      default: 'categories',
     },
     isActive: {
       type: Boolean,

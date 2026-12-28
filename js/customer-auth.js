@@ -9,7 +9,7 @@
   'use strict';
 
   const isSubfolder = window.location.pathname.includes('/pages/');
-  const isLoginPage = window.location.pathname.includes('login.html');
+  const isLoginPage = window.location.pathname.replace(/\.html(?=$|[?#])/i, '').split('/').filter(Boolean).pop() === 'login';
   const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
     ? 'http://localhost:5000/api'
     : ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api' : '/api');
@@ -61,7 +61,7 @@
       signoutBtn.onclick = function (e) {
         e.preventDefault();
         e.stopPropagation();
-        performCustomerLogout({ redirectTo: 'login.html' });
+        performCustomerLogout({ redirectTo: 'login' });
       };
     }
   }
@@ -162,7 +162,7 @@
 
   // Get return URL from query params
   const urlParams = new URLSearchParams(window.location.search);
-  const redirectUrl = urlParams.get('redirect') || (isSubfolder ? 'profile.html' : 'profile.html');
+  const redirectUrl = urlParams.get('redirect') || (isSubfolder ? 'profile' : 'profile');
 
   // DOM Elements
   const tabSignIn = document.getElementById('tabSignIn');
@@ -673,9 +673,12 @@
     clearCustomerAuthStorageAndCookies();
     try { document.body.style.overflow = ''; } catch (_) { }
 
-    const targetPage = options.redirectTo || 'index.html';
+    const targetPage = String(options.redirectTo || './').replace(/\.html(?=$|[?#])/i, '');
+    const cleanTarget = targetPage === 'index' ? './' : targetPage;
     const isPagesDir = window.location.pathname.includes('/pages/');
-    window.location.href = isPagesDir ? `../${targetPage}` : targetPage;
+    window.location.href = cleanTarget === './'
+      ? (isPagesDir ? '../' : './')
+      : (isPagesDir ? `../${cleanTarget}` : cleanTarget);
   }
 
   window.hypeCustomerLogout = performCustomerLogout;

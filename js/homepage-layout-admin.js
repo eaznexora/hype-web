@@ -179,7 +179,7 @@
       .map((block, idx) => {
         const meta = getTypeMeta(block.type, block);
         const visible = block.isVisible !== false;
-        const editHref = escapeHtml(block.editUrl || 'homepage-banners.html');
+        const editHref = escapeHtml(block.editUrl || 'homepage-banners');
         const editActionHtml = block.type === 'product-section'
           ? `<button type="button" class="layout-edit-link" data-action="edit-product-row" data-slot="${Number(block.slotNumber || 1)}">Edit Content</button>`
           : (block.isCustom && (block.type === 'hero-carousel' || block.type === 'promo-grid')
@@ -298,7 +298,7 @@
   async function checkAuth() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return false;
     }
     try {
@@ -306,12 +306,12 @@
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.status === 401 || res.status === 403) {
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
       const data = await res.json();
       if (!data.success || !data.user || data.user.role !== 'admin') {
-        window.location.replace('login.html');
+        window.location.replace('login');
         return false;
       }
       const nameEl = document.getElementById('topbarAdminName');
@@ -723,7 +723,7 @@
       categorySlug: '',
       productIds: [],
       maxItems: 6,
-      viewAllUrl: 'categories.html',
+      viewAllUrl: 'categories',
       isActive: true,
     };
 
@@ -755,7 +755,7 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="editRowViewAll">View All URL</label>
-            <input type="text" id="editRowViewAll" class="form-input" value="${escapeHtml(sec.viewAllUrl || 'categories.html')}">
+            <input type="text" id="editRowViewAll" class="form-input" value="${escapeHtml(sec.viewAllUrl || 'categories')}">
           </div>
         </div>
         <div class="form-group" id="editRowCategoryGroup" style="margin-top:12px; display:${sec.filterType === 'category' ? 'block' : 'none'};">
@@ -799,7 +799,7 @@
             categorySlug: document.getElementById('editRowCategorySlug').value,
             productIds: picker.getSelectedIds(),
             maxItems: Number(document.getElementById('editRowMaxItems').value) || 6,
-            viewAllUrl: document.getElementById('editRowViewAll').value.trim() || 'categories.html',
+            viewAllUrl: document.getElementById('editRowViewAll').value.trim() || 'categories',
           }),
         });
         const data = await res.json();
@@ -895,7 +895,7 @@
               </div>
               <div class="form-group">
                 <label class="form-label" for="addSecViewAll">View All Link</label>
-                <input type="text" id="addSecViewAll" class="form-input" value="categories.html">
+                <input type="text" id="addSecViewAll" class="form-input" value="categories">
               </div>
             </div>
             <div class="form-group" id="addSecCatGroup" style="margin-top:12px; display:none;">
@@ -933,7 +933,7 @@
                 categorySlug: document.getElementById('addSecCategory').value,
                 productIds: picker.getSelectedIds(),
                 maxItems: Number(document.getElementById('addSecMaxItems').value) || 6,
-                viewAllUrl: document.getElementById('addSecViewAll').value.trim() || 'categories.html',
+                viewAllUrl: document.getElementById('addSecViewAll').value.trim() || 'categories',
               }),
             });
             const data = await res.json();
@@ -1127,7 +1127,7 @@
           urlRow.style.marginTop = '12px';
           urlRow.innerHTML = `
             <label class="form-label" for="addHeroSlideUrl_${n}">Slide ${n} Click Destination URL</label>
-            <input type="text" id="addHeroSlideUrl_${n}" class="form-input" value="categories.html" placeholder="e.g. categories.html?cat=sneakers">
+            <input type="text" id="addHeroSlideUrl_${n}" class="form-input" value="categories" placeholder="e.g. categories?cat=sneakers">
           `;
           panel.appendChild(urlRow);
           panelsWrap.appendChild(panel);
@@ -1160,7 +1160,7 @@
             [1, 2, 3].forEach((n) => {
               const df = slideCtrls[n].desktop.getFile();
               const mf = slideCtrls[n].mobile.getFile();
-              const urlVal = document.getElementById(`addHeroSlideUrl_${n}`).value.trim() || 'categories.html';
+              const urlVal = document.getElementById(`addHeroSlideUrl_${n}`).value.trim() || 'categories';
               if (df) fd.append(`slide${n}Desktop`, df);
               if (mf) fd.append(`slide${n}Mobile`, mf);
               fd.append(`slide${n}RedirectUrl`, urlVal);
@@ -1213,7 +1213,7 @@
           });
           box.appendChild(dz.element);
           const urlWrap = document.createElement('div');
-          urlWrap.innerHTML = `<input type="text" id="addPromoCardUrl_${s}" class="form-input" value="categories.html" placeholder="Click destination URL" style="font-size:12px;">`;
+          urlWrap.innerHTML = `<input type="text" id="addPromoCardUrl_${s}" class="form-input" value="categories" placeholder="Click destination URL" style="font-size:12px;">`;
           box.appendChild(urlWrap);
           promoGrid.appendChild(box);
           promoCtrls[s] = dz;
@@ -1231,7 +1231,7 @@
             [1, 2, 3, 4].forEach((s) => {
               const f = promoCtrls[s].getFile();
               if (f) fd.append(`card${s}Image`, f);
-              fd.append(`card${s}RedirectUrl`, document.getElementById(`addPromoCardUrl_${s}`).value.trim() || 'categories.html');
+              fd.append(`card${s}RedirectUrl`, document.getElementById(`addPromoCardUrl_${s}`).value.trim() || 'categories');
             });
             const res = await fetch(`${API_BASE}/admin/homepage-layout/custom-block`, {
               method: 'POST',
@@ -1320,7 +1320,7 @@
             urlInp.type = 'text';
             urlInp.id = `addAttCardUrl_${s}`;
             urlInp.className = 'form-input';
-            urlInp.value = 'categories.html';
+            urlInp.value = 'categories';
             urlInp.placeholder = 'Click destination URL';
             urlInp.style.fontSize = '12px';
             box.appendChild(urlInp);
@@ -1351,7 +1351,7 @@
             for (let s = 1; s <= count; s++) {
               const f = cardCtrls[s] ? cardCtrls[s].getFile() : null;
               if (f) fd.append(`card${s}Image`, f);
-              fd.append(`card${s}RedirectUrl`, document.getElementById(`addAttCardUrl_${s}`).value.trim() || 'categories.html');
+              fd.append(`card${s}RedirectUrl`, document.getElementById(`addAttCardUrl_${s}`).value.trim() || 'categories');
             }
             const res = await fetch(`${API_BASE}/admin/attention-banners`, {
               method: 'POST',

@@ -17,7 +17,7 @@
 
   // 1. Auth-Gate Protection
   if (!token) {
-    const loginUrl = (isPages ? 'login.html' : 'login.html') + '?redirect=' + encodeURIComponent(window.location.href);
+    const loginUrl = (isPages ? 'login' : 'login') + '?redirect=' + encodeURIComponent(window.location.href);
     window.location.href = loginUrl;
     return;
   }
@@ -116,7 +116,7 @@
         localStorage.removeItem('hype_user_token');
         localStorage.removeItem('hype_user_data');
         const blockedParam = res.status === 403 ? '?blocked=1' : '';
-        window.location.replace((isPages ? 'login.html' : 'login.html') + blockedParam);
+        window.location.replace((isPages ? 'login' : 'login') + blockedParam);
         return;
       }
 
@@ -180,7 +180,7 @@
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.6"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
             <h4 style="color: #FFFFFF; font-size: 16px; margin: 12px 0 4px;">No Orders Yet</h4>
             <p style="color: #94A3B8; font-size: 13px; margin: 0 0 18px;">You haven't placed any orders yet. Discover our latest oversized drops.</p>
-            <a href="${isPages ? 'index.html' : 'index.html'}" class="profile-primary-btn" style="display: inline-flex; width: auto; padding: 0 24px; text-decoration: none;">Start Shopping &rarr;</a>
+            <a href="${isPages ? './' : './'}" class="profile-primary-btn" style="display: inline-flex; width: auto; padding: 0 24px; text-decoration: none;">Start Shopping &rarr;</a>
           </div>
         `;
         return;
@@ -241,7 +241,7 @@
                   </div>
                 </div>
                 <div style="display: flex; align-items: center; gap: 14px; margin-left: auto;">
-                  <a href="${isPages ? '../' : ''}invoice.html?orderId=${encodeURIComponent(ord._id || ord.orderNumber)}" target="_blank" class="invoice-download-pill" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(255, 234, 189, 0.08); border: 1px solid rgba(255, 234, 189, 0.3); border-radius: 8px; color: #FFEABD; font-size: 11.5px; font-weight: 700; text-decoration: none; transition: all 0.2s;">
+                  <a href="${isPages ? '../' : ''}invoice?orderId=${encodeURIComponent(ord._id || ord.orderNumber)}" target="_blank" class="invoice-download-pill" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: rgba(255, 234, 189, 0.08); border: 1px solid rgba(255, 234, 189, 0.3); border-radius: 8px; color: #FFEABD; font-size: 11.5px; font-weight: 700; text-decoration: none; transition: all 0.2s;">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
                     <span>Tax Invoice</span>
                   </a>
@@ -289,13 +289,13 @@
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="1.6"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
             <h4 style="color: #FFFFFF; font-size: 16px; margin: 12px 0 4px;">Wishlist is Empty</h4>
             <p style="color: #94A3B8; font-size: 13px; margin: 0 0 18px;">Save pieces you're watching by tapping the heart icon anywhere on the site.</p>
-            <a href="${isPages ? 'index.html' : 'index.html'}" class="profile-primary-btn" style="display: inline-flex; width: auto; padding: 0 24px; text-decoration: none;">Explore Drops &rarr;</a>
+            <a href="${isPages ? './' : './'}" class="profile-primary-btn" style="display: inline-flex; width: auto; padding: 0 24px; text-decoration: none;">Explore Drops &rarr;</a>
           </div>
         `;
         return;
       }
 
-      const productsPageUrl = isPages ? 'products.html' : 'products.html';
+      const productsPageUrl = isPages ? 'products' : 'products';
 
       wishlistContainer.innerHTML = `
         <div class="wishlist-grid">
@@ -637,7 +637,7 @@
       try { localStorage.removeItem(k); } catch (_) {}
       try { sessionStorage.removeItem(k); } catch (_) {}
     });
-    window.location.href = isPages ? '../index.html' : 'index.html';
+    window.location.href = isPages ? '../' : './';
   };
 
   // Handedness State Management on Profile Page

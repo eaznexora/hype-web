@@ -161,7 +161,7 @@
   async function fetchOrders() {
     const token = getAdminToken();
     if (!token) {
-      window.location.replace('login.html');
+      window.location.replace('login');
       return;
     }
 
@@ -181,7 +181,7 @@
       if (res.status === 401 || res.status === 403) {
         localStorage.removeItem('hype_admin_token');
         localStorage.removeItem('hype_admin_user');
-        window.location.replace('login.html');
+        window.location.replace('login');
         return;
       }
 
@@ -343,7 +343,7 @@
             <!-- 7. Row Actions -->
             <td style="text-align: right;">
               <div style="display: inline-flex; align-items: center; gap: 8px;">
-                <a href="../invoice.html?orderId=${encodeURIComponent(orderId)}&role=admin" target="_blank" class="btn-icon" title="View Tax Invoice" aria-label="Tax Invoice" style="padding: 6px; border-radius: 8px; background: rgba(255, 234, 189, 0.08); border: 1px solid rgba(255, 234, 189, 0.25); color: #FFEABD; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
+                <a href="../invoice?orderId=${encodeURIComponent(orderId)}&role=admin" target="_blank" class="btn-icon" title="View Tax Invoice" aria-label="Tax Invoice" style="padding: 6px; border-radius: 8px; background: rgba(255, 234, 189, 0.08); border: 1px solid rgba(255, 234, 189, 0.25); color: #FFEABD; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"></path>
                   </svg>
@@ -457,7 +457,7 @@
     const invoiceBtn = document.getElementById('modalInvoiceBtn');
 
     if (invoiceBtn) {
-      invoiceBtn.href = `../invoice.html?orderId=${encodeURIComponent(orderId)}&role=admin`;
+      invoiceBtn.href = `../invoice?orderId=${encodeURIComponent(orderId)}&role=admin`;
     }
 
     if (waBtn) {

@@ -371,7 +371,7 @@ function resolvePublicStorefrontBase(req) {
 function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
   const cleanBase = String(baseUrl || 'https://hypebyhorologeroyale.com').replace(/\/+$/, '');
   const slugVal = String((product && (product.slug || product._id)) || '').trim();
-  const pageRelPath = String(reqPath || '').includes('/pages/') ? 'pages/products.html' : 'products.html';
+  const pageRelPath = String(reqPath || '').includes('/pages/') ? 'pages/products' : 'products';
   const shareUrl = slugVal
     ? `${cleanBase}/${pageRelPath}?slug=${encodeURIComponent(slugVal)}`
     : `${cleanBase}/${pageRelPath}`;
@@ -548,10 +548,14 @@ async function handlePdpOpenGraph(req, res, next) {
 }
 
 app.get(['/api/og-image', '/hype/api/og-image'], handleOgImage);
-app.get(['/og-product', '/hype/og-product', '/products.html', '/pages/products.html', '/hype/products.html', '/hype/pages/products.html'], handlePdpOpenGraph);
+app.get(['/og-product', '/hype/og-product', '/products', '/pages/products', '/hype/products', '/hype/pages/products', '/products.html', '/pages/products.html', '/hype/products.html', '/hype/pages/products.html'], handlePdpOpenGraph);
+app.get(['/admin', '/admin/', '/hype/admin', '/hype/admin/'], (req, res) => {
+  const cleanPrefix = req.path.startsWith('/hype/') ? '/hype/admin/dashboard' : '/admin/dashboard';
+  return res.redirect(301, cleanPrefix);
+});
 
-// Static Frontend & Admin Files
-app.use(express.static(path.join(__dirname, '..')));
+// Static Frontend & Admin Files (Extensionless clean URL support)
+app.use(express.static(path.join(__dirname, '..'), { extensions: ['html'] }));
 
 // 404 Route Handler
 app.use((req, res, next) => {

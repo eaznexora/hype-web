@@ -28,11 +28,11 @@
     }
 
     function productUrl(slug) {
-        return (isPages() ? '' : '') + 'products.html' + (slug ? '?slug=' + encodeURIComponent(slug) : '');
+        return (isPages() ? '' : '') + 'products' + (slug ? '?slug=' + encodeURIComponent(slug) : '');
     }
 
     function categoryUrl(slug) {
-        return (isPages() ? '../' : '') + 'categories.html' + (slug ? '?cat=' + encodeURIComponent(slug) : '');
+        return (isPages() ? '../' : '') + 'categories' + (slug ? '?cat=' + encodeURIComponent(slug) : '');
     }
 
     function assetUrl(path) {
@@ -255,8 +255,8 @@
         }).slice(0, isMobile ? 2 : 4);
 
         const trendingCards = trending.map(p => renderProductCard(p, isMobile)).join('');
-        const viewAllUrl = (isPages() ? '../' : '') + 'categories.html';
-        const productsUrl = (isPages() ? '../' : '') + 'products.html';
+        const viewAllUrl = (isPages() ? '../' : '') + 'categories';
+        const productsUrl = (isPages() ? '../' : '') + 'products';
 
         const recentSection = recent.length > 0 ? `
             <div class="hype-search-section">
@@ -376,8 +376,8 @@
             .sort((a, b) => b.score - a.score)
             .map(({ cat }) => cat);
 
-        const viewAllUrl = (isPages() ? '../' : '') + 'products.html';
-        const productsUrl = (isPages() ? '../' : '') + 'products.html';
+        const viewAllUrl = (isPages() ? '../' : '') + 'products';
+        const productsUrl = (isPages() ? '../' : '') + 'products';
 
         if (scoredProducts.length === 0) {
             // Never-empty fallback
@@ -474,7 +474,7 @@
                 if (query.length >= 2) {
                     saveRecentSearch(query);
                     // Navigate to products with search
-                    const productsUrl = (isPages() ? '../' : '') + 'products.html' + '?search=' + encodeURIComponent(query);
+                    const productsUrl = (isPages() ? '../' : '') + 'products' + '?search=' + encodeURIComponent(query);
                     window.location.href = productsUrl;
                 }
             }
