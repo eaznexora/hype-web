@@ -2751,11 +2751,11 @@ async function initPdpReviews(product) {
 async function initStorefrontCategories() {
     const desktopNav = document.querySelector('.desktop-nav');
     const mobileMenuList = document.querySelector('.mobile-menu-list');
-    const categoryCardsGrid = document.getElementById('categoryCardsGrid');
+    const categoryProductsGrid = document.getElementById('categoryProductsGrid');
     const filterDeck = document.querySelector('.category-filter-deck');
 
     // Only run if at least one category consumer exists on this page
-    if (!desktopNav && !mobileMenuList && !categoryCardsGrid) return;
+    if (!desktopNav && !mobileMenuList && !categoryProductsGrid) return;
 
     const isPagesDir = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
     const prefix = isPagesDir ? '../' : '';
@@ -3277,13 +3277,12 @@ async function initStorefrontCategories() {
     }
 
     // 3. Hierarchical Category Product & Collection View on categories.html
-    const categoryProductsGrid = document.getElementById('categoryProductsGrid');
     const categoryProductsHeading = document.getElementById('categoryProductsHeading');
     const categoryProductsCount = document.getElementById('categoryProductsCount');
     const breadcrumbEl = document.getElementById('categoryBreadcrumb');
     const searchInput = document.getElementById('categoriesSearchInput');
 
-    if (isCategoriesPage || categoryCardsGrid || categoryProductsGrid) {
+    if (isCategoriesPage || categoryProductsGrid) {
         function renderHierarchyView(activeSlug) {
             const slug = (activeSlug || 'all').toLowerCase();
             const activeNode = slug !== 'all' ? treeNodeBySlug.get(slug) : null;
@@ -3355,41 +3354,6 @@ async function initStorefrontCategories() {
                             <button class="deck-chip active" data-cat="${escCatHtml(activeNode.slug)}">${escCatHtml(activeNode.name)}</button>
                         `;
                     }
-                }
-            }
-
-            // C. Visual Category Cards Grid (Shows Level 1 on All, or Direct Children when browsing L1/L2)
-            if (categoryCardsGrid) {
-                const cardsToShow = !activeNode
-                    ? categoryTree
-                    : (Array.isArray(activeNode.children) ? activeNode.children : []);
-
-                if (cardsToShow.length === 0) {
-                    categoryCardsGrid.style.display = 'none';
-                    categoryCardsGrid.innerHTML = '';
-                } else {
-                    categoryCardsGrid.style.display = '';
-                    categoryCardsGrid.innerHTML = cardsToShow.map((c) => {
-                        let img = c.cardImage || c.image || (activeNode ? activeNode.cardImage : '') || 'assets/images/logo.png';
-                        if (img.startsWith('..')) img = img.replace(/^\.\.\//, '');
-                        const finalImg = prefix + img;
-                        const subCount = Array.isArray(c.children) ? c.children.length : 0;
-                        const subLabel = c.description
-                            ? c.description
-                            : (subCount > 0 ? `${subCount} Subcollections` : (c.showInDesktopNav ? 'Featured' : 'Collection'));
-
-                        return `
-                            <a href="${categoriesPageUrl}?cat=${encodeURIComponent(c.slug)}" class="category-card-item" data-category="${escCatHtml(c.slug)}" data-name="${escCatHtml((c.name || '').toLowerCase())}">
-                                <img src="${finalImg}" onerror="this.onerror=null;this.src='${prefix}assets/images/logo.png';this.classList.add('hype-logo-fallback');" class="category-card-bg" alt="${escCatHtml(c.name)}">
-                                <div class="category-card-overlay"></div>
-                                <div class="category-card-content">
-                                    <span class="category-tag-sub">${escCatHtml(subLabel)}</span>
-                                    <h2 class="category-title">${escCatHtml(c.name)}</h2>
-                                    <span class="category-explore-link">Explore Now &rarr;</span>
-                                </div>
-                            </a>
-                        `;
-                    }).join('\n');
                 }
             }
         }
@@ -3764,7 +3728,7 @@ async function initStorefrontCategories() {
         loadCategoryProducts(currentCatSlug, searchInput ? searchInput.value : '');
         updateCategoryHeroBanner(currentCatSlug);
 
-        // Delegated Click Events for Filter Deck Chips, Child Cards, Breadcrumbs, & Nav Links on categories.html
+        // Delegated Click Events for Filter Deck Chips, Breadcrumbs, & Nav Links on categories.html
         if (filterDeck) {
             filterDeck.addEventListener('click', (e) => {
                 const chip = e.target.closest('.deck-chip, .filter-chip');
@@ -3772,16 +3736,6 @@ async function initStorefrontCategories() {
                 e.preventDefault();
                 const slug = chip.getAttribute('data-cat') || chip.getAttribute('data-filter') || 'all';
                 selectCategory(slug, false);
-            });
-        }
-
-        if (categoryCardsGrid) {
-            categoryCardsGrid.addEventListener('click', (e) => {
-                const card = e.target.closest('.category-card-item');
-                if (!card) return;
-                e.preventDefault();
-                const slug = card.getAttribute('data-category') || 'all';
-                selectCategory(slug, true);
             });
         }
 
@@ -3811,14 +3765,6 @@ async function initStorefrontCategories() {
                 const query = searchInput.value.toLowerCase().trim();
                 const activeSlug = getActiveCategorySlug();
                 loadCategoryProducts(activeSlug, query);
-
-                if (categoryCardsGrid) {
-                    categoryCardsGrid.querySelectorAll('.category-card-item').forEach((card) => {
-                        const name = (card.getAttribute('data-name') || '').toLowerCase();
-                        const cat = (card.getAttribute('data-category') || '').toLowerCase();
-                        card.style.display = (!query || name.includes(query) || cat.includes(query)) ? 'flex' : 'none';
-                    });
-                }
             });
         }
 
