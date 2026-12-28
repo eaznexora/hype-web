@@ -40,7 +40,9 @@ const defaultAllowedDomains = [
   'https://eazprints.in',
   'https://www.eazprints.in',
   'https://horologeroyale.com',
-  'https://www.horologeroyale.com'
+  'https://www.horologeroyale.com',
+  'https://hypebyhorologeroyale.com',
+  'https://www.hypebyhorologeroyale.com'
 ];
 const envOrigins = process.env.FRONTEND_URL
   ? process.env.FRONTEND_URL.split(',').map((u) => u.trim())
@@ -346,21 +348,26 @@ async function buildProcessedOgImage(rawImg) {
 }
 
 function resolvePublicStorefrontBase(req) {
-  const rawHost = String(req.get('x-forwarded-host') || req.get('host') || 'horologeroyale.com')
+  const rawHost = String(req.get('x-forwarded-host') || req.get('host') || 'hypebyhorologeroyale.com')
     .split(',')[0]
-    .trim();
-  const isLocalHost = rawHost.startsWith('localhost') || rawHost.startsWith('127.0.0.1');
+    .trim()
+    .toLowerCase();
+  const hostNoPort = rawHost.split(':')[0];
+  const isLocalHost = hostNoPort === 'localhost' || hostNoPort === '127.0.0.1';
   if (process.env.PUBLIC_STOREFRONT_URL) {
     return process.env.PUBLIC_STOREFRONT_URL.replace(/\/+$/, '');
   }
-  if (isLocalHost || rawHost.includes('horologeroyale.com')) {
+  if (hostNoPort === 'horologeroyale.com' || hostNoPort === 'www.horologeroyale.com') {
     return 'https://horologeroyale.com/hype';
+  }
+  if (isLocalHost) {
+    return 'https://hypebyhorologeroyale.com';
   }
   return `https://${rawHost}`;
 }
 
 function injectPdpOgTags(htmlTemplate, product, reqPath, baseUrl) {
-  const cleanBase = String(baseUrl || 'https://horologeroyale.com/hype').replace(/\/+$/, '');
+  const cleanBase = String(baseUrl || 'https://hypebyhorologeroyale.com').replace(/\/+$/, '');
   const slugVal = String((product && (product.slug || product._id)) || '').trim();
   const pageRelPath = String(reqPath || '').includes('/pages/') ? 'pages/products.html' : 'products.html';
   const shareUrl = slugVal

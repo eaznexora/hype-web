@@ -325,7 +325,7 @@ function openDrawerProfileEdit(container) {
 
         try {
             const token = localStorage.getItem('hype_user_token');
-            const res = await fetch((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5000/api/auth/profile' : '/hype/api/auth/profile', {
+            const res = await fetch((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? 'http://localhost:5000/api/auth/profile' : ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api/auth/profile' : '/api/auth/profile'), {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1253,7 +1253,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (productId) {
                 const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
                     ? 'http://localhost:5000/api'
-                    : '/hype/api';
+                    : ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api' : '/api');
                 try {
                     const res = await fetch(`${API_BASE}/auth/wishlist/toggle`, {
                         method: 'POST',
@@ -1639,7 +1639,7 @@ async function initProductDetailPage() {
     try {
         const pdpApiBase = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
             ? 'http://localhost:5000/api'
-            : (window.HYPE_API_BASE || '/hype/api');
+            : (window.HYPE_API_BASE || ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api' : '/api'));
         const endpoint = slug
             ? `${pdpApiBase}/products/${encodeURIComponent(slug)}`
             : `${pdpApiBase}/products`;
@@ -2377,7 +2377,7 @@ async function initPdpReviews(product) {
         window.location &&
         (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
             ? 'http://localhost:5000/api'
-            : '/hype/api';
+            : ((typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api');
 
     const productKey = encodeURIComponent(product.slug || product._id || '');
     if (!productKey) return;
@@ -2762,7 +2762,7 @@ async function initStorefrontCategories() {
 
     const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
         ? 'http://localhost:5000/api'
-        : '/hype/api';
+        : ((typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api');
 
     let categoriesData = null;
     let allCatHeroBanner = null;
@@ -3798,7 +3798,7 @@ async function initHomepageHeroSlider() {
 
     const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
         ? 'http://localhost:5000/api'
-        : '/hype/api';
+        : ((typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api');
 
     function formatAsset(path) {
         if (!path) return '';
@@ -4156,7 +4156,7 @@ async function initHomepageAlternatingFlow() {
 
     const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
         ? 'http://localhost:5000/api'
-        : '/hype/api';
+        : ((typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api');
 
     function formatAsset(path) {
         return resolveProductImageUrl(path);
@@ -4767,7 +4767,7 @@ async function initHomepageMiniPromoBanners() {
 
     const API_BASE = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
         ? 'http://localhost:5000/api'
-        : '/hype/api';
+        : ((typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api');
 
     try {
         const res = await Promise.race([
@@ -4862,7 +4862,7 @@ async function checkStorefrontSuspension() {
         const isInsidePages = typeof window !== 'undefined' && window.location && window.location.pathname.indexOf('/pages/') !== -1;
         const apiEndpoint = (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'))
             ? 'http://localhost:5000/api/auth/me'
-            : '/hype/api/auth/me';
+            : ((typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api/auth/me' : '/api/auth/me');
 
         const res = await fetch(apiEndpoint, {
             headers: { Authorization: `Bearer ${token}` }
@@ -4909,7 +4909,7 @@ if (typeof window !== 'undefined') {
         if (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
             return 'http://localhost:5000/api';
         }
-        return '/hype/api';
+        return (typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api';
     }
 
     function getRelativePrefix() {

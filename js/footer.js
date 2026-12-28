@@ -16,7 +16,7 @@
     if (typeof window !== 'undefined' && window.location && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return 'http://localhost:5000/api';
     }
-    return '/hype/api';
+    return (typeof window !== 'undefined' && window.location && (window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/'))) ? '/hype/api' : '/api';
   }
 
   function getFooterHtml(prefix) {
@@ -679,7 +679,7 @@
       const apiBase =
         window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
           ? 'http://localhost:5000/api'
-          : '/hype/api';
+          : ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api' : '/api');
       fetch(`${apiBase}/public/settings`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {

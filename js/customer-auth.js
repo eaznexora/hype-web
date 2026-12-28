@@ -12,7 +12,7 @@
   const isLoginPage = window.location.pathname.includes('login.html');
   const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
     ? 'http://localhost:5000/api'
-    : '/hype/api';
+    : ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api' : '/api');
 
   // ==========================================
   // FULL-SCREEN UNCLOSABLE SUSPENSION MODAL
@@ -21,7 +21,7 @@
     localStorage.setItem('hype_blocked_state', 'true');
     try {
       document.body.style.overflow = 'hidden';
-    } catch (_) {}
+    } catch (_) { }
 
     // Remove temporary banners if any
     const banner = document.getElementById('hypeSuspendedBanner');
@@ -72,7 +72,7 @@
       overlay.remove();
       try {
         document.body.style.overflow = '';
-      } catch (_) {}
+      } catch (_) { }
     }
   }
 
@@ -99,8 +99,8 @@
             if (data && (data.code === 'ACCOUNT_BLOCKED' || data.blocked === true)) {
               renderLockoutModal(data.message || data.error);
             }
-          }).catch(() => {});
-        } catch (_) {}
+          }).catch(() => { });
+        } catch (_) { }
       }
       return res;
     };
@@ -138,7 +138,7 @@
         localStorage.removeItem('hype_blocked_state');
         removeLockoutModal();
       }
-    } catch (_) {} finally {
+    } catch (_) { } finally {
       checkingBlockStatus = false;
     }
   }
@@ -191,7 +191,7 @@
           localStorage.removeItem('hype_user_data');
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }
 
   // 1. Tab Switching
@@ -628,8 +628,8 @@
       'hype_auth_token',
     ];
     authKeys.forEach((k) => {
-      try { localStorage.removeItem(k); } catch (_) {}
-      try { sessionStorage.removeItem(k); } catch (_) {}
+      try { localStorage.removeItem(k); } catch (_) { }
+      try { sessionStorage.removeItem(k); } catch (_) { }
     });
 
     // Expire non-HttpOnly auth cookies across root and /hype subpaths
@@ -649,7 +649,7 @@
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/hype`;
         document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/hype/`;
       });
-    } catch (_) {}
+    } catch (_) { }
   }
 
   async function performCustomerLogout(options = {}) {
@@ -668,10 +668,10 @@
         }),
         new Promise((resolve) => setTimeout(resolve, 1200)),
       ]);
-    } catch (_) {}
+    } catch (_) { }
 
     clearCustomerAuthStorageAndCookies();
-    try { document.body.style.overflow = ''; } catch (_) {}
+    try { document.body.style.overflow = ''; } catch (_) { }
 
     const targetPage = options.redirectTo || 'index.html';
     const isPagesDir = window.location.pathname.includes('/pages/');

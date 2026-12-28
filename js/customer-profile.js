@@ -11,7 +11,7 @@
   const isPages = window.location.pathname.includes('/pages/');
   const API_BASE = window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')
     ? 'http://localhost:5000/api'
-    : '/hype/api';
+    : ((window.location.pathname === '/hype' || window.location.pathname.startsWith('/hype/')) ? '/hype/api' : '/api');
 
   const token = localStorage.getItem('hype_user_token');
 
